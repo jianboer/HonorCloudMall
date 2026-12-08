@@ -1,0 +1,28 @@
+<template>
+  <el-container class="layout" v-if="showShell">
+    <el-aside width="200px" class="aside">
+      <div class="logo">Honor Admin</div>
+      <el-menu router>
+        <el-menu-item index="/">概览</el-menu-item>
+        <el-menu-item index="/products">商品管理</el-menu-item>
+        <el-menu-item index="/inventory">库存管理</el-menu-item>
+      </el-menu>
+    </el-aside>
+    <el-main><router-view /></el-main>
+  </el-container>
+  <router-view v-else />
+</template>
+
+<script setup>
+import { computed } from 'vue'
+import { useRoute } from 'vue-router'
+const route = useRoute()
+const showShell = computed(() => route.path !== '/login')
+</script>
+
+<style scoped>
+.layout { min-height: 100vh; }
+.aside { background: #1f2d3d; color: #fff; min-height: 100vh; }
+.logo { padding: 16px; font-weight: 700; color: #fff; }
+.aside :deep(.el-menu) { border-right: none; background: transparent; }
+</style>

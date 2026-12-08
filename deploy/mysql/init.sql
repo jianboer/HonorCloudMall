@@ -1,0 +1,123 @@
+CREATE DATABASE IF NOT EXISTS honor_identity DEFAULT CHARACTER SET utf8mb4;
+CREATE DATABASE IF NOT EXISTS honor_product DEFAULT CHARACTER SET utf8mb4;
+CREATE DATABASE IF NOT EXISTS honor_inventory DEFAULT CHARACTER SET utf8mb4;
+CREATE DATABASE IF NOT EXISTS honor_trade DEFAULT CHARACTER SET utf8mb4;
+CREATE DATABASE IF NOT EXISTS honor_promotion DEFAULT CHARACTER SET utf8mb4;
+CREATE DATABASE IF NOT EXISTS honor_aftersale DEFAULT CHARACTER SET utf8mb4;
+
+USE honor_identity;
+CREATE TABLE IF NOT EXISTS users (
+  id BIGINT PRIMARY KEY AUTO_INCREMENT,
+  username VARCHAR(64) NOT NULL UNIQUE,
+  password_hash VARCHAR(128) NOT NULL,
+  nickname VARCHAR(64) NOT NULL DEFAULT '',
+  phone VARCHAR(20) DEFAULT NULL,
+  role VARCHAR(16) NOT NULL DEFAULT 'BUYER',
+  status TINYINT NOT NULL DEFAULT 1,
+  created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
+);
+-- 默认用户由 identity-service 启动时 DataInitializer 写入（密码 123456）
+
+USE honor_product;
+CREATE TABLE IF NOT EXISTS categories (
+  id BIGINT PRIMARY KEY AUTO_INCREMENT,
+  name VARCHAR(64) NOT NULL,
+  parent_id BIGINT NOT NULL DEFAULT 0,
+  sort_order INT NOT NULL DEFAULT 0
+);
+CREATE TABLE IF NOT EXISTS products (
+  id BIGINT PRIMARY KEY AUTO_INCREMENT,
+  category_id BIGINT NOT NULL,
+  name VARCHAR(128) NOT NULL,
+  subtitle VARCHAR(256) DEFAULT '',
+  cover_url VARCHAR(512) DEFAULT '',
+  status TINYINT NOT NULL DEFAULT 1,
+  created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+CREATE TABLE IF NOT EXISTS skus (
+  id BIGINT PRIMARY KEY AUTO_INCREMENT,
+  product_id BIGINT NOT NULL,
+  sku_name VARCHAR(128) NOT NULL,
+  price DECIMAL(12,2) NOT NULL,
+  attrs_json VARCHAR(512) DEFAULT '{}'
+);
+INSERT INTO categories (id, name) VALUES (1, '数码'), (2, '生活') ON DUPLICATE KEY UPDATE name = VALUES(name);
+INSERT INTO products (id, category_id, name, subtitle, cover_url) VALUES
+  (1, 1, '荣耀平板', '学习娱乐平板', 'https://placehold.co/400x400?text=Tablet'),
+  (2, 2, '保温杯', '500ml 不锈钢', 'https://placehold.co/400x400?text=Mug')
+ON DUPLICATE KEY UPDATE name = VALUES(name);
+INSERT INTO skus (id, product_id, sku_name, price, attrs_json) VALUES
+  (101, 1, '8G+128G 灰', 1999.00, '{"color":"灰"}'),
+  (102, 1, '8G+256G 蓝', 2299.00, '{"color":"蓝"}'),
+  (201, 2, '白色 500ml', 89.00, '{"color":"白"}')
+ON DUPLICATE KEY UPDATE sku_name = VALUES(sku_name);
+
+USE honor_inventory;
+CREATE TABLE IF NOT EXISTS sku_stock (
+  sku_id BIGINT PRIMARY KEY,
+  available INT NOT NULL DEFAULT 0,
+  locked INT NOT NULL DEFAULT 0,
+  version INT NOT NULL DEFAULT 0,
+  updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
+);
+INSERT INTO sku_stock (sku_id, available) VALUES (101, 100), (102, 50), (201, 200)
+ON DUPLICATE KEY UPDATE sku_id = VALUES(sku_id);
+
+USE honor_promotion;
+CREATE TABLE IF NOT EXISTS coupons (
+  id BIGINT PRIMARY KEY AUTO_INCREMENT,
+  code VARCHAR(32) NOT NULL UNIQUE,
+  title VARCHAR(64) NOT NULL,
+  discount_amount DECIMAL(12,2) NOT NULL,
+  min_amount DECIMAL(12,2) NOT NULL DEFAULT 0,
+  status TINYINT NOT NULL DEFAULT 1,
+  start_time DATETIME DEFAULT NULL,
+  end_time DATETIME DEFAULT NULL
+);
+INSERT INTO coupons (code, title, discount_amount, min_amount) VALUES
+  ('HONOR10', '满100减10', 10.00, 100.00),
+  ('HONOR50', '满500减50', 50.00, 500.00)
+ON DUPLICATE KEY UPDATE code = VALUES(code);
+
+USE honor_trade;
+CREATE TABLE IF NOT EXISTS cart_items (
+  id BIGINT PRIMARY KEY AUTO_INCREMENT,
+  user_id BIGINT NOT NULL,
+  sku_id BIGINT NOT NULL,
+  quantity INT NOT NULL,
+  UNIQUE KEY uk_user_sku (user_id, sku_id)
+);
+CREATE TABLE IF NOT EXISTS orders (
+  id BIGINT PRIMARY KEY AUTO_INCREMENT,
+  order_no VARCHAR(32) NOT NULL UNIQUE,
+  user_id BIGINT NOT NULL,
+  total_amount DECIMAL(12,2) NOT NULL,
+  discount_amount DECIMAL(12,2) NOT NULL DEFAULT 0,
+  pay_amount DECIMAL(12,2) NOT NULL,
+  coupon_code VARCHAR(32) DEFAULT NULL,
+  status VARCHAR(20) NOT NULL DEFAULT 'CREATED',
+  created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  paid_at DATETIME DEFAULT NULL
+);
+CREATE TABLE IF NOT EXISTS order_items (
+  id BIGINT PRIMARY KEY AUTO_INCREMENT,
+  order_id BIGINT NOT NULL,
+  sku_id BIGINT NOT NULL,
+  product_name VARCHAR(128) NOT NULL,
+  sku_name VARCHAR(128) NOT NULL,
+  price DECIMAL(12,2) NOT NULL,
+  quantity INT NOT NULL
+);
+
+USE honor_aftersale;
+CREATE TABLE IF NOT EXISTS after_sale_requests (
+  id BIGINT PRIMARY KEY AUTO_INCREMENT,
+  order_no VARCHAR(32) NOT NULL,
+  user_id BIGINT NOT NULL,
+  reason VARCHAR(512) NOT NULL,
+  status VARCHAR(20) NOT NULL DEFAULT 'PENDING',
+  refund_amount DECIMAL(12,2) DEFAULT NULL,
+  created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
+);

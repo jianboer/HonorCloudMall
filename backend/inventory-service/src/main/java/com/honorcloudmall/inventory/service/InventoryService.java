@@ -1,0 +1,49 @@
+package com.honorcloudmall.inventory.service;
+
+import com.honorcloudmall.common.core.exception.BusinessException;
+import com.honorcloudmall.common.core.exception.ErrorCodes;
+import com.honorcloudmall.inventory.domain.SkuStock;
+import com.honorcloudmall.inventory.mapper.SkuStockMapper;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+@Service
+public class InventoryService {
+  private final SkuStockMapper skuStockMapper;
+
+  public InventoryService(SkuStockMapper skuStockMapper) {
+    this.skuStockMapper = skuStockMapper;
+  }
+
+  public SkuStock get(Long skuId) {
+    SkuStock stock = skuStockMapper.selectById(skuId);
+    if (stock == null) {
+      stock = new SkuStock();
+      stock.setSkuId(skuId);
+      stock.setAvailable(100);
+      stock.setLocked(0);
+      stock.setVersion(0);
+      skuStockMapper.insert(stock);
+    }
+    return stock;
+  }
+
+  public void adjust(Long skuId, Integer available) {
+    SkuStock stock = get(skuId);
+    stock.setAvailable(available);
+    skuStockMapper.updateById(stock);
+  }
+
+  @Transactional
+  public void deduct(Long skuId, int quantity) {
+    SkuStock stock = get(skuId);
+    if (stock.getAvailable() < quantity) {
+      throw new BusinessException(ErrorCodes.CONFLICT, "库存不足");
+    }
+    stock.setAvailable(stock.getAvailable() - quantity);
+    int updated = skuStockMapper.updateById(stock);
+    if (updated == 0) {
+      throw new BusinessException(ErrorCodes.CONFLICT, "库存扣减冲突，请重试");
+    }
+  }
+}

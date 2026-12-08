@@ -1,0 +1,15 @@
+package com.honorcloudmall.aftersale;
+
+import org.mybatis.spring.annotation.MapperScan;
+import org.springframework.boot.SpringApplication;
+import org.springframework.boot.autoconfigure.SpringBootApplication;
+import org.springframework.cloud.client.discovery.EnableDiscoveryClient;
+
+@SpringBootApplication(scanBasePackages = {"com.honorcloudmall.aftersale", "com.honorcloudmall.common.web"})
+@EnableDiscoveryClient
+@MapperScan("com.honorcloudmall.aftersale.mapper")
+public class AftersaleServiceApplication {
+  public static void main(String[] args) {
+    SpringApplication.run(AftersaleServiceApplication.class, args);
+  }
+}

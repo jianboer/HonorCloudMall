@@ -1,0 +1,96 @@
+package com.honorcloudmall.product.service;
+
+import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
+import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
+import com.honorcloudmall.common.core.exception.BusinessException;
+import com.honorcloudmall.common.core.exception.ErrorCodes;
+import com.honorcloudmall.common.core.result.PageResult;
+import com.honorcloudmall.product.domain.Category;
+import com.honorcloudmall.product.domain.Product;
+import com.honorcloudmall.product.domain.Sku;
+import com.honorcloudmall.product.dto.ProductDetailDto;
+import com.honorcloudmall.product.dto.ProductSaveRequest;
+import com.honorcloudmall.product.dto.SkuDto;
+import com.honorcloudmall.product.dto.SkuSaveRequest;
+import com.honorcloudmall.product.mapper.CategoryMapper;
+import com.honorcloudmall.product.mapper.ProductMapper;
+import com.honorcloudmall.product.mapper.SkuMapper;
+import java.util.List;
+import org.springframework.data.redis.core.StringRedisTemplate;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+@Service
+public class ProductCatalogService {
+  private final ProductMapper productMapper;
+  private final SkuMapper skuMapper;
+  private final CategoryMapper categoryMapper;
+  private final StringRedisTemplate redisTemplate;
+
+  public ProductCatalogService(
+      ProductMapper productMapper,
+      SkuMapper skuMapper,
+      CategoryMapper categoryMapper,
+      StringRedisTemplate redisTemplate) {
+    this.productMapper = productMapper;
+    this.skuMapper = skuMapper;
+    this.categoryMapper = categoryMapper;
+    this.redisTemplate = redisTemplate;
+  }
+
+  public List<Category> categories() {
+    return categoryMapper.selectList(new LambdaQueryWrapper<Category>().orderByAsc(Category::getSortOrder));
+  }
+
+  public PageResult<Product> pageProducts(int page, int size, String keyword) {
+    LambdaQueryWrapper<Product> qw = new LambdaQueryWrapper<Product>().eq(Product::getStatus, 1);
+    if (keyword != null && !keyword.isBlank()) {
+      qw.like(Product::getName, keyword);
+    }
+    qw.orderByDesc(Product::getId);
+    Page<Product> p = productMapper.selectPage(Page.of(page, size), qw);
+    return new PageResult<>(p.getTotal(), p.getRecords());
+  }
+
+  public ProductDetailDto detail(Long productId) {
+    String cacheKey = "product:detail:" + productId;
+    Product product = productMapper.selectById(productId);
+    if (product == null || product.getStatus() == 0) {
+      throw new BusinessException(ErrorCodes.NOT_FOUND, "商品不存在");
+    }
+    List<Sku> skus = skuMapper.selectList(new LambdaQueryWrapper<Sku>().eq(Sku::getProductId, productId));
+    List<SkuDto> skuDtos = skus.stream().map(s -> new SkuDto(s.getId(), s.getProductId(), s.getSkuName(), s.getPrice(), s.getAttrsJson())).toList();
+    redisTemplate.opsForValue().set(cacheKey, "1");
+    return new ProductDetailDto(product.getId(), product.getCategoryId(), product.getName(), product.getSubtitle(), product.getCoverUrl(), skuDtos);
+  }
+
+  public Sku getSku(Long skuId) {
+    Sku sku = skuMapper.selectById(skuId);
+    if (sku == null) {
+      throw new BusinessException(ErrorCodes.NOT_FOUND, "SKU 不存在");
+    }
+    return sku;
+  }
+
+  @Transactional
+  public Long saveProduct(ProductSaveRequest request) {
+    Product product = new Product();
+    product.setCategoryId(request.categoryId());
+    product.setName(request.name());
+    product.setSubtitle(request.subtitle());
+    product.setCoverUrl(request.coverUrl());
+    product.setStatus(1);
+    productMapper.insert(product);
+    if (request.skus() != null) {
+      for (SkuSaveRequest skuReq : request.skus()) {
+        Sku sku = new Sku();
+        sku.setProductId(product.getId());
+        sku.setSkuName(skuReq.skuName());
+        sku.setPrice(skuReq.price());
+        sku.setAttrsJson(skuReq.attrsJson() != null ? skuReq.attrsJson() : "{}");
+        skuMapper.insert(sku);
+      }
+    }
+    return product.getId();
+  }
+}

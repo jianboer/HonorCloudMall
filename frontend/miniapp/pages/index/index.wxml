@@ -1,0 +1,7 @@
+<view class="wrap">
+  <view class="item" wx:for="{{products}}" wx:key="id" bindtap="openDetail" data-skuid="{{item.id}}">
+    <image src="{{item.coverUrl}}" mode="aspectFill" />
+    <text class="name">{{item.name}}</text>
+    <text class="sub">{{item.subtitle}}</text>
+  </view>
+</view>

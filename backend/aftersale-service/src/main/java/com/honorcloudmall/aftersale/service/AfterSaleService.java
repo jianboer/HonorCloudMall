@@ -1,0 +1,44 @@
+package com.honorcloudmall.aftersale.service;
+
+import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
+import com.honorcloudmall.common.core.exception.BusinessException;
+import com.honorcloudmall.common.core.exception.ErrorCodes;
+import com.honorcloudmall.aftersale.domain.AfterSaleRequest;
+import com.honorcloudmall.aftersale.dto.CreateAfterSaleRequest;
+import com.honorcloudmall.aftersale.mapper.AfterSaleRequestMapper;
+import java.util.List;
+import org.springframework.stereotype.Service;
+
+@Service
+public class AfterSaleService {
+  private final AfterSaleRequestMapper mapper;
+
+  public AfterSaleService(AfterSaleRequestMapper mapper) {
+    this.mapper = mapper;
+  }
+
+  public Long create(Long userId, CreateAfterSaleRequest request) {
+    AfterSaleRequest entity = new AfterSaleRequest();
+    entity.setOrderNo(request.orderNo());
+    entity.setUserId(userId);
+    entity.setReason(request.reason());
+    entity.setStatus("PENDING");
+    mapper.insert(entity);
+    return entity.getId();
+  }
+
+  public List<AfterSaleRequest> listByUser(Long userId) {
+    return mapper.selectList(new LambdaQueryWrapper<AfterSaleRequest>()
+        .eq(AfterSaleRequest::getUserId, userId)
+        .orderByDesc(AfterSaleRequest::getId));
+  }
+
+  public void approve(Long id, boolean pass) {
+    AfterSaleRequest entity = mapper.selectById(id);
+    if (entity == null) {
+      throw new BusinessException(ErrorCodes.NOT_FOUND, "售后单不存在");
+    }
+    entity.setStatus(pass ? "APPROVED" : "REJECTED");
+    mapper.updateById(entity);
+  }
+}
