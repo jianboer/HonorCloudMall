@@ -11,6 +11,12 @@ spring:
     nacos:
       discovery:
         server-addr: 127.0.0.1:8848
+    openfeign:
+      client:
+        config:
+          default:
+            connectTimeout: 3000
+            readTimeout: 8000
   data:
     redis:
       host: 127.0.0.1

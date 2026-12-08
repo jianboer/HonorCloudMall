@@ -33,6 +33,23 @@
 | **merchant-web** | 多店部分发货（PAID/SHIPPED 可点发货）、商品封面上传、订单扩展列 |
 | **miniapp** | `cart/details` 结算、积分、幂等支付、消息页、个人中心积分 |
 
+## v1.3 鲁棒性加固
+
+- **Feign 超时**：`trade` / `aftersale` / `promotion` / `product` 默认 `connect 3s` / `read 8s`。
+- **全局异常**：`FeignException` / `RetryableException` 友好文案；未捕获异常不再透出堆栈信息。
+- **网关限流**：登录 `POST /api/auth/login`、下单/支付/直购、秒杀 claim（按 IP，含 `X-Forwarded-For`）。
+- **支付补偿**：余额支付后若库存扣减失败，自动调用钱包退款。
+- **幂等强制**：下单与支付须 `X-Idempotent-Key`（空键拒绝）。
+- **购物车**：单 SKU 数量上限 99。
+- **售后通知**：审核通过/拒绝、退款完成写入用户消息中心（失败不阻塞主流程）。
+
+## 后续可增强（未实现，课设可 Mock）
+
+| 类型 | 建议 |
+|------|------|
+| 功能 | 订单 CSV 导出、优惠券定时过期、购物车合并登录、ES 商品搜索、Refresh Token、真实支付/物流对接 |
+| 鲁棒性 | Sentinel/Resilience4j 熔断、网关聚合健康页、幂等键全链路必填、支付后销量/积分失败补偿任务、分布式事务（Seata）或完整 Saga |
+
 ## v1.2 门户与分页
 
 - **商家订单**、**管理端售后** 列表分页。

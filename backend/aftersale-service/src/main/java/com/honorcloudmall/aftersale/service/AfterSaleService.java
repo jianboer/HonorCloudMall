@@ -5,6 +5,7 @@ import com.honorcloudmall.common.core.exception.BusinessException;
 import com.honorcloudmall.common.core.exception.ErrorCodes;
 import com.honorcloudmall.aftersale.domain.AfterSaleRequest;
 import com.honorcloudmall.aftersale.dto.CreateAfterSaleRequest;
+import com.honorcloudmall.aftersale.client.IdentityNotificationClient;
 import com.honorcloudmall.aftersale.client.TradeOrderClient;
 import com.honorcloudmall.aftersale.client.TradeRefundClient;
 import com.honorcloudmall.aftersale.mapper.AfterSaleRequestMapper;
@@ -22,14 +23,17 @@ public class AfterSaleService {
   private final AfterSaleRequestMapper mapper;
   private final TradeRefundClient tradeRefundClient;
   private final TradeOrderClient tradeOrderClient;
+  private final IdentityNotificationClient identityNotificationClient;
 
   public AfterSaleService(
       AfterSaleRequestMapper mapper,
       TradeRefundClient tradeRefundClient,
-      TradeOrderClient tradeOrderClient) {
+      TradeOrderClient tradeOrderClient,
+      IdentityNotificationClient identityNotificationClient) {
     this.mapper = mapper;
     this.tradeRefundClient = tradeRefundClient;
     this.tradeOrderClient = tradeOrderClient;
+    this.identityNotificationClient = identityNotificationClient;
   }
 
   public Long create(Long userId, CreateAfterSaleRequest request) {
@@ -79,6 +83,11 @@ public class AfterSaleService {
     }
     entity.setStatus(pass ? "APPROVED" : "REJECTED");
     mapper.updateById(entity);
+    String title = pass ? "售后审核通过" : "售后审核未通过";
+    String content = pass
+        ? "订单 " + entity.getOrderNo() + " 的售后申请已通过，等待退款处理"
+        : "订单 " + entity.getOrderNo() + " 的售后申请未通过，如有疑问请联系客服";
+    notifyUser(entity.getUserId(), title, content);
   }
 
   public PageResult<AfterSaleRequest> adminList(String status, int page, int size) {
@@ -112,5 +121,21 @@ public class AfterSaleService {
     }
     entity.setStatus("REFUNDED");
     mapper.updateById(entity);
+    notifyUser(entity.getUserId(), "退款完成", "订单 " + entity.getOrderNo() + " 售后退款已处理完成");
+  }
+
+  private void notifyUser(Long userId, String title, String content) {
+    if (userId == null) {
+      return;
+    }
+    Map<String, Object> body = new HashMap<>();
+    body.put("userId", userId);
+    body.put("title", title);
+    body.put("content", content);
+    try {
+      identityNotificationClient.createNotification(body);
+    } catch (RuntimeException ignored) {
+      // 通知失败不阻塞主流程
+    }
   }
 }

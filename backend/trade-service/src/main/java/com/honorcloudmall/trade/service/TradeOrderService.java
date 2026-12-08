@@ -69,6 +69,7 @@ public class TradeOrderService {
   private static final int POINTS_PER_YUAN = 100;
   private static final int ORDER_EXPIRE_MINUTES = 30;
   private static final BigDecimal FREE_SHIPPING_THRESHOLD = new BigDecimal("99.00");
+  private static final int MAX_CART_LINE_QTY = 99;
 
   private final CartItemMapper cartItemMapper;
   private final OrderMapper orderMapper;
@@ -123,6 +124,7 @@ public class TradeOrderService {
   }
 
   public void addCart(Long userId, Long skuId, int quantity) {
+    ensureCartQuantity(quantity);
     CartItem existing = cartItemMapper.selectOne(new LambdaQueryWrapper<CartItem>()
         .eq(CartItem::getUserId, userId).eq(CartItem::getSkuId, skuId));
     if (existing == null) {
@@ -132,12 +134,17 @@ public class TradeOrderService {
       item.setQuantity(quantity);
       cartItemMapper.insert(item);
     } else {
-      existing.setQuantity(existing.getQuantity() + quantity);
+      int next = existing.getQuantity() + quantity;
+      if (next > MAX_CART_LINE_QTY) {
+        throw new BusinessException(ErrorCodes.BAD_REQUEST, "单 SKU 购物车数量不能超过 " + MAX_CART_LINE_QTY);
+      }
+      existing.setQuantity(next);
       cartItemMapper.updateById(existing);
     }
   }
 
   public void updateCart(Long userId, Long skuId, int quantity) {
+    ensureCartQuantity(quantity);
     CartItem existing = cartItemMapper.selectOne(new LambdaQueryWrapper<CartItem>()
         .eq(CartItem::getUserId, userId).eq(CartItem::getSkuId, skuId));
     if (existing == null) {
@@ -180,9 +187,10 @@ public class TradeOrderService {
 
   @Transactional
   public OrderDetailDto createFromCart(Long userId, CreateOrderRequest request, String idempotentKey) {
+    requireIdempotentKey(idempotentKey, "下单");
     String idemScope = "trade:create:" + userId;
     Duration idemTtl = Duration.ofHours(24);
-  if (idempotentKey != null && !idempotentKey.isBlank()) {
+    if (idempotentKey != null && !idempotentKey.isBlank()) {
       String cached = idempotentService.getStoredResult(idemScope, idempotentKey);
       if (cached != null) {
         Long orderId = Long.valueOf(cached);
@@ -340,6 +348,7 @@ public class TradeOrderService {
 
   @Transactional
   public Order pay(Long userId, Long orderId, String idempotentKey, String payChannel) {
+    requireIdempotentKey(idempotentKey, "支付");
     if (!idempotentService.accept("trade:pay:" + userId, idempotentKey, Duration.ofHours(24))) {
       throw new BusinessException(ErrorCodes.CONFLICT, "支付请求重复");
     }
@@ -364,16 +373,23 @@ public class TradeOrderService {
       throw new BusinessException(ErrorCodes.CONFLICT, "订单状态不可支付");
     }
     String channel = payChannel != null && !payChannel.isBlank() ? payChannel.toUpperCase() : "MOCK";
+    boolean walletPaid = false;
     if ("WALLET".equals(channel)) {
       Map<String, Object> payBody = new HashMap<>();
       payBody.put("userId", userId);
       payBody.put("amount", order.getPayAmount());
       payBody.put("refNo", order.getOrderNo());
       unwrap(walletClient.pay(payBody), "余额支付失败");
+      walletPaid = true;
     }
     List<OrderItem> items = orderItems(orderId);
-    for (OrderItem item : items) {
-      unwrap(inventoryClient.deduct(new DeductStockRequest(item.getSkuId(), item.getQuantity())), "库存扣减失败");
+    try {
+      for (OrderItem item : items) {
+        unwrap(inventoryClient.deduct(new DeductStockRequest(item.getSkuId(), item.getQuantity())), "库存扣减失败");
+      }
+    } catch (RuntimeException ex) {
+      compensatingWalletRefund(userId, order, walletPaid);
+      throw ex;
     }
     String from = order.getStatus();
     order.setStatus(OrderStatus.PAID);
@@ -829,5 +845,27 @@ public class TradeOrderService {
       throw new BusinessException(response.code(), response.message());
     }
     return response.data();
+  }
+
+  private static void requireIdempotentKey(String key, String action) {
+    if (key == null || key.isBlank()) {
+      throw new BusinessException(ErrorCodes.BAD_REQUEST, action + "须携带请求头 X-Idempotent-Key");
+    }
+  }
+
+  private static void ensureCartQuantity(int quantity) {
+    if (quantity <= 0 || quantity > MAX_CART_LINE_QTY) {
+      throw new BusinessException(ErrorCodes.BAD_REQUEST, "数量须为 1～" + MAX_CART_LINE_QTY);
+    }
+  }
+
+  private void compensatingWalletRefund(Long userId, Order order, boolean walletPaid) {
+    if (!walletPaid) {
+      return;
+    }
+    Map<String, Object> wr = new HashMap<>();
+    wr.put("userId", userId);
+    wr.put("amount", order.getPayAmount());
+    unwrap(walletClient.refund(wr), "支付失败，余额回退异常，请联系客服");
   }
 }

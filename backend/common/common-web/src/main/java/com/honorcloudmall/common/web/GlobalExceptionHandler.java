@@ -3,6 +3,10 @@ package com.honorcloudmall.common.web;
 import com.honorcloudmall.common.core.exception.BusinessException;
 import com.honorcloudmall.common.core.exception.ErrorCodes;
 import com.honorcloudmall.common.core.result.ApiResponse;
+import feign.FeignException;
+import feign.RetryableException;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpStatus;
 import org.springframework.validation.FieldError;
 import org.springframework.web.bind.MethodArgumentNotValidException;
@@ -12,6 +16,8 @@ import org.springframework.web.bind.annotation.RestControllerAdvice;
 
 @RestControllerAdvice
 public class GlobalExceptionHandler {
+
+  private static final Logger log = LoggerFactory.getLogger(GlobalExceptionHandler.class);
 
   @ExceptionHandler(BusinessException.class)
   @ResponseStatus(HttpStatus.OK)
@@ -27,9 +33,30 @@ public class GlobalExceptionHandler {
     return ApiResponse.fail(ErrorCodes.BAD_REQUEST, msg);
   }
 
+  @ExceptionHandler(RetryableException.class)
+  @ResponseStatus(HttpStatus.OK)
+  public ApiResponse<Void> handleFeignRetry(RetryableException ex) {
+    log.warn("Feign retryable failure: {}", ex.getMessage());
+    return ApiResponse.fail(ErrorCodes.INTERNAL, "依赖服务响应超时，请稍后重试");
+  }
+
+  @ExceptionHandler(FeignException.class)
+  @ResponseStatus(HttpStatus.OK)
+  public ApiResponse<Void> handleFeign(FeignException ex) {
+    log.warn("Feign failure status={}: {}", ex.status(), ex.getMessage());
+    if (ex.status() == 404) {
+      return ApiResponse.fail(ErrorCodes.NOT_FOUND, "依赖服务资源不存在");
+    }
+    if (ex.status() >= 500 || ex.status() < 0) {
+      return ApiResponse.fail(ErrorCodes.INTERNAL, "依赖服务暂时不可用，请稍后重试");
+    }
+    return ApiResponse.fail(ErrorCodes.INTERNAL, "调用依赖服务失败");
+  }
+
   @ExceptionHandler(Exception.class)
   @ResponseStatus(HttpStatus.INTERNAL_SERVER_ERROR)
   public ApiResponse<Void> handleOther(Exception ex) {
-    return ApiResponse.fail(ErrorCodes.INTERNAL, ex.getMessage() != null ? ex.getMessage() : "服务异常");
+    log.error("Unhandled exception", ex);
+    return ApiResponse.fail(ErrorCodes.INTERNAL, "系统繁忙，请稍后重试");
   }
 }
