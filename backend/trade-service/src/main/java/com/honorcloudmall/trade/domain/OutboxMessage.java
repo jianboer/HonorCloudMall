@@ -14,6 +14,8 @@ public class OutboxMessage {
   private String status;
   private LocalDateTime createdAt;
   private LocalDateTime sentAt;
+  private Integer retryCount;
+  private String lastError;
 
   public Long getId() { return id; }
   public void setId(Long id) { this.id = id; }
@@ -27,4 +29,8 @@ public class OutboxMessage {
   public void setCreatedAt(LocalDateTime createdAt) { this.createdAt = createdAt; }
   public LocalDateTime getSentAt() { return sentAt; }
   public void setSentAt(LocalDateTime sentAt) { this.sentAt = sentAt; }
+  public Integer getRetryCount() { return retryCount; }
+  public void setRetryCount(Integer retryCount) { this.retryCount = retryCount; }
+  public String getLastError() { return lastError; }
+  public void setLastError(String lastError) { this.lastError = lastError; }
 }

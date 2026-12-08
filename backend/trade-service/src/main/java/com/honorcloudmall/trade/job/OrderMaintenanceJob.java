@@ -16,6 +16,8 @@ import org.springframework.stereotype.Component;
 
 @Component
 public class OrderMaintenanceJob {
+  private static final int MAX_OUTBOX_RETRY = 5;
+
   private final OrderMapper orderMapper;
   private final TradeOrderService tradeOrderService;
   private final OutboxMessageMapper outboxMapper;
@@ -48,10 +50,22 @@ public class OrderMaintenanceJob {
         .eq(OutboxMessage::getStatus, "PENDING")
         .last("LIMIT 50"));
     for (OutboxMessage msg : pending) {
-      rabbitTemplate.convertAndSend(MqTopics.EXCHANGE_ORDER, msg.getTopic(), msg.getPayload());
-      msg.setStatus("SENT");
-      msg.setSentAt(LocalDateTime.now());
-      outboxMapper.updateById(msg);
+      try {
+        rabbitTemplate.convertAndSend(MqTopics.EXCHANGE_ORDER, msg.getTopic(), msg.getPayload());
+        msg.setStatus("SENT");
+        msg.setSentAt(LocalDateTime.now());
+        msg.setLastError(null);
+        outboxMapper.updateById(msg);
+      } catch (Exception ex) {
+        int retry = msg.getRetryCount() == null ? 0 : msg.getRetryCount();
+        retry++;
+        msg.setRetryCount(retry);
+        msg.setLastError(ex.getMessage());
+        if (retry >= MAX_OUTBOX_RETRY) {
+          msg.setStatus("DEAD");
+        }
+        outboxMapper.updateById(msg);
+      }
     }
   }
 }

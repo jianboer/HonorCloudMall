@@ -36,8 +36,8 @@ public class AdminAfterSaleController {
   }
 
   @PostMapping("/{id}/refund")
-  public ApiResponse<Void> refund(@PathVariable Long id, @RequestParam BigDecimal amount) {
-    afterSaleService.refund(id, amount);
+  public ApiResponse<Void> refund(@PathVariable Long id, @RequestParam(required = false) BigDecimal amount) {
+    afterSaleService.executeRefund(id, amount);
     return ApiResponse.ok();
   }
 }

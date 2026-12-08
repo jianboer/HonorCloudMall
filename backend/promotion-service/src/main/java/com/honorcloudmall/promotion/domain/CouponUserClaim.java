@@ -12,6 +12,8 @@ public class CouponUserClaim {
   private Long userId;
   private String couponCode;
   private LocalDateTime claimedAt;
+  private String usedOrderNo;
+  private LocalDateTime usedAt;
 
   public Long getId() { return id; }
   public void setId(Long id) { this.id = id; }
@@ -21,4 +23,8 @@ public class CouponUserClaim {
   public void setCouponCode(String couponCode) { this.couponCode = couponCode; }
   public LocalDateTime getClaimedAt() { return claimedAt; }
   public void setClaimedAt(LocalDateTime claimedAt) { this.claimedAt = claimedAt; }
+  public String getUsedOrderNo() { return usedOrderNo; }
+  public void setUsedOrderNo(String usedOrderNo) { this.usedOrderNo = usedOrderNo; }
+  public LocalDateTime getUsedAt() { return usedAt; }
+  public void setUsedAt(LocalDateTime usedAt) { this.usedAt = usedAt; }
 }

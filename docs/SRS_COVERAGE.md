@@ -43,9 +43,13 @@
 | MySQL 分库 / Redis / RabbitMQ | ✅ |
 | Seata | ❌ 未接入 |
 | Elasticsearch | ❌ SQL 模糊搜索 |
-| 真实支付 / 短信 / 物流三方 | ❌ Mock 回调 + 物流字段录入 |
-| 幂等 / 限流 / 分布式锁 / Outbox | ✅ 见 [ENGINEERING.md](./ENGINEERING.md) |
+| 真实支付 / 短信 / 物流三方 | ❌ Mock 回调 + **物流轨迹查询** |
+| 幂等 / 限流 / 分布式锁 / Outbox | ✅ Outbox 重试/死信 + 管理端重发 |
+| 售后退款闭环 | ✅ 审核后执行退款（回库存/积分） |
+| 优惠券领取后用券 | ✅ 下单核销 |
+| 会员积分倍率 | ✅ NORMAL/SILVER/GOLD |
+| Actuator / OpenAPI | ✅ 各业务服务 `health,prometheus` + springdoc |
 
-增量库表见 `migrate-v0.4.sql`、`migrate-v0.5.sql`（运费/积分/履约单/通知/优惠券领取等）。
+增量库表见 `migrate-v0.4.sql`～`migrate-v0.6.sql`。
 
 详细接口见 [API.md](./API.md)。

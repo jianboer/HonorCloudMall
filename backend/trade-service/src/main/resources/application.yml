@@ -20,6 +20,14 @@ spring:
     redis:
       host: 127.0.0.1
       port: 6379
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,prometheus
+springdoc:
+  api-docs:
+    path: /v3/api-docs
 mybatis-plus:
   configuration:
     map-underscore-to-camel-case: true

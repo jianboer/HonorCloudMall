@@ -19,6 +19,11 @@ honor:
   jwt:
     secret: honorcloudmall-jwt-secret-change-in-production-32chars
     expire-seconds: 86400
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,prometheus
 mybatis-plus:
   configuration:
     map-underscore-to-camel-case: true

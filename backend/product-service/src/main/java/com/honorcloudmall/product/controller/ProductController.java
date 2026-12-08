@@ -20,19 +20,27 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
+import com.honorcloudmall.product.domain.SearchHistory;
+import com.honorcloudmall.product.service.SearchHistoryService;
 
 @RestController
 @RequestMapping("/api/products")
 public class ProductController {
   private final ProductCatalogService catalogService;
   private final MallCatalogService mallCatalogService;
+  private final SearchHistoryService searchHistoryService;
 
-  public ProductController(ProductCatalogService catalogService, MallCatalogService mallCatalogService) {
+  public ProductController(
+      ProductCatalogService catalogService,
+      MallCatalogService mallCatalogService,
+      SearchHistoryService searchHistoryService) {
     this.catalogService = catalogService;
     this.mallCatalogService = mallCatalogService;
+    this.searchHistoryService = searchHistoryService;
   }
 
   @GetMapping("/categories")
@@ -60,8 +68,18 @@ public class ProductController {
       @RequestParam(required = false) Long shopId,
       @RequestParam(required = false) BigDecimal minPrice,
       @RequestParam(required = false) BigDecimal maxPrice,
-      @RequestParam(required = false) String sort) {
+      @RequestParam(required = false) String sort,
+      @RequestHeader(value = ServiceConstants.HEADER_USER_ID, required = false) Long userId) {
+    if (keyword != null && !keyword.isBlank()) {
+      searchHistoryService.log(userId, keyword);
+    }
     return ApiResponse.ok(mallCatalogService.searchProducts(page, size, keyword, categoryId, brandId, shopId, minPrice, maxPrice, sort));
+  }
+
+  @GetMapping("/search/history")
+  public ApiResponse<List<SearchHistory>> searchHistory(
+      @RequestHeader(ServiceConstants.HEADER_USER_ID) Long userId) {
+    return ApiResponse.ok(searchHistoryService.recent(userId));
   }
 
   @GetMapping("/{id}")

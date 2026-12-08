@@ -3,7 +3,7 @@
     <h3>个人中心</h3>
     <el-form v-if="profile" :model="form" label-width="80px">
       <el-form-item label="用户名">{{ profile.username }}</el-form-item>
-      <el-form-item label="积分">{{ points?.balance ?? 0 }}</el-form-item>
+      <el-form-item label="积分">{{ points?.balance ?? 0 }}（{{ points?.tier ?? 'NORMAL' }} ×{{ points?.earnRate ?? 1 }}）</el-form-item>
       <el-form-item label="昵称"><el-input v-model="form.nickname" /></el-form-item>
       <el-form-item label="手机"><el-input v-model="form.phone" /></el-form-item>
       <el-button type="primary" @click="save">保存</el-button>

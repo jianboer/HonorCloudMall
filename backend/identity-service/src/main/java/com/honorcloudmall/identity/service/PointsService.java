@@ -5,6 +5,8 @@ import com.honorcloudmall.identity.domain.MemberPoints;
 import com.honorcloudmall.identity.domain.PointsLedger;
 import com.honorcloudmall.identity.mapper.MemberPointsMapper;
 import com.honorcloudmall.identity.mapper.PointsLedgerMapper;
+import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.util.List;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -25,9 +27,21 @@ public class PointsService {
       mp = new MemberPoints();
       mp.setUserId(userId);
       mp.setBalance(0);
+      mp.setTier("NORMAL");
+      mp.setEarnRate(BigDecimal.ONE);
       pointsMapper.insert(mp);
     }
+    if (mp.getEarnRate() == null) {
+      mp.setEarnRate(BigDecimal.ONE);
+    }
+    if (mp.getTier() == null) {
+      mp.setTier("NORMAL");
+    }
     return mp;
+  }
+
+  public BigDecimal earnRate(Long userId) {
+    return balance(userId).getEarnRate();
   }
 
   public List<PointsLedger> ledger(Long userId) {
@@ -61,13 +75,33 @@ public class PointsService {
       return;
     }
     MemberPoints mp = balance(userId);
-    mp.setBalance(mp.getBalance() + delta);
+    BigDecimal rate = mp.getEarnRate() != null ? mp.getEarnRate() : BigDecimal.ONE;
+    int credited = BigDecimal.valueOf(delta).multiply(rate).setScale(0, RoundingMode.DOWN).intValue();
+    if (credited <= 0) {
+      return;
+    }
+    mp.setBalance(mp.getBalance() + credited);
+    refreshTier(mp);
     pointsMapper.updateById(mp);
     PointsLedger row = new PointsLedger();
     row.setUserId(userId);
-    row.setDelta(delta);
+    row.setDelta(credited);
     row.setReason(reason);
     row.setRefNo(refNo);
     ledgerMapper.insert(row);
+  }
+
+  private void refreshTier(MemberPoints mp) {
+    int bal = mp.getBalance();
+    if (bal >= 10000) {
+      mp.setTier("GOLD");
+      mp.setEarnRate(new BigDecimal("1.50"));
+    } else if (bal >= 3000) {
+      mp.setTier("SILVER");
+      mp.setEarnRate(new BigDecimal("1.20"));
+    } else {
+      mp.setTier("NORMAL");
+      mp.setEarnRate(BigDecimal.ONE);
+    }
   }
 }

@@ -25,6 +25,7 @@
           <el-button v-if="row.status === 'CREATED'" size="small" @click="cancel(row.id)">取消</el-button>
           <el-button v-if="row.status === 'PAID'" size="small" type="warning" @click="cancel(row.id)">取消并退款</el-button>
           <el-button v-if="row.status === 'SHIPPED'" size="small" type="success" @click="confirm(row.id)">确认收货</el-button>
+          <el-button v-if="row.trackingNo" size="small" @click="logistics(row.id)">物流</el-button>
           <el-button size="small" @click="afterSale(row)">售后</el-button>
         </template>
       </el-table-column>
@@ -58,6 +59,12 @@ async function load() {
   } finally {
     loading.value = false
   }
+}
+
+async function logistics(id) {
+  const trace = await http.get(`/trade/orders/${id}/logistics`)
+  const text = trace.nodes.map((n) => `${n.time} ${n.description}`).join('\n')
+  await ElMessageBox.alert(text, `物流 ${trace.trackingNo}`)
 }
 
 async function pay(id) {

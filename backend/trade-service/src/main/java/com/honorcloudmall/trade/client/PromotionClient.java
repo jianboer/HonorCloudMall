@@ -9,6 +9,9 @@ import org.springframework.web.bind.annotation.RequestBody;
 
 @FeignClient(name = "promotion-service")
 public interface PromotionClient {
-  @PostMapping("/api/promotions/coupons/apply")
+  @PostMapping("/api/promotions/coupons/internal/apply")
   ApiResponse<ApplyCouponRemoteResponse> apply(@RequestBody ApplyCouponRemoteRequest request);
+
+  @PostMapping("/api/promotions/coupons/internal/mark-used")
+  ApiResponse<Void> markCouponUsed(@RequestBody java.util.Map<String, Object> body);
 }

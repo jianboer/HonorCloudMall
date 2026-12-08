@@ -10,6 +10,8 @@ import AfterSale from './views/AfterSale.vue'
 import Catalog from './views/Catalog.vue'
 import ProductAudit from './views/ProductAudit.vue'
 import Rbac from './views/Rbac.vue'
+import Outbox from './views/Outbox.vue'
+import Broadcast from './views/Broadcast.vue'
 
 const router = createRouter({
   history: createWebHistory(),
@@ -24,7 +26,9 @@ const router = createRouter({
     { path: '/orders', component: Orders },
     { path: '/users', component: Users },
     { path: '/promotions', component: Promotions },
-    { path: '/aftersale', component: AfterSale }
+    { path: '/aftersale', component: AfterSale },
+    { path: '/outbox', component: Outbox },
+    { path: '/broadcast', component: Broadcast }
   ]
 })
 

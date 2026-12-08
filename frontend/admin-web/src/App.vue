@@ -13,6 +13,8 @@
         <el-menu-item index="/users">用户管理</el-menu-item>
         <el-menu-item index="/promotions">营销</el-menu-item>
         <el-menu-item index="/aftersale">售后</el-menu-item>
+        <el-menu-item index="/outbox">Outbox</el-menu-item>
+        <el-menu-item index="/broadcast">全员通知</el-menu-item>
       </el-menu>
     </el-aside>
     <el-main><router-view /></el-main>

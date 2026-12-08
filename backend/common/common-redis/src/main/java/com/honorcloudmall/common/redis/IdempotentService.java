@@ -6,6 +6,7 @@ import org.springframework.stereotype.Service;
 
 @Service
 public class IdempotentService {
+  private static final String RESULT_PREFIX = "idem:res:";
   private final StringRedisTemplate redis;
 
   public IdempotentService(StringRedisTemplate redis) {
@@ -20,5 +21,19 @@ public class IdempotentService {
     String redisKey = "idem:" + scope + ":" + key;
     Boolean ok = redis.opsForValue().setIfAbsent(redisKey, "1", ttl);
     return Boolean.TRUE.equals(ok);
+  }
+
+  public void storeResult(String scope, String key, String json, Duration ttl) {
+    if (key == null || key.isBlank() || json == null) {
+      return;
+    }
+    redis.opsForValue().set(RESULT_PREFIX + scope + ":" + key, json, ttl);
+  }
+
+  public String getStoredResult(String scope, String key) {
+    if (key == null || key.isBlank()) {
+      return null;
+    }
+    return redis.opsForValue().get(RESULT_PREFIX + scope + ":" + key);
   }
 }

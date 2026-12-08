@@ -33,6 +33,19 @@
 | **merchant-web** | 多店部分发货（PAID/SHIPPED 可点发货）、商品封面上传、订单扩展列 |
 | **miniapp** | `cart/details` 结算、积分、幂等支付、消息页、个人中心积分 |
 
+## v0.6 增量
+
+- **售后退款**：`aftersale-service` Feign 调 `trade/internal/aftersale-refund`（回库存、退积分、扣回赠送积分）。
+- **券核销**：下单前须已领取；支付前 `mark-used`。
+- **幂等增强**：重复下单返回已存 `orderId` 详情。
+- **Outbox**：失败重试 5 次 → `DEAD`；`GET /api/trade/admin/outbox` + 重发。
+- **物流 Mock**：`GET /api/trade/orders/{id}/logistics`。
+- **商家履约**：`GET /api/merchant/orders/{id}/fulfillments`。
+- **搜索历史**：`GET /api/products/search/history`。
+- **全员通知**：`POST /api/users/admin/notifications/broadcast`。
+- **可观测**：`management.endpoints`、springdoc（随 common-web 引入的服务）。
+- **网关 TraceId**：`TraceIdGlobalFilter` 透传 `X-Trace-Id`。
+
 ## CI
 
 GitHub Actions：后端 `mvn -DskipTests package`，买家端 `npm ci && npm run build`（见 `.github/workflows/ci.yml`）。

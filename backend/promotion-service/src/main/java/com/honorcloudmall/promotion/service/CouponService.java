@@ -40,6 +40,31 @@ public class CouponService {
     return couponMapper.selectList(new LambdaQueryWrapper<Coupon>().in(Coupon::getCode, codes));
   }
 
+  public ApplyCouponResponse applyForUser(Long userId, ApplyCouponRequest request) {
+    CouponUserClaim claim = claimMapper.selectOne(new LambdaQueryWrapper<CouponUserClaim>()
+        .eq(CouponUserClaim::getUserId, userId)
+        .eq(CouponUserClaim::getCouponCode, request.code()));
+    if (claim == null) {
+      throw new BusinessException(ErrorCodes.BAD_REQUEST, "请先领取优惠券");
+    }
+    if (claim.getUsedOrderNo() != null && !claim.getUsedOrderNo().isBlank()) {
+      throw new BusinessException(ErrorCodes.CONFLICT, "优惠券已使用");
+    }
+    return apply(request);
+  }
+
+  @Transactional
+  public void markUsed(Long userId, String code, String orderNo) {
+    CouponUserClaim claim = claimMapper.selectOne(new LambdaQueryWrapper<CouponUserClaim>()
+        .eq(CouponUserClaim::getUserId, userId).eq(CouponUserClaim::getCouponCode, code));
+    if (claim == null) {
+      throw new BusinessException(ErrorCodes.NOT_FOUND, "未领取该优惠券");
+    }
+    claim.setUsedOrderNo(orderNo);
+    claim.setUsedAt(LocalDateTime.now());
+    claimMapper.updateById(claim);
+  }
+
   public ApplyCouponResponse apply(ApplyCouponRequest request) {
     Coupon coupon = couponMapper.selectOne(new LambdaQueryWrapper<Coupon>().eq(Coupon::getCode, request.code()));
     if (coupon == null || coupon.getStatus() == 0) {

@@ -24,6 +24,13 @@ public class UploadController {
     if (file == null || file.isEmpty()) {
       throw new BusinessException(ErrorCodes.BAD_REQUEST, "文件为空");
     }
+    if (file.getSize() > 5 * 1024 * 1024) {
+      throw new BusinessException(ErrorCodes.BAD_REQUEST, "文件不能超过 5MB");
+    }
+    String contentType = file.getContentType();
+    if (contentType == null || !contentType.startsWith("image/")) {
+      throw new BusinessException(ErrorCodes.BAD_REQUEST, "仅支持图片上传");
+    }
     Path dir = Path.of(uploadDir);
     Files.createDirectories(dir);
     String ext = "";

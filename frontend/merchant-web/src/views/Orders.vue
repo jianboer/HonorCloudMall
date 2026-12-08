@@ -12,6 +12,12 @@
       <el-table-column prop="status" label="状态" width="100" />
       <el-table-column prop="shippingFee" label="运费" width="80" />
       <el-table-column prop="pointsUsed" label="积分抵" width="80" />
+      <el-table-column label="履约" width="120">
+        <template #default="{ row }">
+          <el-button link size="small" @click="loadFf(row.id)">查看</el-button>
+          <div v-if="fulfillments[row.id]">{{ fulfillments[row.id].status }}</div>
+        </template>
+      </el-table-column>
       <el-table-column label="操作" width="280">
         <template #default="{ row }">
           <template v-if="row.status === 'PAID' || row.status === 'SHIPPED'">
@@ -34,6 +40,7 @@ const loading = ref(false)
 const orders = ref([])
 const status = ref('PAID')
 const shipForm = reactive({})
+const fulfillments = reactive({})
 
 onMounted(load)
 
@@ -49,6 +56,11 @@ async function load() {
   } finally {
     loading.value = false
   }
+}
+
+async function loadFf(orderId) {
+  const ff = await http.get(`/merchant/orders/${orderId}/fulfillments`)
+  fulfillments[orderId] = ff?.[0] || { status: '未知' }
 }
 
 async function ship(orderId) {

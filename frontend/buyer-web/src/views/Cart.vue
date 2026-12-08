@@ -19,6 +19,8 @@
       <el-input v-model="coupon" placeholder="优惠券码 HONOR10" style="width:180px;margin-right:12px" />
       <el-input v-model="remark" placeholder="订单备注" style="width:180px;margin-right:12px" />
       <el-input-number v-model="pointsToUse" :min="0" :step="100" placeholder="使用积分" />
+      <el-input v-model="invoiceTitle" placeholder="发票抬头" style="width:160px" />
+      <el-input v-model="invoiceTaxNo" placeholder="税号" style="width:160px" />
       <el-button type="primary" :disabled="rows.some((r) => !r.valid)" @click="checkout">结算下单</el-button>
     </div>
   </el-card>
@@ -38,6 +40,8 @@ const addressId = ref(null)
 const coupon = ref('')
 const remark = ref('')
 const pointsToUse = ref(0)
+const invoiceTitle = ref('')
+const invoiceTaxNo = ref('')
 
 onMounted(async () => {
   if (!localStorage.getItem('token')) { router.push('/login'); return }
@@ -60,7 +64,9 @@ async function checkout() {
       couponCode: coupon.value || null,
       addressId: addressId.value,
       remark: remark.value || null,
-      pointsToUse: pointsToUse.value || null
+      pointsToUse: pointsToUse.value || null,
+      invoiceTitle: invoiceTitle.value || null,
+      invoiceTaxNo: invoiceTaxNo.value || null
     }
     const idem = newIdempotentKey()
     const order = await http.post('/trade/orders', body, { headers: { 'X-Idempotent-Key': idem } })

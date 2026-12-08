@@ -2,6 +2,8 @@ package com.honorcloudmall.identity.service;
 
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.honorcloudmall.identity.domain.UserNotification;
+import com.honorcloudmall.identity.domain.User;
+import com.honorcloudmall.identity.mapper.UserMapper;
 import com.honorcloudmall.identity.mapper.UserNotificationMapper;
 import java.time.LocalDateTime;
 import java.util.List;
@@ -10,9 +12,11 @@ import org.springframework.stereotype.Service;
 @Service
 public class NotificationService {
   private final UserNotificationMapper notificationMapper;
+  private final UserMapper userMapper;
 
-  public NotificationService(UserNotificationMapper notificationMapper) {
+  public NotificationService(UserNotificationMapper notificationMapper, UserMapper userMapper) {
     this.notificationMapper = notificationMapper;
+    this.userMapper = userMapper;
   }
 
   public void create(Long userId, String title, String content) {
@@ -28,6 +32,19 @@ public class NotificationService {
   public List<UserNotification> list(Long userId) {
     return notificationMapper.selectList(new LambdaQueryWrapper<UserNotification>()
         .eq(UserNotification::getUserId, userId).orderByDesc(UserNotification::getId).last("LIMIT 100"));
+  }
+
+  public int broadcastAll(String title, String content) {
+    List<User> users = userMapper.selectList(null);
+    int count = 0;
+    for (User user : users) {
+      if (user.getStatus() != null && user.getStatus() == 0) {
+        continue;
+      }
+      create(user.getId(), title, content);
+      count++;
+    }
+    return count;
   }
 
   public void markRead(Long userId, Long id) {

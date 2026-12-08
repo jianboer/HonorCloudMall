@@ -5,16 +5,23 @@ import com.honorcloudmall.common.core.exception.BusinessException;
 import com.honorcloudmall.common.core.exception.ErrorCodes;
 import com.honorcloudmall.aftersale.domain.AfterSaleRequest;
 import com.honorcloudmall.aftersale.dto.CreateAfterSaleRequest;
+import com.honorcloudmall.aftersale.client.TradeRefundClient;
 import com.honorcloudmall.aftersale.mapper.AfterSaleRequestMapper;
+import com.honorcloudmall.common.core.result.ApiResponse;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 @Service
 public class AfterSaleService {
   private final AfterSaleRequestMapper mapper;
+  private final TradeRefundClient tradeRefundClient;
 
-  public AfterSaleService(AfterSaleRequestMapper mapper) {
+  public AfterSaleService(AfterSaleRequestMapper mapper, TradeRefundClient tradeRefundClient) {
     this.mapper = mapper;
+    this.tradeRefundClient = tradeRefundClient;
   }
 
   public Long create(Long userId, CreateAfterSaleRequest request) {
@@ -59,12 +66,26 @@ public class AfterSaleService {
     return mapper.selectList(qw);
   }
 
-  public void refund(Long id, java.math.BigDecimal amount) {
+  @Transactional
+  public void executeRefund(Long id, java.math.BigDecimal amount) {
     AfterSaleRequest entity = mapper.selectById(id);
     if (entity == null) {
       throw new BusinessException(ErrorCodes.NOT_FOUND, "售后单不存在");
     }
-    entity.setRefundAmount(amount);
+    if (!"APPROVED".equals(entity.getStatus())) {
+      throw new BusinessException(ErrorCodes.CONFLICT, "仅已通过审核的售后可退款");
+    }
+    if (amount != null) {
+      entity.setRefundAmount(amount);
+    }
+    Map<String, Object> body = new HashMap<>();
+    body.put("orderNo", entity.getOrderNo());
+    body.put("refundAmount", entity.getRefundAmount());
+    body.put("refundType", entity.getRefundType());
+    ApiResponse<Void> resp = tradeRefundClient.refund(body);
+    if (resp == null || resp.code() != 0) {
+      throw new BusinessException(ErrorCodes.INTERNAL, resp != null ? resp.message() : "交易退款失败");
+    }
     entity.setStatus("REFUNDED");
     mapper.updateById(entity);
   }

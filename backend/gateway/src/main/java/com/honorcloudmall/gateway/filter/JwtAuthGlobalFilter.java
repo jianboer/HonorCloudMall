@@ -88,7 +88,7 @@ public class JwtAuthGlobalFilter implements GlobalFilter, Ordered {
     if (path.startsWith("/api/trade/payments/mock/")) {
       return true;
     }
-    if (path.contains("/notifications/internal")) {
+    if (path.contains("/internal/")) {
       return true;
     }
     return false;

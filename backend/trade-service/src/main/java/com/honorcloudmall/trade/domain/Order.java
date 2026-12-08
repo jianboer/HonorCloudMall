@@ -30,6 +30,8 @@ public class Order {
   private BigDecimal shippingFee;
   private Integer pointsUsed;
   private LocalDateTime expireAt;
+  private String invoiceTitle;
+  private String invoiceTaxNo;
 
   public Long getId() { return id; }
   public void setId(Long id) { this.id = id; }
@@ -73,4 +75,8 @@ public class Order {
   public void setPointsUsed(Integer pointsUsed) { this.pointsUsed = pointsUsed; }
   public LocalDateTime getExpireAt() { return expireAt; }
   public void setExpireAt(LocalDateTime expireAt) { this.expireAt = expireAt; }
+  public String getInvoiceTitle() { return invoiceTitle; }
+  public void setInvoiceTitle(String invoiceTitle) { this.invoiceTitle = invoiceTitle; }
+  public String getInvoiceTaxNo() { return invoiceTaxNo; }
+  public void setInvoiceTaxNo(String invoiceTaxNo) { this.invoiceTaxNo = invoiceTaxNo; }
 }

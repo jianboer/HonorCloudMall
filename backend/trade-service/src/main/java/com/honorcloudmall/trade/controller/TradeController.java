@@ -10,6 +10,7 @@ import com.honorcloudmall.trade.dto.CartAddRequest;
 import com.honorcloudmall.trade.dto.CartLineDto;
 import com.honorcloudmall.trade.dto.CartUpdateRequest;
 import com.honorcloudmall.trade.dto.CreateOrderRequest;
+import com.honorcloudmall.trade.dto.LogisticsTraceDto;
 import com.honorcloudmall.trade.dto.OrderDetailDto;
 import com.honorcloudmall.trade.service.TradeOrderService;
 import jakarta.validation.Valid;
@@ -116,6 +117,13 @@ public class TradeController {
       @RequestHeader(ServiceConstants.HEADER_USER_ID) Long userId,
       @PathVariable Long orderId) {
     return ApiResponse.ok(tradeOrderService.detail(userId, orderId));
+  }
+
+  @GetMapping("/orders/{orderId}/logistics")
+  public ApiResponse<LogisticsTraceDto> logistics(
+      @RequestHeader(ServiceConstants.HEADER_USER_ID) Long userId,
+      @PathVariable Long orderId) {
+    return ApiResponse.ok(tradeOrderService.logistics(userId, orderId));
   }
 
   @GetMapping("/orders/{orderId}/logs")

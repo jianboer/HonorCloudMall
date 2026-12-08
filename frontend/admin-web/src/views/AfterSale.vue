@@ -9,7 +9,7 @@
         <template #default="{ row }">
           <el-button size="small" @click="approve(row.id, true)">通过</el-button>
           <el-button size="small" @click="approve(row.id, false)">拒绝</el-button>
-          <el-button size="small" type="warning" @click="refund(row)">退款</el-button>
+          <el-button v-if="row.status === 'APPROVED'" size="small" type="warning" @click="refund(row)">执行退款</el-button>
         </template>
       </el-table-column>
     </el-table>

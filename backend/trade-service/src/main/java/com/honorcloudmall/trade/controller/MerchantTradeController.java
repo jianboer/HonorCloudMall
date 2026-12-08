@@ -8,6 +8,7 @@ import com.honorcloudmall.common.web.RequireRole;
 import com.honorcloudmall.trade.client.ProductShopClient;
 import com.honorcloudmall.trade.client.dto.RemoteShop;
 import com.honorcloudmall.trade.domain.Order;
+import com.honorcloudmall.trade.domain.OrderFulfillment;
 import com.honorcloudmall.trade.dto.ShipOrderRequest;
 import com.honorcloudmall.trade.service.TradeOrderService;
 import jakarta.validation.Valid;
@@ -39,6 +40,14 @@ public class MerchantTradeController {
       @RequestParam(required = false) String status) {
     Long shopId = requireShopId(userId);
     return ApiResponse.ok(tradeOrderService.merchantOrders(shopId, status));
+  }
+
+  @GetMapping("/{orderId}/fulfillments")
+  public ApiResponse<List<OrderFulfillment>> fulfillments(
+      @RequestHeader(ServiceConstants.HEADER_USER_ID) Long userId,
+      @PathVariable Long orderId) {
+    Long shopId = requireShopId(userId);
+    return ApiResponse.ok(tradeOrderService.merchantFulfillments(shopId, orderId));
   }
 
   @PostMapping("/{orderId}/ship")
