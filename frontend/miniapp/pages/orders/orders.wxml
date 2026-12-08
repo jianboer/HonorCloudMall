@@ -3,4 +3,5 @@
   <text>¥{{item.payAmount}} · {{item.status}}</text>
   <button wx:if="{{item.status==='CREATED'}}" size="mini" data-id="{{item.id}}" bindtap="pay">支付</button>
   <button wx:if="{{item.trackingNo}}" size="mini" data-id="{{item.id}}" bindtap="logistics">物流</button>
+  <button wx:if="{{item.trackingNo}}" size="mini" data-id="{{item.id}}" bindtap="logistics">物流</button>
 </view>
