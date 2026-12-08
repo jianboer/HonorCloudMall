@@ -6,7 +6,10 @@
       <el-col :span="6"><el-statistic title="待发货" :value="stats.paidCount" /></el-col>
       <el-col :span="6"><el-statistic title="运输中" :value="stats.shippedCount" /></el-col>
       <el-col :span="6"><el-statistic title="已完成" :value="stats.completedCount" /></el-col>
-      <el-col :span="6"><el-statistic title="低库存 SKU (<10)" :value="lowStockCount" /></el-col>
+      <el-col :span="6">
+        <el-statistic title="低库存 SKU (<10)" :value="lowStockCount" />
+        <router-link to="/inventory?tab=low" style="font-size:12px">查看低库存明细 →</router-link>
+      </el-col>
     </el-row>
     <el-card style="margin-top:24px">
       <h2>HonorCloudMall 管理后台</h2>

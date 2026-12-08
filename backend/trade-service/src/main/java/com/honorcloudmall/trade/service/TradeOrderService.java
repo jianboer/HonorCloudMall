@@ -87,6 +87,7 @@ public class TradeOrderService {
   private final WalletClient walletClient;
   private final PaymentRecordMapper paymentRecordMapper;
   private final InvoiceService invoiceService;
+  private final PayPostTaskService payPostTaskService;
 
   public TradeOrderService(
       CartItemMapper cartItemMapper,
@@ -104,7 +105,8 @@ public class TradeOrderService {
       IdempotentService idempotentService,
       WalletClient walletClient,
       PaymentRecordMapper paymentRecordMapper,
-      InvoiceService invoiceService) {
+      InvoiceService invoiceService,
+      PayPostTaskService payPostTaskService) {
     this.cartItemMapper = cartItemMapper;
     this.orderMapper = orderMapper;
     this.orderItemMapper = orderItemMapper;
@@ -121,6 +123,7 @@ public class TradeOrderService {
     this.walletClient = walletClient;
     this.paymentRecordMapper = paymentRecordMapper;
     this.invoiceService = invoiceService;
+    this.payPostTaskService = payPostTaskService;
   }
 
   public void addCart(Long userId, Long skuId, int quantity) {
@@ -397,7 +400,12 @@ public class TradeOrderService {
     orderMapper.updateById(order);
     logStatus(order.getId(), from, OrderStatus.PAID, "buyer", "支付成功");
     for (OrderItem item : items) {
-      unwrap(productInternalClient.bumpSales(item.getSkuId(), item.getQuantity()), "销量更新失败");
+      try {
+        unwrap(productInternalClient.bumpSales(item.getSkuId(), item.getQuantity()), "销量更新失败");
+      } catch (RuntimeException ex) {
+        payPostTaskService.enqueueSalesBump(
+            order.getId(), item.getSkuId(), item.getQuantity(), ex.getMessage());
+      }
     }
     int points = order.getPayAmount().intValue();
     if (points > 0) {
@@ -406,7 +414,11 @@ public class TradeOrderService {
       body.put("delta", points);
       body.put("reason", "订单支付赠送积分");
       body.put("refNo", order.getOrderNo());
-      unwrap(pointsClient.earn(body), "积分发放失败");
+      try {
+        unwrap(pointsClient.earn(body), "积分发放失败");
+      } catch (RuntimeException ex) {
+        payPostTaskService.enqueuePointsEarn(order.getId(), userId, points, order.getOrderNo(), ex.getMessage());
+      }
     }
     recordPayment(order, channel);
     invoiceService.createPendingIfNeeded(order);

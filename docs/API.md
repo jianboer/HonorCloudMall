@@ -68,7 +68,7 @@
 | GET | `/api/promotions/coupons/mine/detail` | 券包（含 USED/UNUSED） |
 | POST | `/api/promotions/coupons/{code}/claim` | 领取优惠券 |
 | POST | `/api/promotions/coupons/apply` | 试算优惠（body: code, orderAmount） |
-| POST | `/api/promotions/coupons/admin/save` | 管理端新建券 |
+| POST | `/api/promotions/coupons/admin/save` | 管理端新建券（可选 `startTime`/`endTime`） |
 | GET | `/api/promotions/seckill/ongoing` | 进行中秒杀（公开） |
 | POST | `/api/promotions/seckill/{id}/claim` | 抢购名额（Redis 库存 + 幂等） |
 | POST | `/api/promotions/seckill/admin/save` | 管理端发布秒杀 |
@@ -117,6 +117,8 @@
 | POST | `/api/trade/admin/invoices/{id}/issue` | 开具发票 |
 | GET | `/api/trade/admin/orders` | 订单分页列表 |
 | GET | `/api/trade/admin/orders/export` | 订单 CSV 导出（`status`/`limit`≤5000，UTF-8 BOM） |
+| GET | `/api/trade/admin/pay-post-tasks` | 支付后销量/积分补偿任务（待处理/死信） |
+| POST | `/api/trade/admin/pay-post-tasks/{id}/retry` | 手动重试补偿任务 |
 | GET | `/api/merchant/orders` | 商家本店订单分页 |
 | POST | `/api/trade/admin/orders/{id}/ship` | 整单发货 |
 | GET | `/api/aftersale/admin/requests` | 售后列表 |

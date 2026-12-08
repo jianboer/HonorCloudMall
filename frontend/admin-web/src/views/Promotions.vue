@@ -1,13 +1,21 @@
 <template>
   <el-card>
     <h3>新建优惠券</h3>
-    <el-form :model="coupon" inline>
-      <el-input v-model="coupon.code" placeholder="码" style="width:100px" />
-      <el-input v-model="coupon.title" placeholder="标题" style="width:140px;margin-left:8px" />
-      <el-input-number v-model="coupon.discountAmount" :min="1" style="margin-left:8px" />
-      <el-input-number v-model="coupon.minAmount" :min="0" style="margin-left:8px" />
-      <el-input v-model="coupon.category" placeholder="分类" style="width:90px;margin-left:8px" />
-      <el-button type="primary" style="margin-left:8px" @click="saveCoupon">保存</el-button>
+    <el-form :model="coupon" label-width="100px" style="max-width:720px">
+      <el-form-item label="券码"><el-input v-model="coupon.code" /></el-form-item>
+      <el-form-item label="标题"><el-input v-model="coupon.title" /></el-form-item>
+      <el-form-item label="面额"><el-input-number v-model="coupon.discountAmount" :min="1" /></el-form-item>
+      <el-form-item label="门槛"><el-input-number v-model="coupon.minAmount" :min="0" /></el-form-item>
+      <el-form-item label="分类"><el-input v-model="coupon.category" placeholder="通用" /></el-form-item>
+      <el-form-item label="开始时间">
+        <el-date-picker v-model="coupon.startTime" type="datetime" value-format="YYYY-MM-DDTHH:mm:ss" />
+      </el-form-item>
+      <el-form-item label="结束时间">
+        <el-date-picker v-model="coupon.endTime" type="datetime" value-format="YYYY-MM-DDTHH:mm:ss" />
+      </el-form-item>
+      <el-form-item>
+        <el-button type="primary" @click="saveCoupon">保存优惠券</el-button>
+      </el-form-item>
     </el-form>
     <el-divider />
     <h3>满减规则</h3>
@@ -46,6 +54,17 @@ import { onMounted, reactive, ref } from 'vue'
 import { ElMessage } from 'element-plus'
 import http from '../api'
 
+function defaultCouponTimes() {
+  const start = new Date()
+  const end = new Date(Date.now() + 30 * 86400000)
+  const fmt = (d) => {
+    const p = (n) => String(n).padStart(2, '0')
+    return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}T${p(d.getHours())}:${p(d.getMinutes())}:${p(d.getSeconds())}`
+  }
+  return { start: fmt(start), end: fmt(end) }
+}
+
+const times = defaultCouponTimes()
 const ongoingSeckill = ref([])
 const fullRules = ref([])
 const fullRule = reactive({ title: '满300减50', minAmount: 300, reductionAmount: 50 })
@@ -57,7 +76,15 @@ onMounted(async () => {
   } catch { /* ignore */ }
 })
 
-const coupon = reactive({ code: '', title: '', discountAmount: 10, minAmount: 100, category: '通用' })
+const coupon = reactive({
+  code: '',
+  title: '',
+  discountAmount: 10,
+  minAmount: 100,
+  category: '通用',
+  startTime: times.start,
+  endTime: times.end
+})
 const seckill = reactive({
   skuId: 1,
   title: '限时秒杀',

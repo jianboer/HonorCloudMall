@@ -142,6 +142,11 @@ public class CouponService {
     coupon.setMinAmount(request.minAmount());
     coupon.setStatus(1);
     coupon.setCategory(request.category() != null && !request.category().isBlank() ? request.category() : "通用");
+    if (request.startTime() != null && request.endTime() != null && request.endTime().isBefore(request.startTime())) {
+      throw new BusinessException(ErrorCodes.BAD_REQUEST, "结束时间须晚于开始时间");
+    }
+    coupon.setStartTime(request.startTime());
+    coupon.setEndTime(request.endTime());
     couponMapper.insert(coupon);
     return coupon.getId();
   }

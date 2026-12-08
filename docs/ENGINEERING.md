@@ -33,6 +33,12 @@
 | **merchant-web** | 多店部分发货（PAID/SHIPPED 可点发货）、商品封面上传、订单扩展列 |
 | **miniapp** | `cart/details` 结算、积分、幂等支付、消息页、个人中心积分 |
 
+## v1.5 运营与补偿
+
+- **低库存明细页**：管理端库存 →「低库存明细」Tab；看板统计可跳转 `?tab=low`。
+- **券有效期创建**：营销页新建券可设 `startTime`/`endTime`。
+- **支付后补偿**：表 `pay_post_tasks`（`migrate-v0.9.sql`）；销量/积分失败入队，20s 定时重试；`GET /api/trade/admin/pay-post-tasks`。
+
 ## v1.4 运营工具
 
 - **订单导出**：`GET /api/trade/admin/orders/export`；管理端订单页「导出 CSV」。

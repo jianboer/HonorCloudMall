@@ -7,6 +7,7 @@ import com.honorcloudmall.trade.domain.Order;
 import com.honorcloudmall.trade.domain.OutboxMessage;
 import com.honorcloudmall.trade.mapper.OrderMapper;
 import com.honorcloudmall.trade.mapper.OutboxMessageMapper;
+import com.honorcloudmall.trade.service.PayPostTaskService;
 import com.honorcloudmall.trade.service.TradeOrderService;
 import java.time.LocalDateTime;
 import java.util.List;
@@ -22,16 +23,19 @@ public class OrderMaintenanceJob {
   private final TradeOrderService tradeOrderService;
   private final OutboxMessageMapper outboxMapper;
   private final RabbitTemplate rabbitTemplate;
+  private final PayPostTaskService payPostTaskService;
 
   public OrderMaintenanceJob(
       OrderMapper orderMapper,
       TradeOrderService tradeOrderService,
       OutboxMessageMapper outboxMapper,
-      RabbitTemplate rabbitTemplate) {
+      RabbitTemplate rabbitTemplate,
+      PayPostTaskService payPostTaskService) {
     this.orderMapper = orderMapper;
     this.tradeOrderService = tradeOrderService;
     this.outboxMapper = outboxMapper;
     this.rabbitTemplate = rabbitTemplate;
+    this.payPostTaskService = payPostTaskService;
   }
 
   @Scheduled(fixedDelay = 60_000)
@@ -42,6 +46,11 @@ public class OrderMaintenanceJob {
     for (Order order : expired) {
       tradeOrderService.systemCancel(order.getId());
     }
+  }
+
+  @Scheduled(fixedDelay = 20_000)
+  public void retryPayPostTasks() {
+    payPostTaskService.processPendingBatch();
   }
 
   @Scheduled(fixedDelay = 30_000)
