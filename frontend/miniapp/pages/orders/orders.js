@@ -9,9 +9,6 @@ Page({
   },
   pay(e) {
     const id = e.currentTarget.dataset.id
-    request(`/trade/orders/${id}/pay`, 'POST').then(() => {
-      wx.showToast({ title: '支付成功' })
-      this.onShow()
-    })
+    wx.navigateTo({ url: `/pages/order/order?id=${id}` })
   }
 })

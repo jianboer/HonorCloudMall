@@ -17,6 +17,7 @@
 |------|------|------|
 | POST | `/api/auth/register` | 注册 |
 | POST | `/api/auth/login` | 登录（用户名维度限流） |
+| POST | `/api/auth/reset-password` | 忘记密码（Mock，body: username, newPassword） |
 
 ## 用户
 
@@ -32,6 +33,8 @@
 | GET | `/api/users/notifications` | 消息列表 |
 | POST | `/api/users/notifications/{id}/read` | 标为已读 |
 | POST | `/api/users/notifications/internal` | 服务间写入通知（免 JWT） |
+| GET | `/api/users/wallet` | 余额 |
+| POST | `/api/users/wallet/recharge` | Mock 充值 body `{ amount }` |
 
 ## 商品
 
@@ -43,6 +46,16 @@
 | GET | `/api/products/banners` | 平台轮播 |
 | GET/POST | `/api/products/{id}/reviews` | 评价 |
 | POST | `/api/products/upload` | 本地上传（multipart `file`）→ 返回 `/uploads/...` |
+| GET | `/api/products/search/history` | 登录用户搜索历史 |
+| GET | `/api/products/footprints` | 浏览足迹（商品列表） |
+
+## 店铺社交
+
+| 方法 | 路径 | 说明 |
+|------|------|------|
+| POST | `/api/shops/{shopId}/follow` | 关注店铺 |
+| DELETE | `/api/shops/{shopId}/follow` | 取消关注 |
+| GET | `/api/shops/followed` | 已关注店铺列表 |
 
 ## 营销
 
@@ -56,6 +69,8 @@
 | GET | `/api/promotions/seckill/ongoing` | 进行中秒杀（公开） |
 | POST | `/api/promotions/seckill/{id}/claim` | 抢购名额（Redis 库存 + 幂等） |
 | POST | `/api/promotions/seckill/admin/save` | 管理端发布秒杀 |
+| GET | `/api/promotions/full-reduction/rules` | 满减规则（公开） |
+| POST | `/api/promotions/full-reduction/admin/save` | 管理端新增满减 |
 
 ## 交易（买家）
 
@@ -64,8 +79,9 @@
 | POST/PUT/DELETE/GET | `/api/trade/cart` | 购物车 CRUD |
 | GET | `/api/trade/cart/details` | 明细（含 `valid` / `invalidReason`） |
 | GET | `/api/trade/cart/count` | 件数 |
-| POST | `/api/trade/orders` | 下单：body `{ couponCode, addressId, remark, pointsToUse }` |
-| POST | `/api/trade/orders/{id}/pay` | 支付（扣库存、赠积分、Outbox 发 `order.paid`） |
+| POST | `/api/trade/orders` | 下单：body `{ couponCode, addressId, remark, pointsToUse, invoiceTitle, invoiceTaxNo }` |
+| POST | `/api/trade/orders/direct` | 立即购买 body `{ skuId, quantity, ... }` |
+| POST | `/api/trade/orders/{id}/pay` | 支付；query `payChannel=MOCK\|WALLET` |
 | POST | `/api/trade/orders/{id}/cancel` | 取消（未支付退还积分） |
 | POST | `/api/trade/orders/{id}/confirm` | 确认收货 |
 | GET | `/api/trade/orders` | 列表（`status`, `keyword`） |
@@ -83,6 +99,8 @@
 | GET/POST | `/api/merchant/banners` | 店铺轮播 |
 | GET | `/api/merchant/orders` | 含本店商品的订单 |
 | POST | `/api/merchant/orders/{id}/ship` | 本店履约发货（多店铺订单可分部发货） |
+| GET | `/api/merchant/reviews` | 本店相关评价 |
+| POST | `/api/merchant/reviews/{reviewId}/reply` | 商家回复评价 |
 
 ## 管理端（ADMIN）
 

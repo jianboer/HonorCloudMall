@@ -8,6 +8,7 @@
         <el-menu-item index="/orders">本店订单</el-menu-item>
         <el-menu-item index="/banners">店铺轮播</el-menu-item>
         <el-menu-item index="/hot">店铺热搜</el-menu-item>
+        <el-menu-item index="/reviews">评价回复</el-menu-item>
       </el-menu>
     </el-aside>
     <el-main><router-view /></el-main>

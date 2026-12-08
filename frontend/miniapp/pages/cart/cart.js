@@ -24,9 +24,7 @@ Page({
       const body = { pointsToUse: this.data.pointsToUse || null }
       const idem = newIdempotentKey()
       const order = await request('/trade/orders', 'POST', body, { 'X-Idempotent-Key': idem })
-      await request('/trade/orders/' + order.order.id + '/pay', 'POST', {}, { 'X-Idempotent-Key': newIdempotentKey() })
-      wx.showToast({ title: '支付成功' })
-      wx.switchTab({ url: '/pages/orders/orders' })
+      wx.navigateTo({ url: '/pages/order/order?id=' + order.order.id })
     } catch (e) {
       wx.showToast({ title: String(e), icon: 'none' })
     }

@@ -30,7 +30,7 @@ spring:
         - id: product
           uri: lb://product-service
           predicates:
-            - Path=/api/products/**,/api/home/**,/api/merchant/**
+            - Path=/api/products/**,/api/home/**,/api/merchant/**,/api/shops/**
         - id: inventory
           uri: lb://inventory-service
           predicates:

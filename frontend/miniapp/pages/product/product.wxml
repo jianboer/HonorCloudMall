@@ -5,5 +5,6 @@
   <view wx:for="{{skus}}" wx:key="id" class="sku">
     <text>{{item.skuName}} ¥{{item.price}}</text>
     <button size="mini" data-skuid="{{item.id}}" bindtap="addCart">加购</button>
+    <button size="mini" type="warn" data-skuid="{{item.id}}" bindtap="buyNow">立即购买</button>
   </view>
 </view>

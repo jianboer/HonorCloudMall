@@ -1,0 +1,9 @@
+<view class="card" wx:if="{{detail}}">
+  <text>订单 {{detail.order.orderNo}}</text>
+  <text>实付 ¥{{detail.order.payAmount}}</text>
+  <radio-group bindchange="onChannel">
+    <label><radio value="MOCK" checked="{{payChannel==='MOCK'}}" />模拟支付</label>
+    <label><radio value="WALLET" checked="{{payChannel==='WALLET'}}" />余额支付</label>
+  </radio-group>
+  <button type="primary" bindtap="pay">去支付</button>
+</view>

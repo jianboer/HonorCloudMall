@@ -70,9 +70,8 @@ async function checkout() {
     }
     const idem = newIdempotentKey()
     const order = await http.post('/trade/orders', body, { headers: { 'X-Idempotent-Key': idem } })
-    await http.post(`/trade/orders/${order.order.id}/pay`, null, { headers: { 'X-Idempotent-Key': newIdempotentKey() } })
-    ElMessage.success(`支付成功：${order.order.orderNo}`)
-    router.push('/orders')
+    ElMessage.success(`订单已创建：${order.order.orderNo}`)
+    router.push(`/orders/${order.order.id}`)
   } catch (e) {
     ElMessage.error(e.message)
   }

@@ -9,6 +9,19 @@
       <el-button type="primary" style="margin-left:8px" @click="saveCoupon">保存</el-button>
     </el-form>
     <el-divider />
+    <h3>满减规则</h3>
+    <el-table :data="fullRules" size="small" style="margin-bottom:12px">
+      <el-table-column prop="title" label="活动" />
+      <el-table-column prop="minAmount" label="门槛" width="100" />
+      <el-table-column prop="reductionAmount" label="减免" width="100" />
+    </el-table>
+    <el-form :model="fullRule" inline>
+      <el-input v-model="fullRule.title" placeholder="标题" style="width:140px" />
+      <el-input-number v-model="fullRule.minAmount" :min="1" style="margin-left:8px" />
+      <el-input-number v-model="fullRule.reductionAmount" :min="1" style="margin-left:8px" />
+      <el-button type="primary" style="margin-left:8px" @click="saveFullRule">新增满减</el-button>
+    </el-form>
+    <el-divider />
     <h3>进行中秒杀</h3>
     <el-table :data="ongoingSeckill" size="small" style="margin-bottom:16px">
       <el-table-column prop="title" label="活动" />
@@ -33,10 +46,13 @@ import { ElMessage } from 'element-plus'
 import http from '../api'
 
 const ongoingSeckill = ref([])
+const fullRules = ref([])
+const fullRule = reactive({ title: '满300减50', minAmount: 300, reductionAmount: 50 })
 
 onMounted(async () => {
   try {
     ongoingSeckill.value = await http.get('/promotions/seckill/ongoing')
+    fullRules.value = await http.get('/promotions/full-reduction/rules')
   } catch { /* ignore */ }
 })
 
@@ -49,6 +65,12 @@ const seckill = reactive({
   startTime: new Date().toISOString().slice(0, 19),
   endTime: new Date(Date.now() + 86400000).toISOString().slice(0, 19)
 })
+
+async function saveFullRule() {
+  await http.post('/promotions/full-reduction/admin/save', fullRule)
+  ElMessage.success('满减已创建')
+  fullRules.value = await http.get('/promotions/full-reduction/rules')
+}
 
 async function saveCoupon() {
   await http.post('/promotions/coupons/admin/save', coupon)

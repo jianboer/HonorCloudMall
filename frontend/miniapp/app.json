@@ -6,7 +6,10 @@
     "pages/product/product",
     "pages/orders/orders",
     "pages/profile/profile",
-    "pages/messages/messages"
+    "pages/messages/messages",
+    "pages/wallet/wallet",
+    "pages/aftersale/aftersale",
+    "pages/order/order"
   ],
   "tabBar": {
     "list": [

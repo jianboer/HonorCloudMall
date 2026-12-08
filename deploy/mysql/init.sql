@@ -40,6 +40,12 @@ CREATE TABLE IF NOT EXISTS user_favorites (
   UNIQUE KEY uk_user_product (user_id, product_id)
 );
 
+CREATE TABLE IF NOT EXISTS user_wallet (
+  user_id BIGINT PRIMARY KEY,
+  balance DECIMAL(12,2) NOT NULL DEFAULT 0,
+  updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
+);
+
 CREATE TABLE IF NOT EXISTS member_points (
   user_id BIGINT PRIMARY KEY,
   balance INT NOT NULL DEFAULT 0,
@@ -99,6 +105,20 @@ CREATE TABLE IF NOT EXISTS shops (
   intro VARCHAR(512) DEFAULT '',
   created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
+CREATE TABLE IF NOT EXISTS shop_follows (
+  id BIGINT PRIMARY KEY AUTO_INCREMENT,
+  user_id BIGINT NOT NULL,
+  shop_id BIGINT NOT NULL,
+  created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  UNIQUE KEY uk_user_shop (user_id, shop_id)
+);
+CREATE TABLE IF NOT EXISTS product_footprints (
+  id BIGINT PRIMARY KEY AUTO_INCREMENT,
+  user_id BIGINT NOT NULL,
+  product_id BIGINT NOT NULL,
+  viewed_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  KEY idx_user_viewed (user_id, viewed_at)
+);
 CREATE TABLE IF NOT EXISTS brands (
   id BIGINT PRIMARY KEY AUTO_INCREMENT,
   name VARCHAR(64) NOT NULL,
@@ -156,6 +176,9 @@ CREATE TABLE IF NOT EXISTS product_reviews (
   username VARCHAR(64) NOT NULL DEFAULT '',
   rating TINYINT NOT NULL,
   content VARCHAR(1024) NOT NULL,
+  image_urls VARCHAR(1024) DEFAULT NULL,
+  merchant_reply VARCHAR(512) DEFAULT NULL,
+  replied_at DATETIME DEFAULT NULL,
   created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
 CREATE TABLE IF NOT EXISTS banners (
@@ -212,6 +235,13 @@ CREATE TABLE IF NOT EXISTS coupon_user_claims (
   used_order_no VARCHAR(32) DEFAULT NULL,
   used_at DATETIME DEFAULT NULL,
   UNIQUE KEY uk_user_coupon (user_id, coupon_code)
+);
+CREATE TABLE IF NOT EXISTS full_reduction_rules (
+  id BIGINT PRIMARY KEY AUTO_INCREMENT,
+  title VARCHAR(64) NOT NULL,
+  min_amount DECIMAL(12,2) NOT NULL,
+  reduction_amount DECIMAL(12,2) NOT NULL,
+  status TINYINT NOT NULL DEFAULT 1
 );
 
 USE honor_product;
@@ -293,6 +323,14 @@ CREATE TABLE IF NOT EXISTS order_items (
   price DECIMAL(12,2) NOT NULL,
   quantity INT NOT NULL,
   shop_id BIGINT DEFAULT NULL
+);
+CREATE TABLE IF NOT EXISTS payment_records (
+  id BIGINT PRIMARY KEY AUTO_INCREMENT,
+  order_no VARCHAR(32) NOT NULL,
+  channel VARCHAR(16) NOT NULL,
+  amount DECIMAL(12,2) NOT NULL,
+  status VARCHAR(16) NOT NULL DEFAULT 'SUCCESS',
+  paid_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
 
 USE honor_aftersale;

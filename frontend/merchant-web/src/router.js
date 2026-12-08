@@ -5,6 +5,7 @@ import Products from './views/Products.vue'
 import HotKeywords from './views/HotKeywords.vue'
 import Orders from './views/Orders.vue'
 import Banners from './views/Banners.vue'
+import Reviews from './views/Reviews.vue'
 
 const router = createRouter({
   history: createWebHistory(),
@@ -14,7 +15,8 @@ const router = createRouter({
     { path: '/products', component: Products },
     { path: '/hot', component: HotKeywords },
     { path: '/orders', component: Orders },
-    { path: '/banners', component: Banners }
+    { path: '/banners', component: Banners },
+    { path: '/reviews', component: Reviews }
   ]
 })
 

@@ -14,6 +14,15 @@
       热搜：
       <el-tag v-for="h in hotKeywords" :key="h.id" class="hot-tag" @click="searchKw(h.keyword)">{{ h.keyword }}</el-tag>
     </div>
+    <div v-if="searchHistory.length" class="history">
+      最近搜索：
+      <el-tag v-for="h in searchHistory" :key="h.id" class="hot-tag" @click="searchKw(h.keyword)">{{ h.keyword }}</el-tag>
+    </div>
+    <div v-if="fullReductionRules.length" class="promo">
+      满减：
+      <el-tag v-for="r in fullReductionRules" :key="r.id" type="danger" class="hot-tag">{{ r.title }}</el-tag>
+      <el-tag type="success">满99包邮</el-tag>
+    </div>
     <el-input v-model="keyword" placeholder="搜索商品" clearable style="max-width:360px;margin:16px 0" @keyup.enter="search" />
     <el-button type="primary" @click="search">搜索</el-button>
     <el-row :gutter="16" v-loading="loading" style="margin-top:16px">
@@ -42,10 +51,25 @@ const banners = ref([])
 const nav = ref([])
 const hotKeywords = ref([])
 const keyword = ref('')
+const searchHistory = ref([])
+const fullReductionRules = ref([])
 
 onMounted(async () => {
-  await Promise.all([loadProducts(), loadBanners(), loadNav(), loadHot()])
+  await Promise.all([loadProducts(), loadBanners(), loadNav(), loadHot(), loadPromos()])
+  if (localStorage.getItem('token')) loadSearchHistory()
 })
+
+async function loadSearchHistory() {
+  try {
+    searchHistory.value = await http.get('/products/search/history')
+  } catch { /* ignore */ }
+}
+
+async function loadPromos() {
+  try {
+    fullReductionRules.value = await http.get('/promotions/full-reduction/rules')
+  } catch { /* ignore */ }
+}
 
 async function loadBanners() {
   try {
@@ -77,7 +101,10 @@ async function loadProducts() {
   }
 }
 
-function search() { loadProducts() }
+async function search() {
+  await loadProducts()
+  if (localStorage.getItem('token')) loadSearchHistory()
+}
 
 function searchKw(kw) {
   keyword.value = kw
@@ -97,7 +124,7 @@ function goNav(path) {
   background: #fff; border-radius: 10px; text-align: center; padding: 12px; cursor: pointer;
   box-shadow: 0 1px 4px rgba(0,0,0,.06);
 }
-.hot { margin: 8px 0; }
+.hot, .history, .promo { margin: 8px 0; }
 .hot-tag { margin-right: 8px; cursor: pointer; }
 .product { cursor: pointer; margin-bottom: 16px; }
 .product img { width: 100%; height: 160px; object-fit: cover; border-radius: 8px; }
