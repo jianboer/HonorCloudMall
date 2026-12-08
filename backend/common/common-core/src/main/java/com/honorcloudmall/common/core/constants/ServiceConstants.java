@@ -10,4 +10,5 @@ public final class ServiceConstants {
 
   public static final String ROLE_BUYER = "BUYER";
   public static final String ROLE_ADMIN = "ADMIN";
+  public static final String ROLE_MERCHANT = "MERCHANT";
 }

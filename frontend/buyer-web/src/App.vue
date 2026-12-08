@@ -4,6 +4,8 @@
       <div class="brand" @click="$router.push('/')">HonorCloudMall</div>
       <el-menu mode="horizontal" :ellipsis="false" router background-color="transparent">
         <el-menu-item index="/">首页</el-menu-item>
+        <el-menu-item index="/categories">分类</el-menu-item>
+        <el-menu-item index="/shops">店铺</el-menu-item>
         <el-menu-item index="/cart">购物车</el-menu-item>
         <el-menu-item index="/orders">我的订单</el-menu-item>
         <el-menu-item index="/seckill">秒杀</el-menu-item>

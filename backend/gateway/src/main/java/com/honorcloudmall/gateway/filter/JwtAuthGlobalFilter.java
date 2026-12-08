@@ -64,7 +64,19 @@ public class JwtAuthGlobalFilter implements GlobalFilter, Ordered {
     if (path.startsWith("/api/promotions/coupons") && "GET".equalsIgnoreCase(method)) {
       return true;
     }
+    if (path.startsWith("/api/home/") && "GET".equalsIgnoreCase(method)) {
+      return true;
+    }
     if (path.startsWith("/api/products/banners") && "GET".equalsIgnoreCase(method)) {
+      return true;
+    }
+    if (path.startsWith("/api/products/shops") && "GET".equalsIgnoreCase(method)) {
+      return true;
+    }
+    if (path.startsWith("/api/products/brands") && "GET".equalsIgnoreCase(method)) {
+      return true;
+    }
+    if (path.equals("/api/products/categories/tree") && "GET".equalsIgnoreCase(method)) {
       return true;
     }
     if (path.matches("/api/products/\\d+/reviews") && "GET".equalsIgnoreCase(method)) {

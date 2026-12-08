@@ -22,6 +22,7 @@ public class DataInitializer implements CommandLineRunner {
   public void run(String... args) {
     seed("admin", "管理员", ServiceConstants.ROLE_ADMIN);
     seed("buyer1", "买家小明", ServiceConstants.ROLE_BUYER);
+    seed("merchant1", "商家小荣", ServiceConstants.ROLE_MERCHANT);
   }
 
   private void seed(String username, String nickname, String role) {

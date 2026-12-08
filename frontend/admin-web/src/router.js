@@ -7,6 +7,7 @@ import Orders from './views/Orders.vue'
 import Users from './views/Users.vue'
 import Promotions from './views/Promotions.vue'
 import AfterSale from './views/AfterSale.vue'
+import Catalog from './views/Catalog.vue'
 
 const router = createRouter({
   history: createWebHistory(),
@@ -14,6 +15,7 @@ const router = createRouter({
     { path: '/login', component: Login },
     { path: '/', component: Dashboard },
     { path: '/products', component: Products },
+    { path: '/catalog', component: Catalog },
     { path: '/inventory', component: Inventory },
     { path: '/orders', component: Orders },
     { path: '/users', component: Users },

@@ -5,6 +5,15 @@
         <img :src="b.imageUrl" :alt="b.title" />
       </el-carousel-item>
     </el-carousel>
+    <div v-if="nav.length" class="nav-grid">
+      <div v-for="n in nav" :key="n.id" class="nav-item" @click="goNav(n.linkPath)">
+        <span>{{ n.title }}</span>
+      </div>
+    </div>
+    <div class="hot" v-if="hotKeywords.length">
+      热搜：
+      <el-tag v-for="h in hotKeywords" :key="h.id" class="hot-tag" @click="searchKw(h.keyword)">{{ h.keyword }}</el-tag>
+    </div>
     <el-input v-model="keyword" placeholder="搜索商品" clearable style="max-width:360px;margin:16px 0" @keyup.enter="search" />
     <el-button type="primary" @click="search">搜索</el-button>
     <el-row :gutter="16" v-loading="loading" style="margin-top:16px">
@@ -13,6 +22,7 @@
           <img :src="p.coverUrl" alt="" />
           <h3>{{ p.name }}</h3>
           <p>{{ p.subtitle }}</p>
+          <p class="price">¥{{ p.minPrice }}</p>
         </el-card>
       </el-col>
     </el-row>
@@ -21,21 +31,37 @@
 
 <script setup>
 import { onMounted, ref } from 'vue'
+import { useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import http from '../api'
 
+const router = useRouter()
 const loading = ref(false)
 const products = ref([])
 const banners = ref([])
+const nav = ref([])
+const hotKeywords = ref([])
 const keyword = ref('')
 
 onMounted(async () => {
-  await Promise.all([loadProducts(), loadBanners()])
+  await Promise.all([loadProducts(), loadBanners(), loadNav(), loadHot()])
 })
 
 async function loadBanners() {
   try {
     banners.value = await http.get('/products/banners')
+  } catch { /* ignore */ }
+}
+
+async function loadNav() {
+  try {
+    nav.value = await http.get('/home/nav')
+  } catch { /* ignore */ }
+}
+
+async function loadHot() {
+  try {
+    hotKeywords.value = await http.get('/home/hot-keywords')
   } catch { /* ignore */ }
 }
 
@@ -52,10 +78,28 @@ async function loadProducts() {
 }
 
 function search() { loadProducts() }
+
+function searchKw(kw) {
+  keyword.value = kw
+  search()
+}
+
+function goNav(path) {
+  if (!path || path === '/') router.push('/')
+  else router.push(path)
+}
 </script>
 
 <style scoped>
 .banner img { width: 100%; height: 220px; object-fit: cover; border-radius: 12px; }
+.nav-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin: 16px 0; }
+.nav-item {
+  background: #fff; border-radius: 10px; text-align: center; padding: 12px; cursor: pointer;
+  box-shadow: 0 1px 4px rgba(0,0,0,.06);
+}
+.hot { margin: 8px 0; }
+.hot-tag { margin-right: 8px; cursor: pointer; }
 .product { cursor: pointer; margin-bottom: 16px; }
 .product img { width: 100%; height: 160px; object-fit: cover; border-radius: 8px; }
+.price { color: #f56c6c; font-weight: 600; }
 </style>

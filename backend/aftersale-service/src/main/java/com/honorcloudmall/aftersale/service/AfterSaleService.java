@@ -22,6 +22,15 @@ public class AfterSaleService {
     entity.setOrderNo(request.orderNo());
     entity.setUserId(userId);
     entity.setReason(request.reason());
+    String type = request.refundType() != null && !request.refundType().isBlank()
+        ? request.refundType().toUpperCase() : "FULL";
+    entity.setRefundType(type);
+    if ("PARTIAL".equals(type)) {
+      if (request.refundAmount() == null || request.refundAmount().signum() <= 0) {
+        throw new BusinessException(ErrorCodes.BAD_REQUEST, "部分退款须填写退款金额");
+      }
+      entity.setRefundAmount(request.refundAmount());
+    }
     entity.setStatus("PENDING");
     mapper.insert(entity);
     return entity.getId();

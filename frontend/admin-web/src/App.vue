@@ -5,6 +5,7 @@
       <el-menu router>
         <el-menu-item index="/">概览</el-menu-item>
         <el-menu-item index="/products">商品管理</el-menu-item>
+        <el-menu-item index="/catalog">平台目录</el-menu-item>
         <el-menu-item index="/inventory">库存管理</el-menu-item>
         <el-menu-item index="/orders">订单发货</el-menu-item>
         <el-menu-item index="/users">用户管理</el-menu-item>

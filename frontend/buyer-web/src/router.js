@@ -7,11 +7,15 @@ import Orders from './views/Orders.vue'
 import Profile from './views/Profile.vue'
 import Addresses from './views/Addresses.vue'
 import Seckill from './views/Seckill.vue'
+import Categories from './views/Categories.vue'
+import Shops from './views/Shops.vue'
 
 const router = createRouter({
   history: createWebHistory(),
   routes: [
     { path: '/', component: Home },
+    { path: '/categories', component: Categories },
+    { path: '/shops', component: Shops },
     { path: '/login', component: Login },
     { path: '/products/:id', component: ProductDetail },
     { path: '/cart', component: Cart },

@@ -24,7 +24,7 @@ public class RoleInterceptor implements HandlerInterceptor {
       return true;
     }
     String role = request.getHeader(ServiceConstants.HEADER_USER_ROLE);
-    if (role == null || Arrays.stream(required.value()).noneMatch(role::equals)) {
+    if (role == null || Arrays.stream(required.value()).noneMatch(r -> r.equals(role))) {
       throw new BusinessException(ErrorCodes.FORBIDDEN, "无权访问该资源");
     }
     return true;

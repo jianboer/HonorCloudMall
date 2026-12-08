@@ -15,6 +15,7 @@ public class AfterSaleRequest {
   private String reason;
   private String status;
   private BigDecimal refundAmount;
+  private String refundType;
   private LocalDateTime createdAt;
   private LocalDateTime updatedAt;
 
@@ -30,6 +31,8 @@ public class AfterSaleRequest {
   public void setStatus(String status) { this.status = status; }
   public BigDecimal getRefundAmount() { return refundAmount; }
   public void setRefundAmount(BigDecimal refundAmount) { this.refundAmount = refundAmount; }
+  public String getRefundType() { return refundType; }
+  public void setRefundType(String refundType) { this.refundType = refundType; }
   public LocalDateTime getCreatedAt() { return createdAt; }
   public void setCreatedAt(LocalDateTime createdAt) { this.createdAt = createdAt; }
   public LocalDateTime getUpdatedAt() { return updatedAt; }

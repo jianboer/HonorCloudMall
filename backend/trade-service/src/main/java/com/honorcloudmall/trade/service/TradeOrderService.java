@@ -9,6 +9,8 @@ import com.honorcloudmall.common.mq.MqTopics;
 import com.honorcloudmall.trade.client.IdentityClient;
 import com.honorcloudmall.trade.client.InventoryClient;
 import com.honorcloudmall.trade.client.ProductClient;
+import com.honorcloudmall.trade.client.PointsClient;
+import com.honorcloudmall.trade.client.ProductInternalClient;
 import com.honorcloudmall.trade.client.PromotionClient;
 import com.honorcloudmall.trade.client.dto.ApplyCouponRemoteRequest;
 import com.honorcloudmall.trade.client.dto.ApplyCouponRemoteResponse;
@@ -33,7 +35,9 @@ import com.honorcloudmall.trade.mapper.OrderStatusLogMapper;
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 import org.springframework.amqp.rabbit.core.RabbitTemplate;
 import org.springframework.stereotype.Service;
@@ -49,6 +53,8 @@ public class TradeOrderService {
   private final InventoryClient inventoryClient;
   private final PromotionClient promotionClient;
   private final IdentityClient identityClient;
+  private final PointsClient pointsClient;
+  private final ProductInternalClient productInternalClient;
   private final RabbitTemplate rabbitTemplate;
 
   public TradeOrderService(
@@ -60,6 +66,8 @@ public class TradeOrderService {
       InventoryClient inventoryClient,
       PromotionClient promotionClient,
       IdentityClient identityClient,
+      PointsClient pointsClient,
+      ProductInternalClient productInternalClient,
       RabbitTemplate rabbitTemplate) {
     this.cartItemMapper = cartItemMapper;
     this.orderMapper = orderMapper;
@@ -69,6 +77,8 @@ public class TradeOrderService {
     this.inventoryClient = inventoryClient;
     this.promotionClient = promotionClient;
     this.identityClient = identityClient;
+    this.pointsClient = pointsClient;
+    this.productInternalClient = productInternalClient;
     this.rabbitTemplate = rabbitTemplate;
   }
 
@@ -104,6 +114,10 @@ public class TradeOrderService {
 
   public List<CartItem> cart(Long userId) {
     return cartItemMapper.selectList(new LambdaQueryWrapper<CartItem>().eq(CartItem::getUserId, userId));
+  }
+
+  public int cartCount(Long userId) {
+    return cart(userId).stream().mapToInt(CartItem::getQuantity).sum();
   }
 
   public List<CartLineDto> cartDetails(Long userId) {
@@ -192,6 +206,18 @@ public class TradeOrderService {
     order.setPaidAt(LocalDateTime.now());
     orderMapper.updateById(order);
     logStatus(order.getId(), from, OrderStatus.PAID, "buyer", "支付成功");
+    for (OrderItem item : items) {
+      unwrap(productInternalClient.bumpSales(item.getSkuId(), item.getQuantity()), "销量更新失败");
+    }
+    int points = order.getPayAmount().intValue();
+    if (points > 0) {
+      Map<String, Object> body = new HashMap<>();
+      body.put("userId", userId);
+      body.put("delta", points);
+      body.put("reason", "订单支付赠送积分");
+      body.put("refNo", order.getOrderNo());
+      unwrap(pointsClient.earn(body), "积分发放失败");
+    }
     rabbitTemplate.convertAndSend(MqTopics.EXCHANGE_ORDER, MqTopics.ROUTING_ORDER_PAID, order.getOrderNo());
     return order;
   }
@@ -199,14 +225,20 @@ public class TradeOrderService {
   @Transactional
   public Order cancel(Long userId, Long orderId) {
     Order order = requireUserOrder(userId, orderId);
-    if (!OrderStatus.CREATED.equals(order.getStatus())) {
-      throw new BusinessException(ErrorCodes.CONFLICT, "仅未支付订单可取消");
-    }
     String from = order.getStatus();
-    order.setStatus(OrderStatus.CANCELLED);
-    orderMapper.updateById(order);
-    logStatus(order.getId(), from, OrderStatus.CANCELLED, "buyer", "用户取消");
-    return order;
+    if (OrderStatus.CREATED.equals(order.getStatus())) {
+      order.setStatus(OrderStatus.CANCELLED);
+      orderMapper.updateById(order);
+      logStatus(order.getId(), from, OrderStatus.CANCELLED, "buyer", "用户取消");
+      return order;
+    }
+    if (OrderStatus.PAID.equals(order.getStatus())) {
+      order.setStatus(OrderStatus.REFUNDING);
+      orderMapper.updateById(order);
+      logStatus(order.getId(), from, OrderStatus.REFUNDING, "buyer", "已支付取消，进入退款流程");
+      return order;
+    }
+    throw new BusinessException(ErrorCodes.CONFLICT, "当前状态不可取消");
   }
 
   @Transactional
@@ -223,9 +255,16 @@ public class TradeOrderService {
     return order;
   }
 
-  public List<Order> listOrders(Long userId) {
-    return orderMapper.selectList(new LambdaQueryWrapper<Order>()
-        .eq(Order::getUserId, userId).orderByDesc(Order::getId));
+  public List<Order> listOrders(Long userId, String status, String keyword) {
+    LambdaQueryWrapper<Order> qw = new LambdaQueryWrapper<Order>()
+        .eq(Order::getUserId, userId).orderByDesc(Order::getId);
+    if (status != null && !status.isBlank()) {
+      qw.eq(Order::getStatus, status);
+    }
+    if (keyword != null && !keyword.isBlank()) {
+      qw.like(Order::getOrderNo, keyword);
+    }
+    return orderMapper.selectList(qw);
   }
 
   public OrderDetailDto detail(Long userId, Long orderId) {

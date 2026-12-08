@@ -21,6 +21,7 @@ import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 @RestController
@@ -66,6 +67,11 @@ public class TradeController {
     return ApiResponse.ok(tradeOrderService.cartDetails(userId));
   }
 
+  @GetMapping("/cart/count")
+  public ApiResponse<Integer> cartCount(@RequestHeader(ServiceConstants.HEADER_USER_ID) Long userId) {
+    return ApiResponse.ok(tradeOrderService.cartCount(userId));
+  }
+
   @PostMapping("/orders")
   public ApiResponse<OrderDetailDto> create(
       @RequestHeader(ServiceConstants.HEADER_USER_ID) Long userId,
@@ -95,8 +101,11 @@ public class TradeController {
   }
 
   @GetMapping("/orders")
-  public ApiResponse<List<Order>> orders(@RequestHeader(ServiceConstants.HEADER_USER_ID) Long userId) {
-    return ApiResponse.ok(tradeOrderService.listOrders(userId));
+  public ApiResponse<List<Order>> orders(
+      @RequestHeader(ServiceConstants.HEADER_USER_ID) Long userId,
+      @RequestParam(required = false) String status,
+      @RequestParam(required = false) String keyword) {
+    return ApiResponse.ok(tradeOrderService.listOrders(userId, status, keyword));
   }
 
   @GetMapping("/orders/{orderId}")

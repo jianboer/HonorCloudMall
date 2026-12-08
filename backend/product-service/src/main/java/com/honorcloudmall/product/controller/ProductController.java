@@ -9,8 +9,12 @@ import com.honorcloudmall.product.domain.Product;
 import com.honorcloudmall.product.domain.Sku;
 import com.honorcloudmall.product.dto.ProductDetailDto;
 import com.honorcloudmall.product.dto.ProductSaveRequest;
+import com.honorcloudmall.product.domain.Brand;
+import com.honorcloudmall.product.dto.CategoryTreeNode;
+import com.honorcloudmall.product.service.MallCatalogService;
 import com.honorcloudmall.product.service.ProductCatalogService;
 import jakarta.validation.Valid;
+import java.math.BigDecimal;
 import java.util.List;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -24,9 +28,11 @@ import org.springframework.web.bind.annotation.RestController;
 @RequestMapping("/api/products")
 public class ProductController {
   private final ProductCatalogService catalogService;
+  private final MallCatalogService mallCatalogService;
 
-  public ProductController(ProductCatalogService catalogService) {
+  public ProductController(ProductCatalogService catalogService, MallCatalogService mallCatalogService) {
     this.catalogService = catalogService;
+    this.mallCatalogService = mallCatalogService;
   }
 
   @GetMapping("/categories")
@@ -34,12 +40,28 @@ public class ProductController {
     return ApiResponse.ok(catalogService.categories());
   }
 
+  @GetMapping("/categories/tree")
+  public ApiResponse<List<CategoryTreeNode>> categoryTree() {
+    return ApiResponse.ok(mallCatalogService.categoryTree());
+  }
+
+  @GetMapping("/brands")
+  public ApiResponse<List<Brand>> brands() {
+    return ApiResponse.ok(mallCatalogService.brands());
+  }
+
   @GetMapping
   public ApiResponse<PageResult<Product>> page(
       @RequestParam(defaultValue = "1") int page,
       @RequestParam(defaultValue = "10") int size,
-      @RequestParam(required = false) String keyword) {
-    return ApiResponse.ok(catalogService.pageProducts(page, size, keyword));
+      @RequestParam(required = false) String keyword,
+      @RequestParam(required = false) Long categoryId,
+      @RequestParam(required = false) Long brandId,
+      @RequestParam(required = false) Long shopId,
+      @RequestParam(required = false) BigDecimal minPrice,
+      @RequestParam(required = false) BigDecimal maxPrice,
+      @RequestParam(required = false) String sort) {
+    return ApiResponse.ok(mallCatalogService.searchProducts(page, size, keyword, categoryId, brandId, shopId, minPrice, maxPrice, sort));
   }
 
   @GetMapping("/{id}")

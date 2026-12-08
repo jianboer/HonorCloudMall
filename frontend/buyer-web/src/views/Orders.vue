@@ -1,16 +1,27 @@
 <template>
   <el-card v-loading="loading">
     <template #header>我的订单</template>
+    <el-tabs v-model="statusTab" @tab-change="load">
+      <el-tab-pane label="全部" name="" />
+      <el-tab-pane label="待付款" name="CREATED" />
+      <el-tab-pane label="待发货" name="PAID" />
+      <el-tab-pane label="待收货" name="SHIPPED" />
+      <el-tab-pane label="已完成" name="COMPLETED" />
+      <el-tab-pane label="退款中" name="REFUNDING" />
+    </el-tabs>
+    <el-input v-model="keyword" placeholder="订单号" clearable style="max-width:220px;margin-bottom:12px" @keyup.enter="load" />
     <el-table :data="orders">
       <el-table-column prop="orderNo" label="订单号" width="200" />
       <el-table-column prop="payAmount" label="实付" />
       <el-table-column prop="status" label="状态" />
+      <el-table-column prop="trackingNo" label="物流单号" />
       <el-table-column prop="receiverAddress" label="收货地址" show-overflow-tooltip />
-      <el-table-column label="操作" width="280">
+      <el-table-column label="操作" width="320">
         <template #default="{ row }">
           <el-button v-if="row.status === 'CREATED'" size="small" @click="cancel(row.id)">取消</el-button>
+          <el-button v-if="row.status === 'PAID'" size="small" type="warning" @click="cancel(row.id)">取消并退款</el-button>
           <el-button v-if="row.status === 'SHIPPED'" size="small" type="success" @click="confirm(row.id)">确认收货</el-button>
-          <el-button size="small" @click="afterSale(row.orderNo)">售后</el-button>
+          <el-button size="small" @click="afterSale(row)">售后</el-button>
         </template>
       </el-table-column>
     </el-table>
@@ -26,6 +37,8 @@ import http from '../api'
 const router = useRouter()
 const loading = ref(false)
 const orders = ref([])
+const statusTab = ref('')
+const keyword = ref('')
 
 onMounted(load)
 
@@ -33,7 +46,9 @@ async function load() {
   if (!localStorage.getItem('token')) { router.push('/login'); return }
   loading.value = true
   try {
-    orders.value = await http.get('/trade/orders')
+    orders.value = await http.get('/trade/orders', {
+      params: { status: statusTab.value || undefined, keyword: keyword.value || undefined }
+    })
   } catch (e) {
     ElMessage.error(e.message)
   } finally {
@@ -43,7 +58,7 @@ async function load() {
 
 async function cancel(id) {
   await http.post(`/trade/orders/${id}/cancel`)
-  ElMessage.success('已取消')
+  ElMessage.success('已提交')
   load()
 }
 
@@ -53,10 +68,21 @@ async function confirm(id) {
   load()
 }
 
-async function afterSale(orderNo) {
+async function afterSale(row) {
   try {
-    const { value } = await ElMessageBox.prompt('请输入售后原因', '售后申请')
-    await http.post('/aftersale/requests', { orderNo, reason: value })
+    const { value: reason } = await ElMessageBox.prompt('请输入售后原因', '售后申请')
+    const { value: type } = await ElMessageBox.prompt('退款类型 FULL 或 PARTIAL', '退款类型', { inputValue: 'FULL' })
+    let refundAmount
+    if (type === 'PARTIAL') {
+      const { value: amt } = await ElMessageBox.prompt('部分退款金额', '金额')
+      refundAmount = Number(amt)
+    }
+    await http.post('/aftersale/requests', {
+      orderNo: row.orderNo,
+      reason,
+      refundType: type,
+      refundAmount
+    })
     ElMessage.success('售后申请已提交')
   } catch (e) {
     if (e !== 'cancel') ElMessage.error(e.message || '提交失败')

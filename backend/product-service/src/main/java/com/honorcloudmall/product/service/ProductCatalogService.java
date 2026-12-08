@@ -15,6 +15,8 @@ import com.honorcloudmall.product.dto.SkuSaveRequest;
 import com.honorcloudmall.product.mapper.CategoryMapper;
 import com.honorcloudmall.product.mapper.ProductMapper;
 import com.honorcloudmall.product.mapper.SkuMapper;
+import java.math.BigDecimal;
+import java.util.Comparator;
 import java.util.List;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.stereotype.Service;
@@ -74,12 +76,24 @@ public class ProductCatalogService {
 
   @Transactional
   public Long saveProduct(ProductSaveRequest request) {
+    return saveProductForShop(1L, request);
+  }
+
+  @Transactional
+  public Long saveProductForShop(Long shopId, ProductSaveRequest request) {
     Product product = new Product();
+    product.setShopId(shopId);
     product.setCategoryId(request.categoryId());
     product.setName(request.name());
     product.setSubtitle(request.subtitle());
     product.setCoverUrl(request.coverUrl());
+    product.setSalesCount(0);
     product.setStatus(1);
+    BigDecimal min = null;
+    if (request.skus() != null) {
+      min = request.skus().stream().map(SkuSaveRequest::price).min(Comparator.naturalOrder()).orElse(BigDecimal.ZERO);
+    }
+    product.setMinPrice(min != null ? min : BigDecimal.ZERO);
     productMapper.insert(product);
     if (request.skus() != null) {
       for (SkuSaveRequest skuReq : request.skus()) {
@@ -92,6 +106,19 @@ public class ProductCatalogService {
       }
     }
     return product.getId();
+  }
+
+  public void incrementSalesBySku(Long skuId, int quantity) {
+    Sku sku = skuMapper.selectById(skuId);
+    if (sku == null) {
+      return;
+    }
+    Product p = productMapper.selectById(sku.getProductId());
+    if (p == null) {
+      return;
+    }
+    p.setSalesCount((p.getSalesCount() != null ? p.getSalesCount() : 0) + quantity);
+    productMapper.updateById(p);
   }
 
   public void updateStatus(Long productId, int status) {

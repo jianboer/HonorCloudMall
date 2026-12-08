@@ -22,9 +22,12 @@ HonorCloudMall 是一套可运行的微服务电商参考实现，覆盖买家�
 2. 编译后端：`cd backend && mvn -DskipTests package`
 3. 启动 7 个 Spring Boot 应用（网关 + 6 个业务服务）
 4. 前端：
-   - `frontend/buyer-web` → `npm i && npm run dev`
-   - `frontend/admin-web` → `npm i && npm run dev`
+   - `frontend/buyer-web`（5173）→ `npm i && npm run dev`
+   - `frontend/admin-web`（5174）→ `npm i && npm run dev`
+   - `frontend/merchant-web`（5175）→ `npm i && npm run dev`
    - `frontend/miniapp` → 微信开发者工具导入
+
+需求对照见 [docs/SRS_COVERAGE.md](docs/SRS_COVERAGE.md)（依据 `docs/网上商城系统/` 两份说明书，接口命名可与文档不一致）。
 
 详细说明见 [deploy/README.md](deploy/README.md)。
 
@@ -34,6 +37,7 @@ HonorCloudMall 是一套可运行的微服务电商参考实现，覆盖买家�
 |------|------|------|
 | admin | 123456 | 管理员 |
 | buyer1 | 123456 | 买家 |
+| merchant1 | 123456 | 商家（绑定「荣耀官方旗舰店」） |
 
 ## 主流程
 
