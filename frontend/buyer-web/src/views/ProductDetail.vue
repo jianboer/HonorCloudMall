@@ -15,10 +15,10 @@
       </el-radio-group>
       <el-input-number v-model="qty" :min="1" :max="99" style="margin-left:16px" />
       <el-button type="primary" style="margin-left:12px" @click="addCartPicked">加入购物车</el-button>
-      <el-button type="warning" style="margin-left:8px" @click="buyNow">立即购买</el-button>
+      <el-button type="warning" style="margin-left:8px" @click="openBuy">立即购买</el-button>
     </div>
     <el-divider />
-    <h3>商品评价</h3>
+    <h3>商品评价 <small class="hint">（须已购买）</small></h3>
     <el-form v-if="detail" :model="review" inline @submit.prevent>
       <el-rate v-model="review.rating" />
       <el-input v-model="review.content" placeholder="写下评价" style="width:220px" />
@@ -35,6 +35,16 @@
         <div v-if="r.merchantReply" class="reply">商家回复：{{ r.merchantReply }}</div>
       </el-timeline-item>
     </el-timeline>
+    <el-dialog v-model="buyVisible" title="确认购买" width="440px">
+      <el-select v-model="addressId" placeholder="收货地址" style="width:100%">
+        <el-option v-for="a in addresses" :key="a.id" :label="`${a.receiverName} ${a.detail}`" :value="a.id" />
+      </el-select>
+      <p v-if="!addresses.length" class="hint">暂无地址，请先 <router-link to="/addresses">添加地址</router-link></p>
+      <template #footer>
+        <el-button @click="buyVisible = false">取消</el-button>
+        <el-button type="primary" :disabled="!addressId" @click="buyNow">提交订单</el-button>
+      </template>
+    </el-dialog>
   </el-card>
 </template>
 
@@ -53,6 +63,9 @@ const stocks = ref({})
 const review = reactive({ rating: 5, content: '', imageUrls: '' })
 const pickedSkuId = ref(null)
 const qty = ref(1)
+const buyVisible = ref(false)
+const addresses = ref([])
+const addressId = ref(null)
 
 onMounted(load)
 
@@ -87,11 +100,19 @@ async function load() {
   }
 }
 
-async function buyNow() {
+async function openBuy() {
   if (!localStorage.getItem('token')) { router.push('/login'); return }
   if (!pickedSkuId.value) { ElMessage.warning('请选择规格'); return }
-  const body = { skuId: pickedSkuId.value, quantity: qty.value }
+  addresses.value = await http.get('/users/addresses')
+  const def = addresses.value.find((a) => a.isDefault === 1)
+  addressId.value = def?.id ?? addresses.value[0]?.id ?? null
+  buyVisible.value = true
+}
+
+async function buyNow() {
+  const body = { skuId: pickedSkuId.value, quantity: qty.value, addressId: addressId.value }
   const order = await http.post('/trade/orders/direct', body, { headers: { 'X-Idempotent-Key': newIdempotentKey() } })
+  buyVisible.value = false
   router.push(`/orders/${order.order.id}`)
 }
 
@@ -127,4 +148,5 @@ async function submitReview() {
 .pics { display: flex; gap: 8px; margin-top: 6px; flex-wrap: wrap; }
 .pics img { width: 72px; height: 72px; object-fit: cover; border-radius: 6px; }
 .reply { color: #909399; font-size: 13px; margin-top: 4px; }
+.hint { color: #909399; font-size: 13px; }
 </style>

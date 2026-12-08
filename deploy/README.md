@@ -85,6 +85,15 @@ cd ../deploy
 
 ## 3. 启动前端
 
+可选脚本（三个 dev 服务并行，需本机已 `npm install` 过各目录）：
+
+```bash
+chmod +x scripts/start-frontends.sh
+./scripts/start-frontends.sh
+```
+
+## 3.1 单独启动
+
 各前端开发服务器会将 `/api` 代理到网关 `8080`。
 
 ```bash

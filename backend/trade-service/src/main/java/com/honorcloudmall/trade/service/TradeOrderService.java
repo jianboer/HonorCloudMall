@@ -744,11 +744,35 @@ public class TradeOrderService {
         new LambdaQueryWrapper<OrderFulfillment>().eq(OrderFulfillment::getOrderId, orderId));
   }
 
-  private void applyAddress(Order order, Long userId, Long addressId) {
-    if (addressId == null) {
-      return;
+  public boolean hasPurchasedSkus(Long userId, List<Long> skuIds) {
+    if (skuIds == null || skuIds.isEmpty()) {
+      return false;
     }
-    RemoteAddress address = unwrap(identityClient.getAddress(addressId, userId), "收货地址不可用");
+    List<OrderItem> items = orderItemMapper.selectList(
+        new LambdaQueryWrapper<OrderItem>().in(OrderItem::getSkuId, skuIds));
+    if (items.isEmpty()) {
+      return false;
+    }
+    Set<Long> orderIds = items.stream().map(OrderItem::getOrderId).collect(Collectors.toCollection(LinkedHashSet::new));
+    Long count = orderMapper.selectCount(new LambdaQueryWrapper<Order>()
+        .in(Order::getId, orderIds)
+        .eq(Order::getUserId, userId)
+        .in(Order::getStatus, List.of(OrderStatus.PAID, OrderStatus.SHIPPED, OrderStatus.COMPLETED)));
+    return count != null && count > 0;
+  }
+
+  private void applyAddress(Order order, Long userId, Long addressId) {
+    Long resolvedId = addressId;
+    if (resolvedId == null) {
+      List<RemoteAddress> addresses = unwrap(identityClient.listAddresses(userId), "收货地址不可用");
+      if (addresses == null || addresses.isEmpty()) {
+        throw new BusinessException(ErrorCodes.BAD_REQUEST, "请先添加收货地址");
+      }
+      RemoteAddress def = addresses.stream().filter(a -> a.getIsDefault() != null && a.getIsDefault() == 1)
+          .findFirst().orElse(addresses.get(0));
+      resolvedId = def.getId();
+    }
+    RemoteAddress address = unwrap(identityClient.getAddress(resolvedId, userId), "收货地址不可用");
     order.setReceiverName(address.getReceiverName());
     order.setReceiverPhone(address.getReceiverPhone());
     order.setReceiverAddress(address.fullAddress());

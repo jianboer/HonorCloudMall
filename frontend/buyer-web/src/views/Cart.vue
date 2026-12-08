@@ -51,6 +51,7 @@ onMounted(async () => {
     addresses.value = await http.get('/users/addresses')
     const def = addresses.value.find((a) => a.isDefault === 1)
     if (def) addressId.value = def.id
+    else if (!addresses.value.length) ElMessage.warning('请先添加收货地址')
   } catch (e) {
     ElMessage.error(e.message)
   } finally {

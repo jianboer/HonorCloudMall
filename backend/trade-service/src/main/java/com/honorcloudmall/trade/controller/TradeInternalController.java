@@ -3,6 +3,7 @@ package com.honorcloudmall.trade.controller;
 import com.honorcloudmall.common.core.result.ApiResponse;
 import com.honorcloudmall.trade.service.TradeOrderService;
 import java.math.BigDecimal;
+import java.util.List;
 import java.util.Map;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
@@ -16,6 +17,15 @@ public class TradeInternalController {
 
   public TradeInternalController(TradeOrderService tradeOrderService) {
     this.tradeOrderService = tradeOrderService;
+  }
+
+  @PostMapping("/purchased-check")
+  public ApiResponse<Boolean> purchasedCheck(@RequestBody Map<String, Object> body) {
+    Long userId = Long.valueOf(body.get("userId").toString());
+    @SuppressWarnings("unchecked")
+    List<Object> raw = (List<Object>) body.get("skuIds");
+    List<Long> skuIds = raw.stream().map(o -> Long.valueOf(o.toString())).toList();
+    return ApiResponse.ok(tradeOrderService.hasPurchasedSkus(userId, skuIds));
   }
 
   @PostMapping("/aftersale-refund")

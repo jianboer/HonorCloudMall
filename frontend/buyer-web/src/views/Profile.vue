@@ -13,6 +13,13 @@
       <el-button @click="router.push('/notifications')">消息中心</el-button>
     </el-form>
     <el-divider />
+    <h4>修改密码</h4>
+    <el-form :model="pwd" label-width="90px">
+      <el-form-item label="原密码"><el-input v-model="pwd.oldPassword" type="password" show-password /></el-form-item>
+      <el-form-item label="新密码"><el-input v-model="pwd.newPassword" type="password" show-password /></el-form-item>
+      <el-button type="primary" @click="changePwd">更新密码</el-button>
+    </el-form>
+    <el-divider />
     <h4>积分流水</h4>
     <el-table :data="ledger" size="small">
       <el-table-column prop="delta" label="变动" width="80" />
@@ -34,6 +41,7 @@ const profile = ref(null)
 const points = ref(null)
 const ledger = ref([])
 const form = reactive({ nickname: '', phone: '' })
+const pwd = reactive({ oldPassword: '', newPassword: '' })
 
 onMounted(async () => {
   if (!localStorage.getItem('token')) { router.push('/login'); return }
@@ -54,5 +62,12 @@ onMounted(async () => {
 async function save() {
   await http.put('/users/me', form)
   ElMessage.success('已更新')
+}
+
+async function changePwd() {
+  await http.put('/users/me/password', pwd)
+  ElMessage.success('密码已更新')
+  pwd.oldPassword = ''
+  pwd.newPassword = ''
 }
 </script>
