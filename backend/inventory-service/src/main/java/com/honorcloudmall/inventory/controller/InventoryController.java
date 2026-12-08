@@ -38,4 +38,10 @@ public class InventoryController {
     inventoryService.adjust(request.skuId(), request.available());
     return ApiResponse.ok();
   }
+
+  @PostMapping("/restock")
+  public ApiResponse<Void> restock(@Valid @RequestBody DeductRequest request) {
+    inventoryService.restock(request.skuId(), request.quantity());
+    return ApiResponse.ok();
+  }
 }

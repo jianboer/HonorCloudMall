@@ -6,6 +6,9 @@
         <el-menu-item index="/">首页</el-menu-item>
         <el-menu-item index="/cart">购物车</el-menu-item>
         <el-menu-item index="/orders">我的订单</el-menu-item>
+        <el-menu-item index="/seckill">秒杀</el-menu-item>
+        <el-menu-item index="/profile">个人中心</el-menu-item>
+        <el-menu-item index="/addresses">地址</el-menu-item>
         <el-menu-item index="/login">{{ token ? '已登录' : '登录' }}</el-menu-item>
       </el-menu>
     </el-header>

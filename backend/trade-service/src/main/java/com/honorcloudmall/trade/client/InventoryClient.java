@@ -16,4 +16,7 @@ public interface InventoryClient {
 
   @PostMapping("/api/inventory/deduct")
   ApiResponse<Void> deduct(@RequestBody DeductStockRequest request);
+
+  @PostMapping("/api/inventory/restock")
+  ApiResponse<Void> restock(@RequestBody DeductStockRequest request);
 }

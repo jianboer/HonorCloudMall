@@ -41,4 +41,22 @@ public class AfterSaleService {
     entity.setStatus(pass ? "APPROVED" : "REJECTED");
     mapper.updateById(entity);
   }
+
+  public List<AfterSaleRequest> adminList(String status) {
+    LambdaQueryWrapper<AfterSaleRequest> qw = new LambdaQueryWrapper<AfterSaleRequest>().orderByDesc(AfterSaleRequest::getId);
+    if (status != null && !status.isBlank()) {
+      qw.eq(AfterSaleRequest::getStatus, status);
+    }
+    return mapper.selectList(qw);
+  }
+
+  public void refund(Long id, java.math.BigDecimal amount) {
+    AfterSaleRequest entity = mapper.selectById(id);
+    if (entity == null) {
+      throw new BusinessException(ErrorCodes.NOT_FOUND, "售后单不存在");
+    }
+    entity.setRefundAmount(amount);
+    entity.setStatus("REFUNDED");
+    mapper.updateById(entity);
+  }
 }

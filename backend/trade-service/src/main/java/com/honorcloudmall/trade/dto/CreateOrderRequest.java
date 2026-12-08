@@ -1,3 +1,3 @@
 package com.honorcloudmall.trade.dto;
 
-public record CreateOrderRequest(String couponCode) {}
+public record CreateOrderRequest(String couponCode, Long addressId, String remark) {}

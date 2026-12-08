@@ -6,6 +6,7 @@ import com.honorcloudmall.common.core.exception.ErrorCodes;
 import com.honorcloudmall.promotion.domain.Coupon;
 import com.honorcloudmall.promotion.dto.ApplyCouponRequest;
 import com.honorcloudmall.promotion.dto.ApplyCouponResponse;
+import com.honorcloudmall.promotion.dto.CouponSaveRequest;
 import com.honorcloudmall.promotion.mapper.CouponMapper;
 import java.math.BigDecimal;
 import java.util.List;
@@ -34,5 +35,20 @@ public class CouponService {
     BigDecimal discount = coupon.getDiscountAmount();
     BigDecimal pay = request.orderAmount().subtract(discount).max(BigDecimal.ZERO);
     return new ApplyCouponResponse(coupon.getCode(), coupon.getTitle(), discount, pay);
+  }
+
+  public Long create(CouponSaveRequest request) {
+    Long count = couponMapper.selectCount(new LambdaQueryWrapper<Coupon>().eq(Coupon::getCode, request.code()));
+    if (count > 0) {
+      throw new BusinessException(ErrorCodes.CONFLICT, "优惠券码已存在");
+    }
+    Coupon coupon = new Coupon();
+    coupon.setCode(request.code());
+    coupon.setTitle(request.title());
+    coupon.setDiscountAmount(request.discountAmount());
+    coupon.setMinAmount(request.minAmount());
+    coupon.setStatus(1);
+    couponMapper.insert(coupon);
+    return coupon.getId();
   }
 }

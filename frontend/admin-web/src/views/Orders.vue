@@ -1,0 +1,56 @@
+<template>
+  <el-card v-loading="loading">
+    <el-select v-model="status" placeholder="状态" clearable @change="load" style="margin-bottom:12px">
+      <el-option label="已支付" value="PAID" />
+      <el-option label="已发货" value="SHIPPED" />
+      <el-option label="已完成" value="COMPLETED" />
+    </el-select>
+    <el-table :data="orders">
+      <el-table-column prop="orderNo" label="订单号" />
+      <el-table-column prop="payAmount" label="实付" />
+      <el-table-column prop="status" label="状态" />
+      <el-table-column label="发货" width="280">
+        <template #default="{ row }">
+          <template v-if="row.status === 'PAID'">
+            <el-input v-model="shipForm[row.id].company" placeholder="快递公司" size="small" style="width:100px" />
+            <el-input v-model="shipForm[row.id].tracking" placeholder="单号" size="small" style="width:100px;margin:0 8px" />
+            <el-button size="small" type="primary" @click="ship(row.id)">发货</el-button>
+          </template>
+          <span v-else>{{ row.trackingNo || '-' }}</span>
+        </template>
+      </el-table-column>
+    </el-table>
+  </el-card>
+</template>
+
+<script setup>
+import { onMounted, reactive, ref } from 'vue'
+import { ElMessage } from 'element-plus'
+import http from '../api'
+
+const loading = ref(false)
+const orders = ref([])
+const status = ref('PAID')
+const shipForm = reactive({})
+
+onMounted(load)
+
+async function load() {
+  loading.value = true
+  try {
+    orders.value = await http.get('/trade/admin/orders', { params: { status: status.value || undefined } })
+    for (const o of orders.value) {
+      shipForm[o.id] = shipForm[o.id] || { company: '顺丰', tracking: '' }
+    }
+  } finally {
+    loading.value = false
+  }
+}
+
+async function ship(id) {
+  const f = shipForm[id]
+  await http.post(`/trade/admin/orders/${id}/ship`, { shippingCompany: f.company, trackingNo: f.tracking })
+  ElMessage.success('已发货')
+  load()
+}
+</script>

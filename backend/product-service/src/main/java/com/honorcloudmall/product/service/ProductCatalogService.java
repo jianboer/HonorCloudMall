@@ -93,4 +93,14 @@ public class ProductCatalogService {
     }
     return product.getId();
   }
+
+  public void updateStatus(Long productId, int status) {
+    Product product = productMapper.selectById(productId);
+    if (product == null) {
+      throw new BusinessException(ErrorCodes.NOT_FOUND, "商品不存在");
+    }
+    product.setStatus(status);
+    productMapper.updateById(product);
+    redisTemplate.delete("product:detail:" + productId);
+  }
 }

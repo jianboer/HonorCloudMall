@@ -2,8 +2,11 @@ package com.honorcloudmall.promotion.controller;
 
 import com.honorcloudmall.common.core.result.ApiResponse;
 import com.honorcloudmall.promotion.domain.Coupon;
+import com.honorcloudmall.common.core.constants.ServiceConstants;
+import com.honorcloudmall.common.web.RequireRole;
 import com.honorcloudmall.promotion.dto.ApplyCouponRequest;
 import com.honorcloudmall.promotion.dto.ApplyCouponResponse;
+import com.honorcloudmall.promotion.dto.CouponSaveRequest;
 import com.honorcloudmall.promotion.service.CouponService;
 import jakarta.validation.Valid;
 import java.util.List;
@@ -30,5 +33,11 @@ public class PromotionController {
   @PostMapping("/coupons/apply")
   public ApiResponse<ApplyCouponResponse> apply(@Valid @RequestBody ApplyCouponRequest request) {
     return ApiResponse.ok(couponService.apply(request));
+  }
+
+  @PostMapping("/coupons/admin/save")
+  @RequireRole(ServiceConstants.ROLE_ADMIN)
+  public ApiResponse<Long> saveCoupon(@Valid @RequestBody CouponSaveRequest request) {
+    return ApiResponse.ok(couponService.create(request));
   }
 }

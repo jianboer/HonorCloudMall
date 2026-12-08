@@ -35,6 +35,13 @@ public class InventoryService {
   }
 
   @Transactional
+  public void restock(Long skuId, int quantity) {
+    SkuStock stock = get(skuId);
+    stock.setAvailable(stock.getAvailable() + quantity);
+    skuStockMapper.updateById(stock);
+  }
+
+  @Transactional
   public void deduct(Long skuId, int quantity) {
     SkuStock stock = get(skuId);
     if (stock.getAvailable() < quantity) {

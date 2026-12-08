@@ -1,11 +1,26 @@
 <template>
-  <el-card>
-    <h2>HonorCloudMall 管理后台</h2>
-    <p>微服务：身份 / 商品 / 库存 / 交易 / 营销 / 售后 + 网关</p>
-    <el-descriptions :column="1" border style="margin-top: 16px">
-      <el-descriptions-item label="网关">http://localhost:8080</el-descriptions-item>
-      <el-descriptions-item label="Nacos">http://localhost:8848/nacos</el-descriptions-item>
-      <el-descriptions-item label="RabbitMQ">http://localhost:15672 (guest/guest)</el-descriptions-item>
-    </el-descriptions>
-  </el-card>
+  <div>
+    <el-row :gutter="16">
+      <el-col :span="6"><el-statistic title="订单总数" :value="stats.orderCount" /></el-col>
+      <el-col :span="6"><el-statistic title="待发货" :value="stats.paidCount" /></el-col>
+      <el-col :span="6"><el-statistic title="运输中" :value="stats.shippedCount" /></el-col>
+      <el-col :span="6"><el-statistic title="已完成" :value="stats.completedCount" /></el-col>
+    </el-row>
+    <el-card style="margin-top:24px">
+      <h2>HonorCloudMall 管理后台</h2>
+      <p>微服务：身份 / 商品 / 库存 / 交易 / 营销 / 售后 + 网关</p>
+    </el-card>
+  </div>
 </template>
+
+<script setup>
+import { onMounted, reactive } from 'vue'
+import http from '../api'
+
+const stats = reactive({ orderCount: 0, paidCount: 0, shippedCount: 0, completedCount: 0 })
+
+onMounted(async () => {
+  const data = await http.get('/trade/admin/stats')
+  Object.assign(stats, data)
+})
+</script>

@@ -6,6 +6,10 @@
         <el-menu-item index="/">概览</el-menu-item>
         <el-menu-item index="/products">商品管理</el-menu-item>
         <el-menu-item index="/inventory">库存管理</el-menu-item>
+        <el-menu-item index="/orders">订单发货</el-menu-item>
+        <el-menu-item index="/users">用户管理</el-menu-item>
+        <el-menu-item index="/promotions">营销</el-menu-item>
+        <el-menu-item index="/aftersale">售后</el-menu-item>
       </el-menu>
     </el-aside>
     <el-main><router-view /></el-main>

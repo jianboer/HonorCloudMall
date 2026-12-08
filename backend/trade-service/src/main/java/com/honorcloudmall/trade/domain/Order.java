@@ -17,8 +17,16 @@ public class Order {
   private BigDecimal payAmount;
   private String couponCode;
   private String status;
+  private String receiverName;
+  private String receiverPhone;
+  private String receiverAddress;
+  private String remark;
+  private String shippingCompany;
+  private String trackingNo;
   private LocalDateTime createdAt;
   private LocalDateTime paidAt;
+  private LocalDateTime shippedAt;
+  private LocalDateTime completedAt;
 
   public Long getId() { return id; }
   public void setId(Long id) { this.id = id; }
@@ -36,8 +44,24 @@ public class Order {
   public void setCouponCode(String couponCode) { this.couponCode = couponCode; }
   public String getStatus() { return status; }
   public void setStatus(String status) { this.status = status; }
+  public String getReceiverName() { return receiverName; }
+  public void setReceiverName(String receiverName) { this.receiverName = receiverName; }
+  public String getReceiverPhone() { return receiverPhone; }
+  public void setReceiverPhone(String receiverPhone) { this.receiverPhone = receiverPhone; }
+  public String getReceiverAddress() { return receiverAddress; }
+  public void setReceiverAddress(String receiverAddress) { this.receiverAddress = receiverAddress; }
+  public String getRemark() { return remark; }
+  public void setRemark(String remark) { this.remark = remark; }
+  public String getShippingCompany() { return shippingCompany; }
+  public void setShippingCompany(String shippingCompany) { this.shippingCompany = shippingCompany; }
+  public String getTrackingNo() { return trackingNo; }
+  public void setTrackingNo(String trackingNo) { this.trackingNo = trackingNo; }
   public LocalDateTime getCreatedAt() { return createdAt; }
   public void setCreatedAt(LocalDateTime createdAt) { this.createdAt = createdAt; }
   public LocalDateTime getPaidAt() { return paidAt; }
   public void setPaidAt(LocalDateTime paidAt) { this.paidAt = paidAt; }
+  public LocalDateTime getShippedAt() { return shippedAt; }
+  public void setShippedAt(LocalDateTime shippedAt) { this.shippedAt = shippedAt; }
+  public LocalDateTime getCompletedAt() { return completedAt; }
+  public void setCompletedAt(LocalDateTime completedAt) { this.completedAt = completedAt; }
 }

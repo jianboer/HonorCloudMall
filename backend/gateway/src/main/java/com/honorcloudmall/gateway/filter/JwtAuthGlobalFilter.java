@@ -38,9 +38,14 @@ public class JwtAuthGlobalFilter implements GlobalFilter, Ordered {
       Claims claims = JwtUtils.parse(jwtProperties, token);
       Long userId = claims.get("uid", Long.class);
       String role = claims.get("role", String.class);
+      if (path.contains("/admin/") && !ServiceConstants.ROLE_ADMIN.equals(role)) {
+        exchange.getResponse().setStatusCode(HttpStatus.FORBIDDEN);
+        return exchange.getResponse().setComplete();
+      }
       ServerHttpRequest mutated = exchange.getRequest().mutate()
           .header(ServiceConstants.HEADER_USER_ID, String.valueOf(userId))
           .header(ServiceConstants.HEADER_USER_ROLE, role)
+          .header("X-Username", claims.getSubject())
           .build();
       return chain.filter(exchange.mutate().request(mutated).build());
     } catch (Exception ex) {
@@ -57,6 +62,15 @@ public class JwtAuthGlobalFilter implements GlobalFilter, Ordered {
       return true;
     }
     if (path.startsWith("/api/promotions/coupons") && "GET".equalsIgnoreCase(method)) {
+      return true;
+    }
+    if (path.startsWith("/api/products/banners") && "GET".equalsIgnoreCase(method)) {
+      return true;
+    }
+    if (path.matches("/api/products/\\d+/reviews") && "GET".equalsIgnoreCase(method)) {
+      return true;
+    }
+    if (path.startsWith("/api/promotions/seckill/ongoing") && "GET".equalsIgnoreCase(method)) {
       return true;
     }
     return false;

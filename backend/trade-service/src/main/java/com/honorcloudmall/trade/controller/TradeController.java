@@ -4,15 +4,20 @@ import com.honorcloudmall.common.core.constants.ServiceConstants;
 import com.honorcloudmall.common.core.result.ApiResponse;
 import com.honorcloudmall.trade.domain.CartItem;
 import com.honorcloudmall.trade.domain.Order;
+import com.honorcloudmall.trade.domain.OrderStatusLog;
 import com.honorcloudmall.trade.dto.CartAddRequest;
+import com.honorcloudmall.trade.dto.CartLineDto;
+import com.honorcloudmall.trade.dto.CartUpdateRequest;
 import com.honorcloudmall.trade.dto.CreateOrderRequest;
 import com.honorcloudmall.trade.dto.OrderDetailDto;
 import com.honorcloudmall.trade.service.TradeOrderService;
 import jakarta.validation.Valid;
 import java.util.List;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -35,18 +40,36 @@ public class TradeController {
     return ApiResponse.ok();
   }
 
+  @PutMapping("/cart")
+  public ApiResponse<Void> updateCart(
+      @RequestHeader(ServiceConstants.HEADER_USER_ID) Long userId,
+      @Valid @RequestBody CartUpdateRequest request) {
+    tradeOrderService.updateCart(userId, request.skuId(), request.quantity());
+    return ApiResponse.ok();
+  }
+
+  @DeleteMapping("/cart/{skuId}")
+  public ApiResponse<Void> removeCart(
+      @RequestHeader(ServiceConstants.HEADER_USER_ID) Long userId,
+      @PathVariable Long skuId) {
+    tradeOrderService.removeCart(userId, skuId);
+    return ApiResponse.ok();
+  }
+
   @GetMapping("/cart")
   public ApiResponse<List<CartItem>> cart(@RequestHeader(ServiceConstants.HEADER_USER_ID) Long userId) {
     return ApiResponse.ok(tradeOrderService.cart(userId));
+  }
+
+  @GetMapping("/cart/details")
+  public ApiResponse<List<CartLineDto>> cartDetails(@RequestHeader(ServiceConstants.HEADER_USER_ID) Long userId) {
+    return ApiResponse.ok(tradeOrderService.cartDetails(userId));
   }
 
   @PostMapping("/orders")
   public ApiResponse<OrderDetailDto> create(
       @RequestHeader(ServiceConstants.HEADER_USER_ID) Long userId,
       @RequestBody(required = false) CreateOrderRequest request) {
-    if (request == null) {
-      request = new CreateOrderRequest(null);
-    }
     return ApiResponse.ok(tradeOrderService.createFromCart(userId, request));
   }
 
@@ -55,6 +78,20 @@ public class TradeController {
       @RequestHeader(ServiceConstants.HEADER_USER_ID) Long userId,
       @PathVariable Long orderId) {
     return ApiResponse.ok(tradeOrderService.pay(userId, orderId));
+  }
+
+  @PostMapping("/orders/{orderId}/cancel")
+  public ApiResponse<Order> cancel(
+      @RequestHeader(ServiceConstants.HEADER_USER_ID) Long userId,
+      @PathVariable Long orderId) {
+    return ApiResponse.ok(tradeOrderService.cancel(userId, orderId));
+  }
+
+  @PostMapping("/orders/{orderId}/confirm")
+  public ApiResponse<Order> confirm(
+      @RequestHeader(ServiceConstants.HEADER_USER_ID) Long userId,
+      @PathVariable Long orderId) {
+    return ApiResponse.ok(tradeOrderService.confirmReceive(userId, orderId));
   }
 
   @GetMapping("/orders")
@@ -67,5 +104,12 @@ public class TradeController {
       @RequestHeader(ServiceConstants.HEADER_USER_ID) Long userId,
       @PathVariable Long orderId) {
     return ApiResponse.ok(tradeOrderService.detail(userId, orderId));
+  }
+
+  @GetMapping("/orders/{orderId}/logs")
+  public ApiResponse<List<OrderStatusLog>> logs(
+      @RequestHeader(ServiceConstants.HEADER_USER_ID) Long userId,
+      @PathVariable Long orderId) {
+    return ApiResponse.ok(tradeOrderService.statusLogs(userId, orderId));
   }
 }

@@ -1,6 +1,8 @@
 package com.honorcloudmall.product.controller;
 
+import com.honorcloudmall.common.core.constants.ServiceConstants;
 import com.honorcloudmall.common.core.result.ApiResponse;
+import com.honorcloudmall.common.web.RequireRole;
 import com.honorcloudmall.common.core.result.PageResult;
 import com.honorcloudmall.product.domain.Category;
 import com.honorcloudmall.product.domain.Product;
@@ -51,7 +53,15 @@ public class ProductController {
   }
 
   @PostMapping("/admin/save")
+  @RequireRole(ServiceConstants.ROLE_ADMIN)
   public ApiResponse<Long> save(@Valid @RequestBody ProductSaveRequest request) {
     return ApiResponse.ok(catalogService.saveProduct(request));
+  }
+
+  @PostMapping("/admin/{id}/status")
+  @RequireRole(ServiceConstants.ROLE_ADMIN)
+  public ApiResponse<Void> status(@PathVariable Long id, @RequestParam int status) {
+    catalogService.updateStatus(id, status);
+    return ApiResponse.ok();
   }
 }

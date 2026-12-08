@@ -4,6 +4,9 @@ import Login from './views/Login.vue'
 import ProductDetail from './views/ProductDetail.vue'
 import Cart from './views/Cart.vue'
 import Orders from './views/Orders.vue'
+import Profile from './views/Profile.vue'
+import Addresses from './views/Addresses.vue'
+import Seckill from './views/Seckill.vue'
 
 const router = createRouter({
   history: createWebHistory(),
@@ -12,7 +15,10 @@ const router = createRouter({
     { path: '/login', component: Login },
     { path: '/products/:id', component: ProductDetail },
     { path: '/cart', component: Cart },
-    { path: '/orders', component: Orders }
+    { path: '/orders', component: Orders },
+    { path: '/profile', component: Profile },
+    { path: '/addresses', component: Addresses },
+    { path: '/seckill', component: Seckill }
   ]
 })
 

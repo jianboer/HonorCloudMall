@@ -10,4 +10,7 @@ import org.springframework.web.bind.annotation.PathVariable;
 public interface ProductClient {
   @GetMapping("/api/products/skus/{skuId}")
   ApiResponse<RemoteSku> getSku(@PathVariable("skuId") Long skuId);
+
+  @GetMapping("/api/products/{id}")
+  ApiResponse<RemoteProductDetail> getProduct(@PathVariable("id") Long id);
 }
