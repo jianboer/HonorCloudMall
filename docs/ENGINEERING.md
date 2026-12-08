@@ -33,6 +33,11 @@
 | **merchant-web** | 多店部分发货（PAID/SHIPPED 可点发货）、商品封面上传、订单扩展列 |
 | **miniapp** | `cart/details` 结算、积分、幂等支付、消息页、个人中心积分 |
 
+## v1.2 门户与分页
+
+- **商家订单**、**管理端售后** 列表分页。
+- **统一门户** `Dockerfile.portal` + `docker-compose.portal.yml`：`8088` 端口，`/`、`/admin/`、`/merchant/`。
+
 ## v1.1 售后与部署
 
 - 售后申请前调用 `POST /api/trade/internal/aftersale-eligibility`；禁止待支付/已取消/已退款订单；同单进行中售后不可重复。

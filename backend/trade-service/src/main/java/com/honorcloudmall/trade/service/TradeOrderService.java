@@ -534,18 +534,19 @@ public class TradeOrderService {
     return order;
   }
 
-  public List<Order> merchantOrders(Long shopId, String status) {
+  public PageResult<Order> merchantOrders(Long shopId, String status, int page, int size) {
     List<OrderItem> shopItems = orderItemMapper.selectList(
-        new LambdaQueryWrapper<OrderItem>().eq(OrderItem::getShopId, shopId));
+        new LambdaQueryWrapper<OrderItem>().eq(OrderItem::getShopId, shopId).select(OrderItem::getOrderId));
     Set<Long> orderIds = shopItems.stream().map(OrderItem::getOrderId).collect(Collectors.toCollection(LinkedHashSet::new));
     if (orderIds.isEmpty()) {
-      return List.of();
+      return new PageResult<>(0, List.of());
     }
     LambdaQueryWrapper<Order> qw = new LambdaQueryWrapper<Order>().in(Order::getId, orderIds).orderByDesc(Order::getId);
     if (status != null && !status.isBlank()) {
       qw.eq(Order::getStatus, status);
     }
-    return orderMapper.selectList(qw);
+    Page<Order> p = orderMapper.selectPage(new Page<>(page, size), qw);
+    return new PageResult<>(p.getTotal(), p.getRecords());
   }
 
   @Transactional

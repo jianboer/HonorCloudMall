@@ -1,0 +1,12 @@
+# 统一入口：docker compose -f docker-compose.yml -f docker-compose.portal.yml up -d --build portal
+# 买家 http://localhost:8088/  管理 http://localhost:8088/admin/  商家 http://localhost:8088/merchant/
+name: honorcloudmall
+services:
+  portal:
+    build:
+      context: ..
+      dockerfile: deploy/Dockerfile.portal
+    ports:
+      - "8088:80"
+    extra_hosts:
+      - "host.docker.internal:host-gateway"

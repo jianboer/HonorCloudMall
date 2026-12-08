@@ -13,6 +13,14 @@
         </template>
       </el-table-column>
     </el-table>
+    <el-pagination
+      v-model:current-page="page"
+      :page-size="size"
+      :total="total"
+      layout="total, prev, pager, next"
+      style="margin-top:12px"
+      @current-change="load"
+    />
   </el-card>
 </template>
 
@@ -23,12 +31,19 @@ import http from '../api'
 
 const loading = ref(false)
 const list = ref([])
+const page = ref(1)
+const size = ref(10)
+const total = ref(0)
 
 onMounted(load)
 
 async function load() {
   loading.value = true
-  try { list.value = await http.get('/aftersale/admin/requests') } finally { loading.value = false }
+  try {
+    const res = await http.get('/aftersale/admin/requests', { params: { page: page.value, size: size.value } })
+    list.value = res.records || []
+    total.value = res.total || 0
+  } finally { loading.value = false }
 }
 
 async function approve(id, pass) {

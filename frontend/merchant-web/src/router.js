@@ -8,7 +8,7 @@ import Banners from './views/Banners.vue'
 import Reviews from './views/Reviews.vue'
 
 const router = createRouter({
-  history: createWebHistory(),
+  history: createWebHistory(import.meta.env.BASE_URL),
   routes: [
     { path: '/login', component: Login },
     { path: '/', component: Dashboard },

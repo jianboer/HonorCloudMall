@@ -1,7 +1,7 @@
 <template>
   <el-card v-loading="loading">
     <template #header>本店订单</template>
-    <el-select v-model="status" clearable placeholder="状态" style="width:140px;margin-bottom:12px" @change="load">
+    <el-select v-model="status" clearable placeholder="状态" style="width:140px;margin-bottom:12px" @change="() => { page = 1; load() }">
       <el-option label="待发货" value="PAID" />
       <el-option label="已发货" value="SHIPPED" />
       <el-option label="已完成" value="COMPLETED" />
@@ -20,7 +20,7 @@
       </el-table-column>
       <el-table-column label="操作" width="280">
         <template #default="{ row }">
-          <template v-if="row.status === 'PAID' || row.status === 'SHIPPED'">
+          <template v-if="row.status === 'PAID'">
             <el-input v-model="shipForm[row.id].company" placeholder="物流公司" size="small" style="width:100px" />
             <el-input v-model="shipForm[row.id].tracking" placeholder="单号" size="small" style="width:100px;margin:0 4px" />
             <el-button size="small" type="primary" @click="ship(row.id)">发货</el-button>
@@ -28,6 +28,14 @@
         </template>
       </el-table-column>
     </el-table>
+    <el-pagination
+      v-model:current-page="page"
+      :page-size="size"
+      :total="total"
+      layout="total, prev, pager, next"
+      style="margin-top:12px"
+      @current-change="load"
+    />
   </el-card>
 </template>
 
@@ -39,6 +47,9 @@ import http from '../api'
 const loading = ref(false)
 const orders = ref([])
 const status = ref('PAID')
+const page = ref(1)
+const size = ref(10)
+const total = ref(0)
 const shipForm = reactive({})
 const fulfillments = reactive({})
 
@@ -47,7 +58,11 @@ onMounted(load)
 async function load() {
   loading.value = true
   try {
-    orders.value = await http.get('/merchant/orders', { params: { status: status.value || undefined } })
+    const res = await http.get('/merchant/orders', {
+      params: { status: status.value || undefined, page: page.value, size: size.value }
+    })
+    orders.value = res.records || []
+    total.value = res.total || 0
     for (const o of orders.value) {
       if (!shipForm[o.id]) shipForm[o.id] = { company: '顺丰', tracking: '' }
     }

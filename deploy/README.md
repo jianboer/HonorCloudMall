@@ -154,7 +154,22 @@ cd ../frontend/merchant-web && npm install && npm run dev
 
 ---
 
-## 7. Docker 静态前端（Nginx）
+## 7. 统一门户（单端口）
+
+```bash
+cd deploy
+docker compose -f docker-compose.yml -f docker-compose.portal.yml up -d --build portal
+```
+
+| 端 | 地址 |
+|----|------|
+| 买家 | http://localhost:8088/ |
+| 管理 | http://localhost:8088/admin/ |
+| 商家 | http://localhost:8088/merchant/ |
+
+---
+
+## 8. Docker 静态前端（分端口）
 
 网关在本机 `8080` 已启动时，可构建三端静态站点（容器内 Nginx 反代 `/api` → 宿主机网关）：
 
@@ -171,7 +186,7 @@ docker compose -f docker-compose.yml -f docker-compose.web.yml up -d --build buy
 
 ---
 
-## 8. 相关文档
+## 9. 相关文档
 
 - [docs/API.md](../docs/API.md) — 接口摘要  
 - [docs/SRS_COVERAGE.md](../docs/SRS_COVERAGE.md) — 需求说明书对照  

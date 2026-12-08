@@ -9,6 +9,8 @@ import com.honorcloudmall.aftersale.client.TradeOrderClient;
 import com.honorcloudmall.aftersale.client.TradeRefundClient;
 import com.honorcloudmall.aftersale.mapper.AfterSaleRequestMapper;
 import com.honorcloudmall.common.core.result.ApiResponse;
+import com.honorcloudmall.common.core.result.PageResult;
+import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -79,12 +81,13 @@ public class AfterSaleService {
     mapper.updateById(entity);
   }
 
-  public List<AfterSaleRequest> adminList(String status) {
+  public PageResult<AfterSaleRequest> adminList(String status, int page, int size) {
     LambdaQueryWrapper<AfterSaleRequest> qw = new LambdaQueryWrapper<AfterSaleRequest>().orderByDesc(AfterSaleRequest::getId);
     if (status != null && !status.isBlank()) {
       qw.eq(AfterSaleRequest::getStatus, status);
     }
-    return mapper.selectList(qw);
+    Page<AfterSaleRequest> p = mapper.selectPage(new Page<>(page, size), qw);
+    return new PageResult<>(p.getTotal(), p.getRecords());
   }
 
   @Transactional

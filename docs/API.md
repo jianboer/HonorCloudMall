@@ -115,7 +115,8 @@
 | GET | `/api/trade/admin/stats` | 订单统计（含待支付 `createdCount`） |
 | GET | `/api/trade/admin/invoices` | 发票列表 |
 | POST | `/api/trade/admin/invoices/{id}/issue` | 开具发票 |
-| GET | `/api/trade/admin/orders` | 订单列表 |
+| GET | `/api/trade/admin/orders` | 订单分页列表 |
+| GET | `/api/merchant/orders` | 商家本店订单分页 |
 | POST | `/api/trade/admin/orders/{id}/ship` | 整单发货 |
 | GET | `/api/aftersale/admin/requests` | 售后列表 |
 | GET | `/api/users/admin/list` | 用户列表 |

@@ -2,11 +2,11 @@ package com.honorcloudmall.aftersale.controller;
 
 import com.honorcloudmall.common.core.constants.ServiceConstants;
 import com.honorcloudmall.common.core.result.ApiResponse;
+import com.honorcloudmall.common.core.result.PageResult;
 import com.honorcloudmall.common.web.RequireRole;
 import com.honorcloudmall.aftersale.domain.AfterSaleRequest;
 import com.honorcloudmall.aftersale.service.AfterSaleService;
 import java.math.BigDecimal;
-import java.util.List;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -25,8 +25,11 @@ public class AdminAfterSaleController {
   }
 
   @GetMapping("/requests")
-  public ApiResponse<List<AfterSaleRequest>> list(@RequestParam(required = false) String status) {
-    return ApiResponse.ok(afterSaleService.adminList(status));
+  public ApiResponse<PageResult<AfterSaleRequest>> list(
+      @RequestParam(required = false) String status,
+      @RequestParam(defaultValue = "1") int page,
+      @RequestParam(defaultValue = "10") int size) {
+    return ApiResponse.ok(afterSaleService.adminList(status, page, size));
   }
 
   @PostMapping("/{id}/approve")

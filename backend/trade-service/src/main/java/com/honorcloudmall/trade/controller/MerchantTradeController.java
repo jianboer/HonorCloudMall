@@ -4,6 +4,7 @@ import com.honorcloudmall.common.core.constants.ServiceConstants;
 import com.honorcloudmall.common.core.exception.BusinessException;
 import com.honorcloudmall.common.core.exception.ErrorCodes;
 import com.honorcloudmall.common.core.result.ApiResponse;
+import com.honorcloudmall.common.core.result.PageResult;
 import com.honorcloudmall.common.web.RequireRole;
 import com.honorcloudmall.trade.client.ProductShopClient;
 import com.honorcloudmall.trade.client.dto.RemoteShop;
@@ -42,11 +43,13 @@ public class MerchantTradeController {
   }
 
   @GetMapping
-  public ApiResponse<List<Order>> list(
+  public ApiResponse<PageResult<Order>> list(
       @RequestHeader(ServiceConstants.HEADER_USER_ID) Long userId,
-      @RequestParam(required = false) String status) {
+      @RequestParam(required = false) String status,
+      @RequestParam(defaultValue = "1") int page,
+      @RequestParam(defaultValue = "10") int size) {
     Long shopId = requireShopId(userId);
-    return ApiResponse.ok(tradeOrderService.merchantOrders(shopId, status));
+    return ApiResponse.ok(tradeOrderService.merchantOrders(shopId, status, page, size));
   }
 
   @GetMapping("/{orderId}/fulfillments")
