@@ -3,7 +3,11 @@ package com.honorcloudmall.product.controller;
 import com.honorcloudmall.common.core.constants.ServiceConstants;
 import com.honorcloudmall.common.core.result.ApiResponse;
 import com.honorcloudmall.common.web.RequireRole;
+import com.honorcloudmall.common.core.exception.BusinessException;
+import com.honorcloudmall.common.core.exception.ErrorCodes;
 import com.honorcloudmall.product.domain.ProductReview;
+import com.honorcloudmall.product.domain.Shop;
+import com.honorcloudmall.product.service.MallCatalogService;
 import com.honorcloudmall.product.service.ReviewService;
 import java.util.List;
 import java.util.Map;
@@ -20,14 +24,16 @@ import org.springframework.web.bind.annotation.RestController;
 @RequireRole({ServiceConstants.ROLE_MERCHANT, ServiceConstants.ROLE_ADMIN})
 public class MerchantReviewController {
   private final ReviewService reviewService;
+  private final MallCatalogService mallCatalogService;
 
-  public MerchantReviewController(ReviewService reviewService) {
+  public MerchantReviewController(ReviewService reviewService, MallCatalogService mallCatalogService) {
     this.reviewService = reviewService;
+    this.mallCatalogService = mallCatalogService;
   }
 
   @GetMapping
   public ApiResponse<List<ProductReview>> list(@RequestHeader(ServiceConstants.HEADER_USER_ID) Long userId) {
-    return ApiResponse.ok(reviewService.listForMerchant(userId));
+    return ApiResponse.ok(reviewService.listForMerchant(requireShopId(userId)));
   }
 
   @PostMapping("/{reviewId}/reply")
@@ -35,7 +41,15 @@ public class MerchantReviewController {
       @RequestHeader(ServiceConstants.HEADER_USER_ID) Long userId,
       @PathVariable Long reviewId,
       @RequestBody Map<String, String> body) {
-    reviewService.merchantReply(reviewId, userId, body.get("reply"));
+    reviewService.merchantReply(reviewId, requireShopId(userId), body.get("reply"));
     return ApiResponse.ok();
+  }
+
+  private Long requireShopId(Long userId) {
+    Shop shop = mallCatalogService.shopByOwner(userId);
+    if (shop == null || shop.getId() == null) {
+      throw new BusinessException(ErrorCodes.NOT_FOUND, "尚未绑定店铺");
+    }
+    return shop.getId();
   }
 }

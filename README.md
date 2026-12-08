@@ -43,11 +43,11 @@ git checkout dev    # 或 tyf，二者功能实现一致时可任选
 | 服务 | 端口 | 职责 |
 |------|------|------|
 | **gateway** | 8080 | Spring Cloud Gateway、JWT 鉴权、跨域 |
-| **identity-service** | 8081 | 注册登录、用户资料、地址、收藏、积分 |
+| **identity-service** | 8081 | 注册登录、资料、地址、收藏、积分/会员、钱包 |
 | **product-service** | 8082 | 类目树、商品/SKU、店铺/品牌、首页导航与热搜、评价、轮播 |
 | **inventory-service** | 8083 | SKU 库存查询、扣减、管理端调整 |
-| **trade-service** | 8084 | 购物车、下单、Mock 支付、订单状态机 |
-| **promotion-service** | 8085 | 优惠券、秒杀活动 |
+| **trade-service** | 8084 | 购物车、下单、余额/Mock 支付、发票、物流轨迹 |
+| **promotion-service** | 8085 | 优惠券、满减、秒杀 |
 | **aftersale-service** | 8086 | 售后申请、审核、退款登记（含部分退款） |
 
 中间件定义见 [deploy/docker-compose.yml](deploy/docker-compose.yml)。
@@ -56,9 +56,9 @@ git checkout dev    # 或 tyf，二者功能实现一致时可任选
 
 | 目录 | 端口 | 访问角色 | 说明 |
 |------|------|----------|------|
-| [frontend/buyer-web](frontend/buyer-web) | 5173 | 买家 | 首页、分类筛选、店铺、购物车、订单、积分、秒杀 |
+| [frontend/buyer-web](frontend/buyer-web) | 5173 | 买家 | 首页/店铺/购物车/订单/领券/钱包/会员/发票/物流地图/售后 |
 | [frontend/admin-web](frontend/admin-web) | 5174 | 平台管理员 | 商品/库存/订单/用户/营销/售后、平台目录（品牌/店铺/属性） |
-| [frontend/merchant-web](frontend/merchant-web) | 5175 | 商家 | 店铺信息、本店商品发布、店铺热搜 |
+| [frontend/merchant-web](frontend/merchant-web) | 5175 | 商家 | 数据中心、商品/订单/轮播/热搜、评价回复 |
 | [frontend/miniapp](frontend/miniapp) | — | 买家 | 微信小程序骨架（需开发者工具） |
 
 所有 Web 前端开发时通过 Vite 代理访问 **`http://localhost:8080/api`**（网关）。

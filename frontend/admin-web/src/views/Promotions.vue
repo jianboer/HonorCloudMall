@@ -6,6 +6,7 @@
       <el-input v-model="coupon.title" placeholder="标题" style="width:140px;margin-left:8px" />
       <el-input-number v-model="coupon.discountAmount" :min="1" style="margin-left:8px" />
       <el-input-number v-model="coupon.minAmount" :min="0" style="margin-left:8px" />
+      <el-input v-model="coupon.category" placeholder="分类" style="width:90px;margin-left:8px" />
       <el-button type="primary" style="margin-left:8px" @click="saveCoupon">保存</el-button>
     </el-form>
     <el-divider />
@@ -56,7 +57,7 @@ onMounted(async () => {
   } catch { /* ignore */ }
 })
 
-const coupon = reactive({ code: '', title: '', discountAmount: 10, minAmount: 100 })
+const coupon = reactive({ code: '', title: '', discountAmount: 10, minAmount: 100, category: '通用' })
 const seckill = reactive({
   skuId: 1,
   title: '限时秒杀',

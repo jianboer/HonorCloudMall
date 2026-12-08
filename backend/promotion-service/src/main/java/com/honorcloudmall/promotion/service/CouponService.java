@@ -133,6 +133,7 @@ public class CouponService {
     coupon.setDiscountAmount(request.discountAmount());
     coupon.setMinAmount(request.minAmount());
     coupon.setStatus(1);
+    coupon.setCategory(request.category() != null && !request.category().isBlank() ? request.category() : "通用");
     couponMapper.insert(coupon);
     return coupon.getId();
   }

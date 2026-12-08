@@ -31,7 +31,11 @@ chmod +x scripts/start-infra.sh scripts/start-backend.sh
 | RabbitMQ | 订单等消息 |
 | Nacos | 服务注册与发现（默认 `127.0.0.1:8848`） |
 
-**已有旧库时**：若你曾在早期版本建库，可额外执行 [mysql/migrate-v0.3.sql](mysql/migrate-v0.3.sql) 补齐积分、店铺、品牌等表/字段。
+**已有旧库时**：按版本顺序执行增量脚本（仅需执行你当前库尚未包含的版本）：
+
+`migrate-v0.3.sql` → `migrate-v0.4.sql` → … → [migrate-v0.8.sql](mysql/migrate-v0.8.sql)（发票、`tier_locked`、券分类等）。
+
+全新环境只需 `init.sql`，已合并至 v0.8 结构。
 
 ---
 

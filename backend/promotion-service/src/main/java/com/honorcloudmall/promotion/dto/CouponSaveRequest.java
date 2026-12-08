@@ -8,5 +8,6 @@ public record CouponSaveRequest(
     @NotBlank String code,
     @NotBlank String title,
     @NotNull BigDecimal discountAmount,
-    @NotNull BigDecimal minAmount
+    @NotNull BigDecimal minAmount,
+    String category
 ) {}
