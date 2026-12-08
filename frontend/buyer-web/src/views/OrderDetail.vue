@@ -27,7 +27,7 @@
         <el-button v-if="detail.order.status === 'PAID'" type="warning" @click="cancel">取消并退款</el-button>
         <el-button v-if="detail.order.status === 'SHIPPED'" type="success" @click="confirm">确认收货</el-button>
         <el-button v-if="detail.order.trackingNo" @click="goLogistics">查看物流地图</el-button>
-        <el-button @click="openAftersale">申请售后</el-button>
+        <el-button v-if="canAftersale" @click="openAftersale">申请售后</el-button>
         <el-button v-if="canInvoice" @click="showInvoice = true">补开发票</el-button>
       </div>
       <el-divider />
@@ -69,6 +69,11 @@ const invoiceForm = reactive({ title: '', taxNo: '' })
 const canInvoice = computed(() => {
   const s = detail.value?.order?.status
   return s && ['PAID', 'SHIPPED', 'COMPLETED'].includes(s)
+})
+
+const canAftersale = computed(() => {
+  const s = detail.value?.order?.status
+  return s && ['PAID', 'SHIPPED', 'COMPLETED', 'REFUNDING'].includes(s)
 })
 
 onMounted(async () => {

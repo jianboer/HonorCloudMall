@@ -1,0 +1,30 @@
+# 与 docker-compose.yml 叠加：docker compose -f docker-compose.yml -f docker-compose.web.yml up -d --build
+# 需本机网关已监听 8080（start-backend.sh 或 IDE）
+name: honorcloudmall
+services:
+  buyer-web:
+    build:
+      context: ../frontend/buyer-web
+      dockerfile: Dockerfile
+    ports:
+      - "5173:80"
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+
+  admin-web:
+    build:
+      context: ../frontend/admin-web
+      dockerfile: Dockerfile
+    ports:
+      - "5174:80"
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+
+  merchant-web:
+    build:
+      context: ../frontend/merchant-web
+      dockerfile: Dockerfile
+    ports:
+      - "5175:80"
+    extra_hosts:
+      - "host.docker.internal:host-gateway"

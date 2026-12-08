@@ -29,8 +29,11 @@ import com.honorcloudmall.trade.domain.OrderItem;
 import com.honorcloudmall.trade.domain.OrderStatusLog;
 import com.honorcloudmall.trade.domain.OutboxMessage;
 import com.honorcloudmall.trade.domain.PaymentRecord;
+import com.honorcloudmall.common.core.result.PageResult;
+import com.honorcloudmall.trade.dto.AftersaleEligibilityDto;
 import com.honorcloudmall.trade.dto.CartLineDto;
 import com.honorcloudmall.trade.dto.CreateOrderRequest;
+import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.honorcloudmall.trade.dto.DirectOrderRequest;
 import com.honorcloudmall.trade.dto.LogisticsNodeDto;
 import com.honorcloudmall.trade.dto.LogisticsTraceDto;
@@ -454,7 +457,7 @@ public class TradeOrderService {
     return order;
   }
 
-  public List<Order> listOrders(Long userId, String status, String keyword) {
+  public PageResult<Order> listOrders(Long userId, String status, String keyword, int page, int size) {
     LambdaQueryWrapper<Order> qw = new LambdaQueryWrapper<Order>()
         .eq(Order::getUserId, userId).orderByDesc(Order::getId);
     if (status != null && !status.isBlank()) {
@@ -463,7 +466,23 @@ public class TradeOrderService {
     if (keyword != null && !keyword.isBlank()) {
       qw.like(Order::getOrderNo, keyword);
     }
-    return orderMapper.selectList(qw);
+    Page<Order> p = orderMapper.selectPage(new Page<>(page, size), qw);
+    return new PageResult<>(p.getTotal(), p.getRecords());
+  }
+
+  public AftersaleEligibilityDto checkAftersaleEligibility(Long userId, String orderNo) {
+    Order order = orderMapper.selectOne(new LambdaQueryWrapper<Order>().eq(Order::getOrderNo, orderNo));
+    if (order == null || !order.getUserId().equals(userId)) {
+      return new AftersaleEligibilityDto(false, null, "订单不存在");
+    }
+    String st = order.getStatus();
+    if (OrderStatus.CREATED.equals(st) || OrderStatus.CANCELLED.equals(st) || OrderStatus.REFUNDED.equals(st)) {
+      return new AftersaleEligibilityDto(false, st, "当前订单状态不可申请售后");
+    }
+    if (!List.of(OrderStatus.PAID, OrderStatus.SHIPPED, OrderStatus.COMPLETED, OrderStatus.REFUNDING).contains(st)) {
+      return new AftersaleEligibilityDto(false, st, "当前订单状态不可申请售后");
+    }
+    return new AftersaleEligibilityDto(true, st, "ok");
   }
 
   public OrderDetailDto detail(Long userId, Long orderId) {
@@ -477,12 +496,13 @@ public class TradeOrderService {
         .eq(OrderStatusLog::getOrderId, orderId).orderByAsc(OrderStatusLog::getId));
   }
 
-  public List<Order> adminList(String status) {
+  public PageResult<Order> adminList(String status, int page, int size) {
     LambdaQueryWrapper<Order> qw = new LambdaQueryWrapper<Order>().orderByDesc(Order::getId);
     if (status != null && !status.isBlank()) {
       qw.eq(Order::getStatus, status);
     }
-    return orderMapper.selectList(qw);
+    Page<Order> p = orderMapper.selectPage(new Page<>(page, size), qw);
+    return new PageResult<>(p.getTotal(), p.getRecords());
   }
 
   @Transactional

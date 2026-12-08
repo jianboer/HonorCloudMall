@@ -5,6 +5,7 @@ import com.honorcloudmall.common.core.exception.BusinessException;
 import com.honorcloudmall.common.core.exception.ErrorCodes;
 import com.honorcloudmall.aftersale.domain.AfterSaleRequest;
 import com.honorcloudmall.aftersale.dto.CreateAfterSaleRequest;
+import com.honorcloudmall.aftersale.client.TradeOrderClient;
 import com.honorcloudmall.aftersale.client.TradeRefundClient;
 import com.honorcloudmall.aftersale.mapper.AfterSaleRequestMapper;
 import com.honorcloudmall.common.core.result.ApiResponse;
@@ -18,13 +19,33 @@ import org.springframework.transaction.annotation.Transactional;
 public class AfterSaleService {
   private final AfterSaleRequestMapper mapper;
   private final TradeRefundClient tradeRefundClient;
+  private final TradeOrderClient tradeOrderClient;
 
-  public AfterSaleService(AfterSaleRequestMapper mapper, TradeRefundClient tradeRefundClient) {
+  public AfterSaleService(
+      AfterSaleRequestMapper mapper,
+      TradeRefundClient tradeRefundClient,
+      TradeOrderClient tradeOrderClient) {
     this.mapper = mapper;
     this.tradeRefundClient = tradeRefundClient;
+    this.tradeOrderClient = tradeOrderClient;
   }
 
   public Long create(Long userId, CreateAfterSaleRequest request) {
+    Long pending = mapper.selectCount(new LambdaQueryWrapper<AfterSaleRequest>()
+        .eq(AfterSaleRequest::getOrderNo, request.orderNo())
+        .eq(AfterSaleRequest::getUserId, userId)
+        .in(AfterSaleRequest::getStatus, "PENDING", "APPROVED"));
+    if (pending != null && pending > 0) {
+      throw new BusinessException(ErrorCodes.CONFLICT, "该订单已有进行中的售后单");
+    }
+    Map<String, Object> check = new HashMap<>();
+    check.put("userId", userId);
+    check.put("orderNo", request.orderNo());
+    ApiResponse<TradeOrderClient.Eligibility> elig = tradeOrderClient.eligibility(check);
+    if (elig == null || elig.code() != 0 || elig.data() == null || !elig.data().eligible()) {
+      String msg = elig != null && elig.data() != null ? elig.data().message() : "订单不可售后";
+      throw new BusinessException(ErrorCodes.BAD_REQUEST, msg);
+    }
     AfterSaleRequest entity = new AfterSaleRequest();
     entity.setOrderNo(request.orderNo());
     entity.setUserId(userId);

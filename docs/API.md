@@ -87,7 +87,7 @@
 | POST | `/api/trade/orders/{id}/pay` | 支付；query `payChannel=MOCK\|WALLET` |
 | POST | `/api/trade/orders/{id}/cancel` | 取消（未支付退还积分） |
 | POST | `/api/trade/orders/{id}/confirm` | 确认收货 |
-| GET | `/api/trade/orders` | 列表（`status`, `keyword`） |
+| GET | `/api/trade/orders` | 分页列表（`status`, `keyword`, `page`, `size`）→ `PageResult` |
 | GET | `/api/trade/orders/{id}` | 详情 |
 | GET | `/api/trade/orders/{id}/logs` | 状态流水 |
 | GET | `/api/trade/orders/{id}/logistics` | 物流轨迹（含经纬度） |

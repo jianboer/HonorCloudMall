@@ -3,6 +3,7 @@ package com.honorcloudmall.trade.controller;
 import com.honorcloudmall.common.core.constants.ServiceConstants;
 import static com.honorcloudmall.common.core.constants.ServiceConstants.HEADER_IDEMPOTENT_KEY;
 import com.honorcloudmall.common.core.result.ApiResponse;
+import com.honorcloudmall.common.core.result.PageResult;
 import com.honorcloudmall.trade.domain.CartItem;
 import com.honorcloudmall.trade.domain.InvoiceRecord;
 import com.honorcloudmall.trade.domain.Order;
@@ -120,11 +121,13 @@ public class TradeController {
   }
 
   @GetMapping("/orders")
-  public ApiResponse<List<Order>> orders(
+  public ApiResponse<PageResult<Order>> orders(
       @RequestHeader(ServiceConstants.HEADER_USER_ID) Long userId,
       @RequestParam(required = false) String status,
-      @RequestParam(required = false) String keyword) {
-    return ApiResponse.ok(tradeOrderService.listOrders(userId, status, keyword));
+      @RequestParam(required = false) String keyword,
+      @RequestParam(defaultValue = "1") int page,
+      @RequestParam(defaultValue = "10") int size) {
+    return ApiResponse.ok(tradeOrderService.listOrders(userId, status, keyword, page, size));
   }
 
   @GetMapping("/orders/{orderId}")

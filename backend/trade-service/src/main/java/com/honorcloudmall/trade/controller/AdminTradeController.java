@@ -2,6 +2,7 @@ package com.honorcloudmall.trade.controller;
 
 import com.honorcloudmall.common.core.constants.ServiceConstants;
 import com.honorcloudmall.common.core.result.ApiResponse;
+import com.honorcloudmall.common.core.result.PageResult;
 import com.honorcloudmall.common.web.RequireRole;
 import com.honorcloudmall.trade.domain.InvoiceRecord;
 import com.honorcloudmall.trade.domain.Order;
@@ -32,8 +33,11 @@ public class AdminTradeController {
   }
 
   @GetMapping("/orders")
-  public ApiResponse<List<Order>> orders(@RequestParam(required = false) String status) {
-    return ApiResponse.ok(tradeOrderService.adminList(status));
+  public ApiResponse<PageResult<Order>> orders(
+      @RequestParam(required = false) String status,
+      @RequestParam(defaultValue = "1") int page,
+      @RequestParam(defaultValue = "10") int size) {
+    return ApiResponse.ok(tradeOrderService.adminList(status, page, size));
   }
 
   @PostMapping("/orders/{orderId}/ship")

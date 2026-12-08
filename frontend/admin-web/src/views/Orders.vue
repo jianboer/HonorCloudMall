@@ -1,6 +1,6 @@
 <template>
   <el-card v-loading="loading">
-    <el-select v-model="status" placeholder="状态" clearable @change="load" style="margin-bottom:12px">
+    <el-select v-model="status" placeholder="状态" clearable @change="() => { page = 1; load() }" style="margin-bottom:12px">
       <el-option label="待支付" value="CREATED" />
       <el-option label="已支付" value="PAID" />
       <el-option label="已发货" value="SHIPPED" />
@@ -24,6 +24,14 @@
         </template>
       </el-table-column>
     </el-table>
+    <el-pagination
+      v-model:current-page="page"
+      :page-size="size"
+      :total="total"
+      layout="total, prev, pager, next"
+      style="margin-top:12px"
+      @current-change="load"
+    />
   </el-card>
 </template>
 
@@ -35,6 +43,9 @@ import http from '../api'
 const loading = ref(false)
 const orders = ref([])
 const status = ref('PAID')
+const page = ref(1)
+const size = ref(10)
+const total = ref(0)
 const shipForm = reactive({})
 
 onMounted(load)
@@ -42,7 +53,11 @@ onMounted(load)
 async function load() {
   loading.value = true
   try {
-    orders.value = await http.get('/trade/admin/orders', { params: { status: status.value || undefined } })
+    const res = await http.get('/trade/admin/orders', {
+      params: { status: status.value || undefined, page: page.value, size: size.value }
+    })
+    orders.value = res.records || []
+    total.value = res.total || 0
     for (const o of orders.value) {
       shipForm[o.id] = shipForm[o.id] || { company: '顺丰', tracking: '' }
     }

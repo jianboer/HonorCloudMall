@@ -33,6 +33,12 @@
 | **merchant-web** | 多店部分发货（PAID/SHIPPED 可点发货）、商品封面上传、订单扩展列 |
 | **miniapp** | `cart/details` 结算、积分、幂等支付、消息页、个人中心积分 |
 
+## v1.1 售后与部署
+
+- 售后申请前调用 `POST /api/trade/internal/aftersale-eligibility`；禁止待支付/已取消/已退款订单；同单进行中售后不可重复。
+- 买家/管理端订单列表 **分页** `PageResult`（`page`/`size`）。
+- 前端 **Dockerfile + docker-compose.web.yml**：Nginx 托管 SPA 并代理 API。
+
 ## v1.0 交易与评价闭环
 
 - **购后评价**：商品服务 Feign 调用 `POST /api/trade/internal/purchased-check`；同一用户单商品仅评一次。

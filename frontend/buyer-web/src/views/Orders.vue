@@ -1,7 +1,7 @@
 <template>
   <el-card v-loading="loading">
     <template #header>我的订单</template>
-    <el-tabs v-model="statusTab" @tab-change="load">
+    <el-tabs v-model="statusTab" @tab-change="onTab">
       <el-tab-pane label="全部" name="" />
       <el-tab-pane label="待付款" name="CREATED" />
       <el-tab-pane label="待发货" name="PAID" />
@@ -30,10 +30,18 @@
           <el-button v-if="row.status === 'PAID'" size="small" type="warning" @click="cancel(row.id)">取消并退款</el-button>
           <el-button v-if="row.status === 'SHIPPED'" size="small" type="success" @click="confirm(row.id)">确认收货</el-button>
           <el-button v-if="row.trackingNo" size="small" @click="logistics(row.id)">物流</el-button>
-          <el-button size="small" @click="afterSale(row)">售后</el-button>
+          <el-button v-if="canAftersale(row)" size="small" @click="afterSale(row)">售后</el-button>
         </template>
       </el-table-column>
     </el-table>
+    <el-pagination
+      v-model:current-page="page"
+      v-model:page-size="size"
+      :total="total"
+      layout="total, prev, pager, next"
+      style="margin-top:16px"
+      @current-change="load"
+    />
   </el-card>
 </template>
 
@@ -48,16 +56,35 @@ const loading = ref(false)
 const orders = ref([])
 const statusTab = ref('')
 const keyword = ref('')
+const page = ref(1)
+const size = ref(10)
+const total = ref(0)
+
+function canAftersale(row) {
+  return ['PAID', 'SHIPPED', 'COMPLETED', 'REFUNDING'].includes(row.status)
+}
 
 onMounted(load)
+
+function onTab() {
+  page.value = 1
+  load()
+}
 
 async function load() {
   if (!localStorage.getItem('token')) { router.push('/login'); return }
   loading.value = true
   try {
-    orders.value = await http.get('/trade/orders', {
-      params: { status: statusTab.value || undefined, keyword: keyword.value || undefined }
+    const res = await http.get('/trade/orders', {
+      params: {
+        status: statusTab.value || undefined,
+        keyword: keyword.value || undefined,
+        page: page.value,
+        size: size.value
+      }
     })
+    orders.value = res.records || []
+    total.value = res.total || 0
   } catch (e) {
     ElMessage.error(e.message)
   } finally {

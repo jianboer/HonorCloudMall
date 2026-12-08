@@ -1,6 +1,7 @@
 package com.honorcloudmall.trade.controller;
 
 import com.honorcloudmall.common.core.result.ApiResponse;
+import com.honorcloudmall.trade.dto.AftersaleEligibilityDto;
 import com.honorcloudmall.trade.service.TradeOrderService;
 import java.math.BigDecimal;
 import java.util.List;
@@ -17,6 +18,13 @@ public class TradeInternalController {
 
   public TradeInternalController(TradeOrderService tradeOrderService) {
     this.tradeOrderService = tradeOrderService;
+  }
+
+  @PostMapping("/aftersale-eligibility")
+  public ApiResponse<AftersaleEligibilityDto> aftersaleEligibility(@RequestBody Map<String, Object> body) {
+    Long userId = Long.valueOf(body.get("userId").toString());
+    String orderNo = String.valueOf(body.get("orderNo"));
+    return ApiResponse.ok(tradeOrderService.checkAftersaleEligibility(userId, orderNo));
   }
 
   @PostMapping("/purchased-check")
