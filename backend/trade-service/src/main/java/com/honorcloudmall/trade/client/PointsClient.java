@@ -10,4 +10,7 @@ import org.springframework.web.bind.annotation.RequestBody;
 public interface PointsClient {
   @PostMapping("/api/users/points/internal/earn")
   ApiResponse<Void> earn(@RequestBody Map<String, Object> body);
+
+  @PostMapping("/api/users/points/internal/spend")
+  ApiResponse<Void> spend(@RequestBody Map<String, Object> body);
 }

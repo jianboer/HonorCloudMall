@@ -2,6 +2,10 @@ import axios from 'axios'
 
 const http = axios.create({ baseURL: '/api' })
 
+export function newIdempotentKey() {
+  return crypto.randomUUID()
+}
+
 http.interceptors.request.use((config) => {
   const token = localStorage.getItem('token')
   if (token) {

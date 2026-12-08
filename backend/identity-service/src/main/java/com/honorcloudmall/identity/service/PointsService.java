@@ -36,6 +36,26 @@ public class PointsService {
   }
 
   @Transactional
+  public void spend(Long userId, int delta, String reason, String refNo) {
+    if (delta <= 0) {
+      return;
+    }
+    MemberPoints mp = balance(userId);
+    if (mp.getBalance() < delta) {
+      throw new com.honorcloudmall.common.core.exception.BusinessException(
+          com.honorcloudmall.common.core.exception.ErrorCodes.CONFLICT, "积分不足");
+    }
+    mp.setBalance(mp.getBalance() - delta);
+    pointsMapper.updateById(mp);
+    PointsLedger row = new PointsLedger();
+    row.setUserId(userId);
+    row.setDelta(-delta);
+    row.setReason(reason);
+    row.setRefNo(refNo);
+    ledgerMapper.insert(row);
+  }
+
+  @Transactional
   public void earn(Long userId, int delta, String reason, String refNo) {
     if (delta <= 0) {
       return;

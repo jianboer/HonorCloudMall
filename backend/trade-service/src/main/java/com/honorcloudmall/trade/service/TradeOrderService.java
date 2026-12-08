@@ -4,8 +4,10 @@ import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.honorcloudmall.common.core.constants.OrderStatus;
 import com.honorcloudmall.common.core.exception.BusinessException;
 import com.honorcloudmall.common.core.exception.ErrorCodes;
+import com.honorcloudmall.common.core.id.SnowflakeIdGenerator;
 import com.honorcloudmall.common.core.result.ApiResponse;
 import com.honorcloudmall.common.mq.MqTopics;
+import com.honorcloudmall.common.redis.IdempotentService;
 import com.honorcloudmall.trade.client.IdentityClient;
 import com.honorcloudmall.trade.client.InventoryClient;
 import com.honorcloudmall.trade.client.ProductClient;
@@ -21,68 +23,83 @@ import com.honorcloudmall.trade.client.dto.RemoteSku;
 import com.honorcloudmall.trade.client.dto.RemoteStock;
 import com.honorcloudmall.trade.domain.CartItem;
 import com.honorcloudmall.trade.domain.Order;
+import com.honorcloudmall.trade.domain.OrderFulfillment;
 import com.honorcloudmall.trade.domain.OrderItem;
 import com.honorcloudmall.trade.domain.OrderStatusLog;
+import com.honorcloudmall.trade.domain.OutboxMessage;
 import com.honorcloudmall.trade.dto.CartLineDto;
 import com.honorcloudmall.trade.dto.CreateOrderRequest;
 import com.honorcloudmall.trade.dto.OrderDetailDto;
 import com.honorcloudmall.trade.dto.ShipOrderRequest;
 import com.honorcloudmall.trade.dto.TradeStatsDto;
 import com.honorcloudmall.trade.mapper.CartItemMapper;
+import com.honorcloudmall.trade.mapper.OrderFulfillmentMapper;
 import com.honorcloudmall.trade.mapper.OrderItemMapper;
 import com.honorcloudmall.trade.mapper.OrderMapper;
 import com.honorcloudmall.trade.mapper.OrderStatusLogMapper;
+import com.honorcloudmall.trade.mapper.OutboxMessageMapper;
 import java.math.BigDecimal;
+import java.math.RoundingMode;
+import java.time.Duration;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
-import java.util.UUID;
 import java.util.stream.Collectors;
-import org.springframework.amqp.rabbit.core.RabbitTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 @Service
 public class TradeOrderService {
+  private static final BigDecimal SHIPPING_PER_SHOP = new BigDecimal("8.00");
+  private static final int POINTS_PER_YUAN = 100;
+  private static final int ORDER_EXPIRE_MINUTES = 30;
+
   private final CartItemMapper cartItemMapper;
   private final OrderMapper orderMapper;
   private final OrderItemMapper orderItemMapper;
   private final OrderStatusLogMapper statusLogMapper;
+  private final OrderFulfillmentMapper fulfillmentMapper;
+  private final OutboxMessageMapper outboxMapper;
   private final ProductClient productClient;
   private final InventoryClient inventoryClient;
   private final PromotionClient promotionClient;
   private final IdentityClient identityClient;
   private final PointsClient pointsClient;
   private final ProductInternalClient productInternalClient;
-  private final RabbitTemplate rabbitTemplate;
+  private final IdempotentService idempotentService;
 
   public TradeOrderService(
       CartItemMapper cartItemMapper,
       OrderMapper orderMapper,
       OrderItemMapper orderItemMapper,
       OrderStatusLogMapper statusLogMapper,
+      OrderFulfillmentMapper fulfillmentMapper,
+      OutboxMessageMapper outboxMapper,
       ProductClient productClient,
       InventoryClient inventoryClient,
       PromotionClient promotionClient,
       IdentityClient identityClient,
       PointsClient pointsClient,
       ProductInternalClient productInternalClient,
-      RabbitTemplate rabbitTemplate) {
+      IdempotentService idempotentService) {
     this.cartItemMapper = cartItemMapper;
     this.orderMapper = orderMapper;
     this.orderItemMapper = orderItemMapper;
     this.statusLogMapper = statusLogMapper;
+    this.fulfillmentMapper = fulfillmentMapper;
+    this.outboxMapper = outboxMapper;
     this.productClient = productClient;
     this.inventoryClient = inventoryClient;
     this.promotionClient = promotionClient;
     this.identityClient = identityClient;
     this.pointsClient = pointsClient;
     this.productInternalClient = productInternalClient;
-    this.rabbitTemplate = rabbitTemplate;
+    this.idempotentService = idempotentService;
   }
 
   public void addCart(Long userId, Long skuId, int quantity) {
@@ -126,77 +143,147 @@ public class TradeOrderService {
   public List<CartLineDto> cartDetails(Long userId) {
     List<CartLineDto> lines = new ArrayList<>();
     for (CartItem item : cart(userId)) {
-      RemoteSku sku = unwrap(productClient.getSku(item.getSkuId()), "商品服务不可用");
-      RemoteProductDetail product = unwrap(productClient.getProduct(sku.getProductId()), "商品信息不可用");
-      lines.add(new CartLineDto(item.getSkuId(), item.getQuantity(), sku.getSkuName(), sku.getPrice(), product.getName()));
+      try {
+        RemoteSku sku = unwrap(productClient.getSku(item.getSkuId()), "商品服务不可用");
+        RemoteProductDetail product = unwrap(productClient.getProduct(sku.getProductId()), "商品信息不可用");
+        RemoteStock stock = unwrap(inventoryClient.getStock(item.getSkuId()), "库存服务不可用");
+        boolean valid = stock.getAvailable() >= item.getQuantity();
+        String reason = valid ? null : "库存不足";
+        lines.add(new CartLineDto(
+            item.getSkuId(), item.getQuantity(), sku.getSkuName(), sku.getPrice(), product.getName(), valid, reason));
+      } catch (BusinessException ex) {
+        lines.add(new CartLineDto(item.getSkuId(), item.getQuantity(), null, null, null, false, ex.getMessage()));
+      }
     }
     return lines;
   }
 
   @Transactional
-  public OrderDetailDto createFromCart(Long userId, CreateOrderRequest request) {
-    if (request == null) {
-      request = new CreateOrderRequest(null, null, null);
+  public OrderDetailDto createFromCart(Long userId, CreateOrderRequest request, String idempotentKey) {
+    if (!idempotentService.accept("trade:create:" + userId, idempotentKey, Duration.ofHours(24))) {
+      throw new BusinessException(ErrorCodes.CONFLICT, "请勿重复提交订单");
     }
-    List<CartItem> cart = cart(userId);
-    if (cart.isEmpty()) {
+    if (request == null) {
+      request = new CreateOrderRequest(null, null, null, null);
+    }
+    List<CartLineDto> details = cartDetails(userId);
+    if (details.isEmpty()) {
       throw new BusinessException(ErrorCodes.BAD_REQUEST, "购物车为空");
     }
+    for (CartLineDto line : details) {
+      if (!line.valid()) {
+        throw new BusinessException(ErrorCodes.BAD_REQUEST, "购物车存在失效商品：" + line.invalidReason());
+      }
+    }
+
     BigDecimal total = BigDecimal.ZERO;
     List<OrderItem> pendingItems = new ArrayList<>();
-    for (CartItem c : cart) {
-      RemoteSku sku = unwrap(productClient.getSku(c.getSkuId()), "商品服务不可用");
-      RemoteStock stock = unwrap(inventoryClient.getStock(c.getSkuId()), "库存服务不可用");
-      if (stock.getAvailable() < c.getQuantity()) {
-        throw new BusinessException(ErrorCodes.CONFLICT, "SKU " + c.getSkuId() + " 库存不足");
+    Set<Long> shopIds = new HashSet<>();
+    for (CartLineDto line : details) {
+      RemoteSku sku = unwrap(productClient.getSku(line.skuId()), "商品服务不可用");
+      RemoteStock stock = unwrap(inventoryClient.getStock(line.skuId()), "库存服务不可用");
+      if (stock.getAvailable() < line.quantity()) {
+        throw new BusinessException(ErrorCodes.CONFLICT, "SKU " + line.skuId() + " 库存不足");
       }
       RemoteProductDetail product = unwrap(productClient.getProduct(sku.getProductId()), "商品信息不可用");
-      BigDecimal line = sku.getPrice().multiply(BigDecimal.valueOf(c.getQuantity()));
-      total = total.add(line);
+      BigDecimal lineAmount = sku.getPrice().multiply(BigDecimal.valueOf(line.quantity()));
+      total = total.add(lineAmount);
       OrderItem item = new OrderItem();
-      item.setSkuId(c.getSkuId());
+      item.setSkuId(line.skuId());
       item.setProductName(product.getName());
       item.setSkuName(sku.getSkuName());
       item.setPrice(sku.getPrice());
-      item.setQuantity(c.getQuantity());
+      item.setQuantity(line.quantity());
       item.setShopId(product.getShopId());
       pendingItems.add(item);
+      if (product.getShopId() != null) {
+        shopIds.add(product.getShopId());
+      }
     }
 
     BigDecimal discount = BigDecimal.ZERO;
-    BigDecimal pay = total;
     String coupon = null;
     if (request.couponCode() != null && !request.couponCode().isBlank()) {
       ApplyCouponRemoteResponse applied = unwrap(promotionClient.apply(
           new ApplyCouponRemoteRequest(request.couponCode(), total)), "促销服务不可用");
       discount = applied.getDiscountAmount();
-      pay = applied.getPayAmount();
       coupon = applied.getCode();
     }
 
+    BigDecimal goodsPay = total.subtract(discount).max(BigDecimal.ZERO);
+    BigDecimal shippingFee = SHIPPING_PER_SHOP.multiply(BigDecimal.valueOf(Math.max(shopIds.size(), 1)));
+    int pointsToUse = request.pointsToUse() != null ? Math.max(0, request.pointsToUse()) : 0;
+    BigDecimal beforePoints = goodsPay.add(shippingFee);
+    BigDecimal maxPointsDiscount = beforePoints.multiply(new BigDecimal("0.5"));
+    BigDecimal pointsDiscount = BigDecimal.valueOf(pointsToUse)
+        .divide(BigDecimal.valueOf(POINTS_PER_YUAN), 2, RoundingMode.DOWN);
+    if (pointsDiscount.compareTo(maxPointsDiscount) > 0) {
+      pointsToUse = maxPointsDiscount.multiply(BigDecimal.valueOf(POINTS_PER_YUAN)).intValue();
+      pointsDiscount = BigDecimal.valueOf(pointsToUse).divide(BigDecimal.valueOf(POINTS_PER_YUAN), 2, RoundingMode.DOWN);
+    }
+    BigDecimal pay = beforePoints.subtract(pointsDiscount).max(BigDecimal.ZERO);
+
     Order order = new Order();
-    order.setOrderNo("O" + UUID.randomUUID().toString().replace("-", "").substring(0, 16));
+    order.setOrderNo(SnowflakeIdGenerator.nextOrderNo());
     order.setUserId(userId);
     order.setTotalAmount(total);
-    order.setDiscountAmount(discount);
+    order.setDiscountAmount(discount.add(pointsDiscount));
     order.setPayAmount(pay);
+    order.setShippingFee(shippingFee);
+    order.setPointsUsed(pointsToUse);
     order.setCouponCode(coupon);
     order.setStatus(OrderStatus.CREATED);
     order.setRemark(request.remark());
+    order.setExpireAt(LocalDateTime.now().plusMinutes(ORDER_EXPIRE_MINUTES));
     applyAddress(order, userId, request.addressId());
     orderMapper.insert(order);
     logStatus(order.getId(), null, OrderStatus.CREATED, "buyer", "创建订单");
 
+    if (pointsToUse > 0) {
+      Map<String, Object> spendBody = new HashMap<>();
+      spendBody.put("userId", userId);
+      spendBody.put("delta", pointsToUse);
+      spendBody.put("reason", "下单抵扣积分");
+      spendBody.put("refNo", order.getOrderNo());
+      unwrap(pointsClient.spend(spendBody), "积分扣减失败");
+    }
+
     for (OrderItem item : pendingItems) {
       item.setOrderId(order.getId());
       orderItemMapper.insert(item);
+    }
+    for (Long shopId : shopIds) {
+      OrderFulfillment ff = new OrderFulfillment();
+      ff.setOrderId(order.getId());
+      ff.setShopId(shopId);
+      ff.setStatus("WAIT_SHIP");
+      fulfillmentMapper.insert(ff);
     }
     cartItemMapper.delete(new LambdaQueryWrapper<CartItem>().eq(CartItem::getUserId, userId));
     return new OrderDetailDto(order, pendingItems);
   }
 
   @Transactional
-  public Order pay(Long userId, Long orderId) {
+  public Order pay(Long userId, Long orderId, String idempotentKey) {
+    if (!idempotentService.accept("trade:pay:" + userId, idempotentKey, Duration.ofHours(24))) {
+      throw new BusinessException(ErrorCodes.CONFLICT, "支付请求重复");
+    }
+    return doPay(userId, orderId);
+  }
+
+  @Transactional
+  public Order payByOrderNo(String orderNo, String idempotentKey) {
+    if (!idempotentService.accept("trade:paycb", idempotentKey, Duration.ofHours(24))) {
+      throw new BusinessException(ErrorCodes.CONFLICT, "支付回调重复");
+    }
+    Order order = orderMapper.selectOne(new LambdaQueryWrapper<Order>().eq(Order::getOrderNo, orderNo));
+    if (order == null) {
+      throw new BusinessException(ErrorCodes.NOT_FOUND, "订单不存在");
+    }
+    return doPay(order.getUserId(), order.getId());
+  }
+
+  private Order doPay(Long userId, Long orderId) {
     Order order = requireUserOrder(userId, orderId);
     if (!OrderStatus.CREATED.equals(order.getStatus())) {
       throw new BusinessException(ErrorCodes.CONFLICT, "订单状态不可支付");
@@ -222,7 +309,8 @@ public class TradeOrderService {
       body.put("refNo", order.getOrderNo());
       unwrap(pointsClient.earn(body), "积分发放失败");
     }
-    rabbitTemplate.convertAndSend(MqTopics.EXCHANGE_ORDER, MqTopics.ROUTING_ORDER_PAID, order.getOrderNo());
+    enqueueOrderPaid(order.getOrderNo());
+    notifyUser(userId, "支付成功", "订单 " + order.getOrderNo() + " 已支付，等待商家发货");
     return order;
   }
 
@@ -231,6 +319,7 @@ public class TradeOrderService {
     Order order = requireUserOrder(userId, orderId);
     String from = order.getStatus();
     if (OrderStatus.CREATED.equals(order.getStatus())) {
+      refundPointsIfNeeded(order);
       order.setStatus(OrderStatus.CANCELLED);
       orderMapper.updateById(order);
       logStatus(order.getId(), from, OrderStatus.CANCELLED, "buyer", "用户取消");
@@ -243,6 +332,20 @@ public class TradeOrderService {
       return order;
     }
     throw new BusinessException(ErrorCodes.CONFLICT, "当前状态不可取消");
+  }
+
+  @Transactional
+  public void systemCancel(Long orderId) {
+    Order order = orderMapper.selectById(orderId);
+    if (order == null || !OrderStatus.CREATED.equals(order.getStatus())) {
+      return;
+    }
+    String from = order.getStatus();
+    refundPointsIfNeeded(order);
+    order.setStatus(OrderStatus.CANCELLED);
+    orderMapper.updateById(order);
+    logStatus(order.getId(), from, OrderStatus.CANCELLED, "system", "超时未支付自动取消");
+    notifyUser(order.getUserId(), "订单已取消", "订单 " + order.getOrderNo() + " 超时未支付已自动取消");
   }
 
   @Transactional
@@ -299,13 +402,23 @@ public class TradeOrderService {
     if (!OrderStatus.PAID.equals(order.getStatus())) {
       throw new BusinessException(ErrorCodes.CONFLICT, "仅已支付订单可发货");
     }
+    List<OrderFulfillment> fulfillments = fulfillments(orderId);
+    LocalDateTime now = LocalDateTime.now();
+    for (OrderFulfillment ff : fulfillments) {
+      ff.setStatus("SHIPPED");
+      ff.setShippingCompany(request.shippingCompany());
+      ff.setTrackingNo(request.trackingNo());
+      ff.setShippedAt(now);
+      fulfillmentMapper.updateById(ff);
+    }
     String from = order.getStatus();
     order.setStatus(OrderStatus.SHIPPED);
     order.setShippingCompany(request.shippingCompany());
     order.setTrackingNo(request.trackingNo());
-    order.setShippedAt(LocalDateTime.now());
+    order.setShippedAt(now);
     orderMapper.updateById(order);
     logStatus(order.getId(), from, OrderStatus.SHIPPED, "admin", "商家发货");
+    notifyUser(order.getUserId(), "订单已发货", "订单 " + order.getOrderNo() + " 已发货");
     return order;
   }
 
@@ -329,13 +442,39 @@ public class TradeOrderService {
     if (order == null) {
       throw new BusinessException(ErrorCodes.NOT_FOUND, "订单不存在");
     }
-    List<OrderItem> items = orderItems(orderId);
-    for (OrderItem item : items) {
-      if (item.getShopId() == null || !item.getShopId().equals(shopId)) {
-        throw new BusinessException(ErrorCodes.CONFLICT, "订单含其他店铺商品，无法由本店发货");
-      }
+    if (!OrderStatus.PAID.equals(order.getStatus()) && !OrderStatus.SHIPPED.equals(order.getStatus())) {
+      throw new BusinessException(ErrorCodes.CONFLICT, "订单状态不可发货");
     }
-    return adminShip(orderId, request);
+    boolean hasShopItem = orderItems(orderId).stream()
+        .anyMatch(i -> shopId.equals(i.getShopId()));
+    if (!hasShopItem) {
+      throw new BusinessException(ErrorCodes.CONFLICT, "本店无此订单商品");
+    }
+    OrderFulfillment ff = fulfillmentMapper.selectOne(new LambdaQueryWrapper<OrderFulfillment>()
+        .eq(OrderFulfillment::getOrderId, orderId).eq(OrderFulfillment::getShopId, shopId));
+    if (ff == null) {
+      throw new BusinessException(ErrorCodes.NOT_FOUND, "履约单不存在");
+    }
+    ff.setStatus("SHIPPED");
+    ff.setShippingCompany(request.shippingCompany());
+    ff.setTrackingNo(request.trackingNo());
+    ff.setShippedAt(LocalDateTime.now());
+    fulfillmentMapper.updateById(ff);
+    boolean allShipped = fulfillments(orderId).stream().allMatch(f -> "SHIPPED".equals(f.getStatus()));
+    if (allShipped) {
+      String from = order.getStatus();
+      order.setStatus(OrderStatus.SHIPPED);
+      order.setShippingCompany(request.shippingCompany());
+      order.setTrackingNo(request.trackingNo());
+      order.setShippedAt(LocalDateTime.now());
+      orderMapper.updateById(order);
+      logStatus(order.getId(), from, OrderStatus.SHIPPED, "merchant", "全部店铺发货完成");
+      notifyUser(order.getUserId(), "订单已发货", "订单 " + order.getOrderNo() + " 已全部发货");
+    } else {
+      logStatus(order.getId(), order.getStatus(), order.getStatus(), "merchant",
+          "店铺 " + shopId + " 已发货，等待其他店铺");
+    }
+    return orderMapper.selectById(orderId);
   }
 
   public TradeStatsDto stats() {
@@ -344,6 +483,44 @@ public class TradeOrderService {
     long shipped = orderMapper.selectCount(new LambdaQueryWrapper<Order>().eq(Order::getStatus, OrderStatus.SHIPPED));
     long completed = orderMapper.selectCount(new LambdaQueryWrapper<Order>().eq(Order::getStatus, OrderStatus.COMPLETED));
     return new TradeStatsDto(total, paid, shipped, completed);
+  }
+
+  private void enqueueOrderPaid(String orderNo) {
+    OutboxMessage msg = new OutboxMessage();
+    msg.setTopic(MqTopics.ROUTING_ORDER_PAID);
+    msg.setPayload(orderNo);
+    msg.setStatus("PENDING");
+    msg.setCreatedAt(LocalDateTime.now());
+    outboxMapper.insert(msg);
+  }
+
+  private void refundPointsIfNeeded(Order order) {
+    if (order.getPointsUsed() == null || order.getPointsUsed() <= 0) {
+      return;
+    }
+    Map<String, Object> body = new HashMap<>();
+    body.put("userId", order.getUserId());
+    body.put("delta", order.getPointsUsed());
+    body.put("reason", "订单取消退还积分");
+    body.put("refNo", order.getOrderNo());
+    unwrap(pointsClient.earn(body), "积分退还失败");
+  }
+
+  private void notifyUser(Long userId, String title, String content) {
+    try {
+      Map<String, Object> body = new HashMap<>();
+      body.put("userId", userId);
+      body.put("title", title);
+      body.put("content", content);
+      identityClient.createNotification(body);
+    } catch (Exception ignored) {
+      // 通知失败不影响主流程
+    }
+  }
+
+  private List<OrderFulfillment> fulfillments(Long orderId) {
+    return fulfillmentMapper.selectList(
+        new LambdaQueryWrapper<OrderFulfillment>().eq(OrderFulfillment::getOrderId, orderId));
   }
 
   private void applyAddress(Order order, Long userId, Long addressId) {

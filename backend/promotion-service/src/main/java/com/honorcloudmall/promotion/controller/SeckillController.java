@@ -11,7 +11,13 @@ import java.util.List;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
+import com.honorcloudmall.common.redis.IdempotentService;
+import static com.honorcloudmall.common.core.constants.ServiceConstants.HEADER_IDEMPOTENT_KEY;
+import java.time.Duration;
+import com.honorcloudmall.common.core.exception.BusinessException;
+import com.honorcloudmall.common.core.exception.ErrorCodes;
 import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
@@ -19,9 +25,11 @@ import org.springframework.web.bind.annotation.RestController;
 @RequestMapping("/api/promotions/seckill")
 public class SeckillController {
   private final SeckillService seckillService;
+  private final IdempotentService idempotentService;
 
-  public SeckillController(SeckillService seckillService) {
+  public SeckillController(SeckillService seckillService, IdempotentService idempotentService) {
     this.seckillService = seckillService;
+    this.idempotentService = idempotentService;
   }
 
   @GetMapping("/ongoing")
@@ -36,7 +44,14 @@ public class SeckillController {
   }
 
   @PostMapping("/{id}/claim")
-  public ApiResponse<SeckillActivity> claim(@PathVariable Long id) {
+  public ApiResponse<SeckillActivity> claim(
+      @RequestHeader(value = ServiceConstants.HEADER_USER_ID, required = false) Long userId,
+      @RequestHeader(value = HEADER_IDEMPOTENT_KEY, required = false) String idempotentKey,
+      @PathVariable Long id) {
+    String scope = "seckill:" + id + ":" + (userId != null ? userId : "guest");
+    if (!idempotentService.accept(scope, idempotentKey, Duration.ofMinutes(10))) {
+      throw new BusinessException(ErrorCodes.CONFLICT, "请勿重复抢购");
+    }
     return ApiResponse.ok(seckillService.claimSlot(id));
   }
 }

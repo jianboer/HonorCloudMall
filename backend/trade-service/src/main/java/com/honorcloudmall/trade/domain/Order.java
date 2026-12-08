@@ -27,6 +27,9 @@ public class Order {
   private LocalDateTime paidAt;
   private LocalDateTime shippedAt;
   private LocalDateTime completedAt;
+  private BigDecimal shippingFee;
+  private Integer pointsUsed;
+  private LocalDateTime expireAt;
 
   public Long getId() { return id; }
   public void setId(Long id) { this.id = id; }
@@ -64,4 +67,10 @@ public class Order {
   public void setShippedAt(LocalDateTime shippedAt) { this.shippedAt = shippedAt; }
   public LocalDateTime getCompletedAt() { return completedAt; }
   public void setCompletedAt(LocalDateTime completedAt) { this.completedAt = completedAt; }
+  public BigDecimal getShippingFee() { return shippingFee; }
+  public void setShippingFee(BigDecimal shippingFee) { this.shippingFee = shippingFee; }
+  public Integer getPointsUsed() { return pointsUsed; }
+  public void setPointsUsed(Integer pointsUsed) { this.pointsUsed = pointsUsed; }
+  public LocalDateTime getExpireAt() { return expireAt; }
+  public void setExpireAt(LocalDateTime expireAt) { this.expireAt = expireAt; }
 }

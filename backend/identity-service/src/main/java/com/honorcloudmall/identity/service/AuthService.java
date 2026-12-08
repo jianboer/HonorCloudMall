@@ -10,7 +10,9 @@ import com.honorcloudmall.identity.domain.User;
 import com.honorcloudmall.identity.dto.LoginRequest;
 import com.honorcloudmall.identity.dto.LoginResponse;
 import com.honorcloudmall.identity.dto.RegisterRequest;
+import com.honorcloudmall.common.redis.RateLimitService;
 import com.honorcloudmall.identity.mapper.UserMapper;
+import java.time.Duration;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 
@@ -19,11 +21,17 @@ public class AuthService {
   private final UserMapper userMapper;
   private final PasswordEncoder passwordEncoder;
   private final JwtProperties jwtProperties;
+  private final RateLimitService rateLimitService;
 
-  public AuthService(UserMapper userMapper, PasswordEncoder passwordEncoder, JwtProperties jwtProperties) {
+  public AuthService(
+      UserMapper userMapper,
+      PasswordEncoder passwordEncoder,
+      JwtProperties jwtProperties,
+      RateLimitService rateLimitService) {
     this.userMapper = userMapper;
     this.passwordEncoder = passwordEncoder;
     this.jwtProperties = jwtProperties;
+    this.rateLimitService = rateLimitService;
   }
 
   public LoginResponse register(RegisterRequest request) {
@@ -42,6 +50,10 @@ public class AuthService {
   }
 
   public LoginResponse login(LoginRequest request) {
+    boolean ok = rateLimitService.allow("login:" + request.username(), 20, Duration.ofMinutes(1));
+    if (!ok) {
+      throw new BusinessException(ErrorCodes.TOO_MANY_REQUESTS, "登录过于频繁，请稍后再试");
+    }
     User user = userMapper.selectOne(new LambdaQueryWrapper<User>().eq(User::getUsername, request.username()));
     if (user == null || !passwordEncoder.matches(request.password(), user.getPasswordHash())) {
       throw new BusinessException(ErrorCodes.UNAUTHORIZED, "用户名或密码错误");

@@ -7,17 +7,23 @@ import com.honorcloudmall.promotion.domain.Coupon;
 import com.honorcloudmall.promotion.dto.ApplyCouponRequest;
 import com.honorcloudmall.promotion.dto.ApplyCouponResponse;
 import com.honorcloudmall.promotion.dto.CouponSaveRequest;
+import com.honorcloudmall.promotion.domain.CouponUserClaim;
 import com.honorcloudmall.promotion.mapper.CouponMapper;
+import com.honorcloudmall.promotion.mapper.CouponUserClaimMapper;
 import java.math.BigDecimal;
+import java.time.LocalDateTime;
 import java.util.List;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 @Service
 public class CouponService {
   private final CouponMapper couponMapper;
+  private final CouponUserClaimMapper claimMapper;
 
-  public CouponService(CouponMapper couponMapper) {
+  public CouponService(CouponMapper couponMapper, CouponUserClaimMapper claimMapper) {
     this.couponMapper = couponMapper;
+    this.claimMapper = claimMapper;
   }
 
   public List<Coupon> listActive() {
@@ -35,6 +41,24 @@ public class CouponService {
     BigDecimal discount = coupon.getDiscountAmount();
     BigDecimal pay = request.orderAmount().subtract(discount).max(BigDecimal.ZERO);
     return new ApplyCouponResponse(coupon.getCode(), coupon.getTitle(), discount, pay);
+  }
+
+  @Transactional
+  public void claim(Long userId, String code) {
+    Coupon coupon = couponMapper.selectOne(new LambdaQueryWrapper<Coupon>().eq(Coupon::getCode, code));
+    if (coupon == null || coupon.getStatus() == 0) {
+      throw new BusinessException(ErrorCodes.NOT_FOUND, "优惠券不存在或已失效");
+    }
+    Long existing = claimMapper.selectCount(new LambdaQueryWrapper<CouponUserClaim>()
+        .eq(CouponUserClaim::getUserId, userId).eq(CouponUserClaim::getCouponCode, code));
+    if (existing > 0) {
+      throw new BusinessException(ErrorCodes.CONFLICT, "已领取过该优惠券");
+    }
+    CouponUserClaim row = new CouponUserClaim();
+    row.setUserId(userId);
+    row.setCouponCode(code);
+    row.setClaimedAt(LocalDateTime.now());
+    claimMapper.insert(row);
   }
 
   public Long create(CouponSaveRequest request) {

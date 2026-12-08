@@ -1,6 +1,7 @@
 package com.honorcloudmall.trade.controller;
 
 import com.honorcloudmall.common.core.constants.ServiceConstants;
+import static com.honorcloudmall.common.core.constants.ServiceConstants.HEADER_IDEMPOTENT_KEY;
 import com.honorcloudmall.common.core.result.ApiResponse;
 import com.honorcloudmall.trade.domain.CartItem;
 import com.honorcloudmall.trade.domain.Order;
@@ -75,15 +76,17 @@ public class TradeController {
   @PostMapping("/orders")
   public ApiResponse<OrderDetailDto> create(
       @RequestHeader(ServiceConstants.HEADER_USER_ID) Long userId,
+      @RequestHeader(value = HEADER_IDEMPOTENT_KEY, required = false) String idempotentKey,
       @RequestBody(required = false) CreateOrderRequest request) {
-    return ApiResponse.ok(tradeOrderService.createFromCart(userId, request));
+    return ApiResponse.ok(tradeOrderService.createFromCart(userId, request, idempotentKey));
   }
 
   @PostMapping("/orders/{orderId}/pay")
   public ApiResponse<Order> pay(
       @RequestHeader(ServiceConstants.HEADER_USER_ID) Long userId,
+      @RequestHeader(value = HEADER_IDEMPOTENT_KEY, required = false) String idempotentKey,
       @PathVariable Long orderId) {
-    return ApiResponse.ok(tradeOrderService.pay(userId, orderId));
+    return ApiResponse.ok(tradeOrderService.pay(userId, orderId, idempotentKey));
   }
 
   @PostMapping("/orders/{orderId}/cancel")

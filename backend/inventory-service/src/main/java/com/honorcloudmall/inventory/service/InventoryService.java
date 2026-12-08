@@ -43,14 +43,17 @@ public class InventoryService {
 
   @Transactional
   public void deduct(Long skuId, int quantity) {
-    SkuStock stock = get(skuId);
-    if (stock.getAvailable() < quantity) {
-      throw new BusinessException(ErrorCodes.CONFLICT, "库存不足");
+    for (int attempt = 0; attempt < 3; attempt++) {
+      SkuStock stock = get(skuId);
+      if (stock.getAvailable() < quantity) {
+        throw new BusinessException(ErrorCodes.CONFLICT, "库存不足");
+      }
+      stock.setAvailable(stock.getAvailable() - quantity);
+      int updated = skuStockMapper.updateById(stock);
+      if (updated > 0) {
+        return;
+      }
     }
-    stock.setAvailable(stock.getAvailable() - quantity);
-    int updated = skuStockMapper.updateById(stock);
-    if (updated == 0) {
-      throw new BusinessException(ErrorCodes.CONFLICT, "库存扣减冲突，请重试");
-    }
+    throw new BusinessException(ErrorCodes.CONFLICT, "库存扣减冲突，请重试");
   }
 }

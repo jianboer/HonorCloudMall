@@ -1,6 +1,7 @@
 package com.honorcloudmall.trade.client;
 
 import com.honorcloudmall.common.core.result.ApiResponse;
+import com.honorcloudmall.trade.client.dto.RemoteProductDetail;
 import com.honorcloudmall.trade.client.dto.RemoteSku;
 import org.springframework.cloud.openfeign.FeignClient;
 import org.springframework.web.bind.annotation.GetMapping;

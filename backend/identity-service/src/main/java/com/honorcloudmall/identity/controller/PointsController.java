@@ -33,6 +33,16 @@ public class PointsController {
     return ApiResponse.ok(pointsService.ledger(userId));
   }
 
+  @PostMapping("/internal/spend")
+  public ApiResponse<Void> spend(@RequestBody Map<String, Object> body) {
+    Long userId = Long.valueOf(body.get("userId").toString());
+    int delta = Integer.parseInt(body.get("delta").toString());
+    String reason = String.valueOf(body.get("reason"));
+    String refNo = body.get("refNo") != null ? String.valueOf(body.get("refNo")) : null;
+    pointsService.spend(userId, delta, reason, refNo);
+    return ApiResponse.ok();
+  }
+
   @PostMapping("/internal/earn")
   public ApiResponse<Void> earn(@RequestBody Map<String, Object> body) {
     Long userId = Long.valueOf(body.get("userId").toString());

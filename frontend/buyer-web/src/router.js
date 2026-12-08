@@ -9,6 +9,7 @@ import Addresses from './views/Addresses.vue'
 import Seckill from './views/Seckill.vue'
 import Categories from './views/Categories.vue'
 import Shops from './views/Shops.vue'
+import Notifications from './views/Notifications.vue'
 
 const router = createRouter({
   history: createWebHistory(),
@@ -22,7 +23,8 @@ const router = createRouter({
     { path: '/orders', component: Orders },
     { path: '/profile', component: Profile },
     { path: '/addresses', component: Addresses },
-    { path: '/seckill', component: Seckill }
+    { path: '/seckill', component: Seckill },
+    { path: '/notifications', component: Notifications }
   ]
 })
 

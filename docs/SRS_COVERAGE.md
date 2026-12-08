@@ -43,8 +43,9 @@
 | MySQL 分库 / Redis / RabbitMQ | ✅ |
 | Seata | ❌ 未接入 |
 | Elasticsearch | ❌ SQL 模糊搜索 |
-| 真实支付 / 短信 / 物流三方 | ❌ Mock 或字段录入 |
+| 真实支付 / 短信 / 物流三方 | ❌ Mock 回调 + 物流字段录入 |
+| 幂等 / 限流 / 分布式锁 / Outbox | ✅ 见 [ENGINEERING.md](./ENGINEERING.md) |
 
-增量库表见 `deploy/mysql/migrate-v0.4.sql`（店铺轮播、商品审核、订单行店铺 ID）。
+增量库表见 `migrate-v0.4.sql`、`migrate-v0.5.sql`（运费/积分/履约单/通知/优惠券领取等）。
 
 详细接口见 [API.md](./API.md)。
