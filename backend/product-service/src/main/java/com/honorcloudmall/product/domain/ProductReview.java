@@ -15,6 +15,9 @@ public class ProductReview {
   private Integer rating;
   private String content;
   private LocalDateTime createdAt;
+  private String imageUrls;
+  private String merchantReply;
+  private LocalDateTime repliedAt;
 
   public Long getId() { return id; }
   public void setId(Long id) { this.id = id; }
@@ -30,4 +33,10 @@ public class ProductReview {
   public void setContent(String content) { this.content = content; }
   public LocalDateTime getCreatedAt() { return createdAt; }
   public void setCreatedAt(LocalDateTime createdAt) { this.createdAt = createdAt; }
+  public String getImageUrls() { return imageUrls; }
+  public void setImageUrls(String imageUrls) { this.imageUrls = imageUrls; }
+  public String getMerchantReply() { return merchantReply; }
+  public void setMerchantReply(String merchantReply) { this.merchantReply = merchantReply; }
+  public LocalDateTime getRepliedAt() { return repliedAt; }
+  public void setRepliedAt(LocalDateTime repliedAt) { this.repliedAt = repliedAt; }
 }

@@ -6,5 +6,6 @@ import jakarta.validation.constraints.NotBlank;
 
 public record ReviewCreateRequest(
     @Min(1) @Max(5) int rating,
-    @NotBlank String content
+    @NotBlank String content,
+    String imageUrls
 ) {}

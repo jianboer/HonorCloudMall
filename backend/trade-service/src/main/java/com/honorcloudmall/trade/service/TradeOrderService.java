@@ -14,6 +14,7 @@ import com.honorcloudmall.trade.client.ProductClient;
 import com.honorcloudmall.trade.client.PointsClient;
 import com.honorcloudmall.trade.client.ProductInternalClient;
 import com.honorcloudmall.trade.client.PromotionClient;
+import com.honorcloudmall.trade.client.WalletClient;
 import com.honorcloudmall.trade.client.dto.ApplyCouponRemoteRequest;
 import com.honorcloudmall.trade.client.dto.ApplyCouponRemoteResponse;
 import com.honorcloudmall.trade.client.dto.DeductStockRequest;
@@ -27,8 +28,10 @@ import com.honorcloudmall.trade.domain.OrderFulfillment;
 import com.honorcloudmall.trade.domain.OrderItem;
 import com.honorcloudmall.trade.domain.OrderStatusLog;
 import com.honorcloudmall.trade.domain.OutboxMessage;
+import com.honorcloudmall.trade.domain.PaymentRecord;
 import com.honorcloudmall.trade.dto.CartLineDto;
 import com.honorcloudmall.trade.dto.CreateOrderRequest;
+import com.honorcloudmall.trade.dto.DirectOrderRequest;
 import com.honorcloudmall.trade.dto.LogisticsNodeDto;
 import com.honorcloudmall.trade.dto.LogisticsTraceDto;
 import com.honorcloudmall.trade.dto.OrderDetailDto;
@@ -40,6 +43,7 @@ import com.honorcloudmall.trade.mapper.OrderItemMapper;
 import com.honorcloudmall.trade.mapper.OrderMapper;
 import com.honorcloudmall.trade.mapper.OrderStatusLogMapper;
 import com.honorcloudmall.trade.mapper.OutboxMessageMapper;
+import com.honorcloudmall.trade.mapper.PaymentRecordMapper;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.Duration;
@@ -60,6 +64,7 @@ public class TradeOrderService {
   private static final BigDecimal SHIPPING_PER_SHOP = new BigDecimal("8.00");
   private static final int POINTS_PER_YUAN = 100;
   private static final int ORDER_EXPIRE_MINUTES = 30;
+  private static final BigDecimal FREE_SHIPPING_THRESHOLD = new BigDecimal("99.00");
 
   private final CartItemMapper cartItemMapper;
   private final OrderMapper orderMapper;
@@ -74,6 +79,8 @@ public class TradeOrderService {
   private final PointsClient pointsClient;
   private final ProductInternalClient productInternalClient;
   private final IdempotentService idempotentService;
+  private final WalletClient walletClient;
+  private final PaymentRecordMapper paymentRecordMapper;
 
   public TradeOrderService(
       CartItemMapper cartItemMapper,
@@ -88,7 +95,9 @@ public class TradeOrderService {
       IdentityClient identityClient,
       PointsClient pointsClient,
       ProductInternalClient productInternalClient,
-      IdempotentService idempotentService) {
+      IdempotentService idempotentService,
+      WalletClient walletClient,
+      PaymentRecordMapper paymentRecordMapper) {
     this.cartItemMapper = cartItemMapper;
     this.orderMapper = orderMapper;
     this.orderItemMapper = orderItemMapper;
@@ -102,6 +111,8 @@ public class TradeOrderService {
     this.pointsClient = pointsClient;
     this.productInternalClient = productInternalClient;
     this.idempotentService = idempotentService;
+    this.walletClient = walletClient;
+    this.paymentRecordMapper = paymentRecordMapper;
   }
 
   public void addCart(Long userId, Long skuId, int quantity) {
@@ -232,8 +243,18 @@ public class TradeOrderService {
       coupon = applied.getCode();
     }
 
-    BigDecimal goodsPay = total.subtract(discount).max(BigDecimal.ZERO);
-    BigDecimal shippingFee = SHIPPING_PER_SHOP.multiply(BigDecimal.valueOf(Math.max(shopIds.size(), 1)));
+    BigDecimal afterCoupon = total.subtract(discount).max(BigDecimal.ZERO);
+    Map<String, Object> frReq = new HashMap<>();
+    frReq.put("orderAmount", afterCoupon);
+    BigDecimal fullReduction = unwrap(promotionClient.applyFullReduction(frReq), "满减服务不可用");
+    if (fullReduction == null) {
+      fullReduction = BigDecimal.ZERO;
+    }
+    discount = discount.add(fullReduction);
+    BigDecimal goodsPay = afterCoupon.subtract(fullReduction).max(BigDecimal.ZERO);
+    BigDecimal shippingFee = goodsPay.compareTo(FREE_SHIPPING_THRESHOLD) >= 0
+        ? BigDecimal.ZERO
+        : SHIPPING_PER_SHOP.multiply(BigDecimal.valueOf(Math.max(shopIds.size(), 1)));
     int pointsToUse = request.pointsToUse() != null ? Math.max(0, request.pointsToUse()) : 0;
     BigDecimal beforePoints = goodsPay.add(shippingFee);
     BigDecimal maxPointsDiscount = beforePoints.multiply(new BigDecimal("0.5"));
@@ -299,11 +320,23 @@ public class TradeOrderService {
   }
 
   @Transactional
-  public Order pay(Long userId, Long orderId, String idempotentKey) {
+  public OrderDetailDto createDirect(Long userId, DirectOrderRequest request, String idempotentKey) {
+    if (request == null || request.skuId() == null || request.quantity() == null || request.quantity() <= 0) {
+      throw new BusinessException(ErrorCodes.BAD_REQUEST, "立即购买参数无效");
+    }
+    addCart(userId, request.skuId(), request.quantity());
+    CreateOrderRequest body = new CreateOrderRequest(
+        request.couponCode(), request.addressId(), request.remark(), request.pointsToUse(),
+        request.invoiceTitle(), request.invoiceTaxNo());
+    return createFromCart(userId, body, idempotentKey);
+  }
+
+  @Transactional
+  public Order pay(Long userId, Long orderId, String idempotentKey, String payChannel) {
     if (!idempotentService.accept("trade:pay:" + userId, idempotentKey, Duration.ofHours(24))) {
       throw new BusinessException(ErrorCodes.CONFLICT, "支付请求重复");
     }
-    return doPay(userId, orderId);
+    return doPay(userId, orderId, payChannel);
   }
 
   @Transactional
@@ -315,13 +348,21 @@ public class TradeOrderService {
     if (order == null) {
       throw new BusinessException(ErrorCodes.NOT_FOUND, "订单不存在");
     }
-    return doPay(order.getUserId(), order.getId());
+    return doPay(order.getUserId(), order.getId(), "MOCK");
   }
 
-  private Order doPay(Long userId, Long orderId) {
+  private Order doPay(Long userId, Long orderId, String payChannel) {
     Order order = requireUserOrder(userId, orderId);
     if (!OrderStatus.CREATED.equals(order.getStatus())) {
       throw new BusinessException(ErrorCodes.CONFLICT, "订单状态不可支付");
+    }
+    String channel = payChannel != null && !payChannel.isBlank() ? payChannel.toUpperCase() : "MOCK";
+    if ("WALLET".equals(channel)) {
+      Map<String, Object> payBody = new HashMap<>();
+      payBody.put("userId", userId);
+      payBody.put("amount", order.getPayAmount());
+      payBody.put("refNo", order.getOrderNo());
+      unwrap(walletClient.pay(payBody), "余额支付失败");
     }
     List<OrderItem> items = orderItems(orderId);
     for (OrderItem item : items) {
@@ -344,9 +385,20 @@ public class TradeOrderService {
       body.put("refNo", order.getOrderNo());
       unwrap(pointsClient.earn(body), "积分发放失败");
     }
+    recordPayment(order, channel);
     enqueueOrderPaid(order.getOrderNo());
     notifyUser(userId, "支付成功", "订单 " + order.getOrderNo() + " 已支付，等待商家发货");
     return order;
+  }
+
+  private void recordPayment(Order order, String channel) {
+    PaymentRecord record = new PaymentRecord();
+    record.setOrderNo(order.getOrderNo());
+    record.setChannel(channel);
+    record.setAmount(order.getPayAmount());
+    record.setStatus("SUCCESS");
+    record.setPaidAt(LocalDateTime.now());
+    paymentRecordMapper.insert(record);
   }
 
   @Transactional
@@ -560,9 +612,18 @@ public class TradeOrderService {
     String type = refundType != null ? refundType.toUpperCase() : "FULL";
     java.math.BigDecimal target = refundAmount != null ? refundAmount : order.getPayAmount();
     boolean full = "FULL".equals(type) || target.compareTo(order.getPayAmount()) >= 0;
+    List<PaymentRecord> paidList = paymentRecordMapper.selectList(new LambdaQueryWrapper<PaymentRecord>()
+        .eq(PaymentRecord::getOrderNo, orderNo).orderByDesc(PaymentRecord::getId).last("LIMIT 1"));
+    PaymentRecord paid = paidList.isEmpty() ? null : paidList.get(0);
     if (full) {
       for (OrderItem item : orderItems(order.getId())) {
         unwrap(inventoryClient.restock(new DeductStockRequest(item.getSkuId(), item.getQuantity())), "库存回滚失败");
+      }
+      if (paid != null && "WALLET".equals(paid.getChannel())) {
+        Map<String, Object> wr = new HashMap<>();
+        wr.put("userId", order.getUserId());
+        wr.put("amount", target);
+        unwrap(walletClient.refund(wr), "余额退款失败");
       }
       refundPointsIfNeeded(order);
       int earned = order.getPayAmount().intValue();

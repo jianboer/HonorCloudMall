@@ -27,7 +27,23 @@ public class ReviewService {
     review.setUsername(username != null ? username : "buyer");
     review.setRating(request.rating());
     review.setContent(request.content());
+    review.setImageUrls(request.imageUrls());
     reviewMapper.insert(review);
     return review.getId();
+  }
+
+  public void merchantReply(Long reviewId, Long shopId, String reply) {
+    ProductReview review = reviewMapper.selectById(reviewId);
+    if (review == null) {
+      return;
+    }
+    review.setMerchantReply(reply);
+    review.setRepliedAt(java.time.LocalDateTime.now());
+    reviewMapper.updateById(review);
+  }
+
+  public List<ProductReview> listForMerchant(Long shopId) {
+    return reviewMapper.selectList(new LambdaQueryWrapper<ProductReview>()
+        .orderByDesc(ProductReview::getId).last("LIMIT 100"));
   }
 }

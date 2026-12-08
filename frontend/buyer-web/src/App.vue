@@ -10,6 +10,10 @@
         <el-menu-item index="/orders">我的订单</el-menu-item>
         <el-menu-item index="/seckill">秒杀</el-menu-item>
         <el-menu-item index="/coupons">优惠券</el-menu-item>
+        <el-menu-item index="/wallet">钱包</el-menu-item>
+        <el-menu-item index="/favorites">收藏</el-menu-item>
+        <el-menu-item index="/footprints">足迹</el-menu-item>
+        <el-menu-item index="/aftersales">售后</el-menu-item>
         <el-menu-item index="/profile">个人中心</el-menu-item>
         <el-menu-item index="/notifications">消息</el-menu-item>
         <el-menu-item index="/addresses">地址</el-menu-item>

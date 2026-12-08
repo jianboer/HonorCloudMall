@@ -6,6 +6,7 @@
       <el-form-item label="密码"><el-input v-model="form.password" type="password" show-password /></el-form-item>
       <el-button type="primary" @click="login" :loading="loading">登录</el-button>
       <el-button @click="register" :loading="loading">注册</el-button>
+      <el-button link type="primary" @click="resetPwd">忘记密码</el-button>
     </el-form>
   </el-card>
 </template>
@@ -15,6 +16,7 @@ import { reactive, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import http from '../api'
+import { ElMessageBox } from 'element-plus'
 
 const router = useRouter()
 const loading = ref(false)
@@ -32,6 +34,13 @@ async function login() {
   } finally {
     loading.value = false
   }
+}
+
+async function resetPwd() {
+  const { value: username } = await ElMessageBox.prompt('请输入用户名', '重置密码')
+  const { value: newPassword } = await ElMessageBox.prompt('新密码', '重置密码', { inputType: 'password' })
+  await http.post('/auth/reset-password', { username, newPassword })
+  ElMessage.success('密码已重置')
 }
 
 async function register() {

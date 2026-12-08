@@ -11,7 +11,11 @@
     </el-tabs>
     <el-input v-model="keyword" placeholder="订单号" clearable style="max-width:220px;margin-bottom:12px" @keyup.enter="load" />
     <el-table :data="orders">
-      <el-table-column prop="orderNo" label="订单号" width="200" />
+      <el-table-column label="订单号" width="200">
+        <template #default="{ row }">
+          <el-link type="primary" @click="router.push(`/orders/${row.id}`)">{{ row.orderNo }}</el-link>
+        </template>
+      </el-table-column>
       <el-table-column prop="payAmount" label="实付" />
       <el-table-column prop="shippingFee" label="运费" width="80" />
       <el-table-column prop="pointsUsed" label="积分" width="70" />
@@ -68,9 +72,7 @@ async function logistics(id) {
 }
 
 async function pay(id) {
-  await http.post(`/trade/orders/${id}/pay`, null, { headers: { 'X-Idempotent-Key': newIdempotentKey() } })
-  ElMessage.success('支付成功')
-  load()
+  router.push(`/orders/${id}`)
 }
 
 async function cancel(id) {

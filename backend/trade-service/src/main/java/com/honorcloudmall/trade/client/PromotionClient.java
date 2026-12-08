@@ -14,4 +14,7 @@ public interface PromotionClient {
 
   @PostMapping("/api/promotions/coupons/internal/mark-used")
   ApiResponse<Void> markCouponUsed(@RequestBody java.util.Map<String, Object> body);
+
+  @PostMapping("/api/promotions/full-reduction/internal/apply")
+  ApiResponse<java.math.BigDecimal> applyFullReduction(@RequestBody java.util.Map<String, Object> body);
 }

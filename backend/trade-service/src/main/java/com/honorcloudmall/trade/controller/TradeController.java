@@ -10,6 +10,7 @@ import com.honorcloudmall.trade.dto.CartAddRequest;
 import com.honorcloudmall.trade.dto.CartLineDto;
 import com.honorcloudmall.trade.dto.CartUpdateRequest;
 import com.honorcloudmall.trade.dto.CreateOrderRequest;
+import com.honorcloudmall.trade.dto.DirectOrderRequest;
 import com.honorcloudmall.trade.dto.LogisticsTraceDto;
 import com.honorcloudmall.trade.dto.OrderDetailDto;
 import com.honorcloudmall.trade.service.TradeOrderService;
@@ -74,6 +75,14 @@ public class TradeController {
     return ApiResponse.ok(tradeOrderService.cartCount(userId));
   }
 
+  @PostMapping("/orders/direct")
+  public ApiResponse<OrderDetailDto> direct(
+      @RequestHeader(ServiceConstants.HEADER_USER_ID) Long userId,
+      @RequestHeader(value = HEADER_IDEMPOTENT_KEY, required = false) String idempotentKey,
+      @RequestBody DirectOrderRequest request) {
+    return ApiResponse.ok(tradeOrderService.createDirect(userId, request, idempotentKey));
+  }
+
   @PostMapping("/orders")
   public ApiResponse<OrderDetailDto> create(
       @RequestHeader(ServiceConstants.HEADER_USER_ID) Long userId,
@@ -86,8 +95,9 @@ public class TradeController {
   public ApiResponse<Order> pay(
       @RequestHeader(ServiceConstants.HEADER_USER_ID) Long userId,
       @RequestHeader(value = HEADER_IDEMPOTENT_KEY, required = false) String idempotentKey,
+      @RequestParam(required = false, defaultValue = "MOCK") String payChannel,
       @PathVariable Long orderId) {
-    return ApiResponse.ok(tradeOrderService.pay(userId, orderId, idempotentKey));
+    return ApiResponse.ok(tradeOrderService.pay(userId, orderId, idempotentKey, payChannel));
   }
 
   @PostMapping("/orders/{orderId}/cancel")

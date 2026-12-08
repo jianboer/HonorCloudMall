@@ -10,6 +10,7 @@ import com.honorcloudmall.identity.domain.User;
 import com.honorcloudmall.identity.dto.LoginRequest;
 import com.honorcloudmall.identity.dto.LoginResponse;
 import com.honorcloudmall.identity.dto.RegisterRequest;
+import com.honorcloudmall.identity.dto.ResetPasswordRequest;
 import com.honorcloudmall.common.redis.RateLimitService;
 import com.honorcloudmall.identity.mapper.UserMapper;
 import java.time.Duration;
@@ -63,5 +64,14 @@ public class AuthService {
     }
     String token = JwtUtils.createToken(jwtProperties, user.getId(), user.getUsername(), user.getRole());
     return new LoginResponse(token, user.getId(), user.getUsername(), user.getNickname(), user.getRole());
+  }
+
+  public void resetPassword(ResetPasswordRequest request) {
+    User user = userMapper.selectOne(new LambdaQueryWrapper<User>().eq(User::getUsername, request.username()));
+    if (user == null) {
+      throw new BusinessException(ErrorCodes.NOT_FOUND, "用户不存在");
+    }
+    user.setPasswordHash(passwordEncoder.encode(request.newPassword()));
+    userMapper.updateById(user);
   }
 }

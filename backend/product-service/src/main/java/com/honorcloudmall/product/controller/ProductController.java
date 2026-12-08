@@ -26,6 +26,7 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 import com.honorcloudmall.product.domain.SearchHistory;
 import com.honorcloudmall.product.service.SearchHistoryService;
+import com.honorcloudmall.product.service.FootprintService;
 
 @RestController
 @RequestMapping("/api/products")
@@ -33,14 +34,17 @@ public class ProductController {
   private final ProductCatalogService catalogService;
   private final MallCatalogService mallCatalogService;
   private final SearchHistoryService searchHistoryService;
+  private final FootprintService footprintService;
 
   public ProductController(
       ProductCatalogService catalogService,
       MallCatalogService mallCatalogService,
-      SearchHistoryService searchHistoryService) {
+      SearchHistoryService searchHistoryService,
+      FootprintService footprintService) {
     this.catalogService = catalogService;
     this.mallCatalogService = mallCatalogService;
     this.searchHistoryService = searchHistoryService;
+    this.footprintService = footprintService;
   }
 
   @GetMapping("/categories")
@@ -83,7 +87,10 @@ public class ProductController {
   }
 
   @GetMapping("/{id}")
-  public ApiResponse<ProductDetailDto> detail(@PathVariable Long id) {
+  public ApiResponse<ProductDetailDto> detail(
+      @PathVariable Long id,
+      @RequestHeader(value = ServiceConstants.HEADER_USER_ID, required = false) Long userId) {
+    footprintService.record(userId, id);
     return ApiResponse.ok(catalogService.detail(id));
   }
 

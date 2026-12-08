@@ -14,6 +14,7 @@
       </el-radio-group>
       <el-input-number v-model="qty" :min="1" :max="99" style="margin-left:16px" />
       <el-button type="primary" style="margin-left:12px" @click="addCartPicked">加入购物车</el-button>
+      <el-button type="warning" style="margin-left:8px" @click="buyNow">立即购买</el-button>
     </div>
     <el-divider />
     <h3>商品评价</h3>
@@ -34,7 +35,7 @@
 import { onMounted, reactive, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
-import http from '../api'
+import http, { newIdempotentKey } from '../api'
 
 const route = useRoute()
 const router = useRouter()
@@ -58,6 +59,14 @@ async function load() {
   } finally {
     loading.value = false
   }
+}
+
+async function buyNow() {
+  if (!localStorage.getItem('token')) { router.push('/login'); return }
+  if (!pickedSkuId.value) { ElMessage.warning('请选择规格'); return }
+  const body = { skuId: pickedSkuId.value, quantity: qty.value }
+  const order = await http.post('/trade/orders/direct', body, { headers: { 'X-Idempotent-Key': newIdempotentKey() } })
+  router.push(`/orders/${order.order.id}`)
 }
 
 async function addCartPicked() {

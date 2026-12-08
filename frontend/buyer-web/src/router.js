@@ -11,6 +11,11 @@ import Categories from './views/Categories.vue'
 import Shops from './views/Shops.vue'
 import Notifications from './views/Notifications.vue'
 import Coupons from './views/Coupons.vue'
+import Wallet from './views/Wallet.vue'
+import Favorites from './views/Favorites.vue'
+import Footprints from './views/Footprints.vue'
+import AfterSales from './views/AfterSales.vue'
+import OrderDetail from './views/OrderDetail.vue'
 
 const router = createRouter({
   history: createWebHistory(),
@@ -26,7 +31,12 @@ const router = createRouter({
     { path: '/addresses', component: Addresses },
     { path: '/seckill', component: Seckill },
     { path: '/notifications', component: Notifications },
-    { path: '/coupons', component: Coupons }
+    { path: '/coupons', component: Coupons },
+    { path: '/wallet', component: Wallet },
+    { path: '/favorites', component: Favorites },
+    { path: '/footprints', component: Footprints },
+    { path: '/aftersales', component: AfterSales },
+    { path: '/orders/:id', component: OrderDetail }
   ]
 })
 

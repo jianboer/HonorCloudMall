@@ -33,6 +33,16 @@
 | **merchant-web** | 多店部分发货（PAID/SHIPPED 可点发货）、商品封面上传、订单扩展列 |
 | **miniapp** | `cart/details` 结算、积分、幂等支付、消息页、个人中心积分 |
 
+## v0.7 电商扩展
+
+- **余额钱包**：充值 Mock、`WALLET` 支付、退款回余额。
+- **满减**：`full_reduction_rules`，下单自动叠满减；**满 99 包邮**。
+- **立即购买**：`POST /api/trade/orders/direct`。
+- **店铺关注 / 浏览足迹 / 搜索历史**。
+- **评价晒图字段 + 商家回复**；`POST /api/merchant/reviews/{id}/reply`。
+- **忘记密码** Mock：`POST /api/auth/reset-password`。
+- 买家端：钱包、收藏、足迹、售后列表、订单详情（选支付方式）。
+
 ## v0.6 增量
 
 - **售后退款**：`aftersale-service` Feign 调 `trade/internal/aftersale-refund`（回库存、退积分、扣回赠送积分）。

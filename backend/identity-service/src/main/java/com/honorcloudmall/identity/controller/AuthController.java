@@ -4,6 +4,7 @@ import com.honorcloudmall.common.core.result.ApiResponse;
 import com.honorcloudmall.identity.dto.LoginRequest;
 import com.honorcloudmall.identity.dto.LoginResponse;
 import com.honorcloudmall.identity.dto.RegisterRequest;
+import com.honorcloudmall.identity.dto.ResetPasswordRequest;
 import com.honorcloudmall.identity.service.AuthService;
 import jakarta.validation.Valid;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -28,5 +29,12 @@ public class AuthController {
   @PostMapping("/login")
   public ApiResponse<LoginResponse> login(@Valid @RequestBody LoginRequest request) {
     return ApiResponse.ok(authService.login(request));
+  }
+
+  /** 课设 Mock：凭用户名重置密码（无短信验证）。 */
+  @PostMapping("/reset-password")
+  public ApiResponse<Void> resetPassword(@Valid @RequestBody ResetPasswordRequest request) {
+    authService.resetPassword(request);
+    return ApiResponse.ok();
   }
 }
