@@ -16,6 +16,9 @@ import Favorites from './views/Favorites.vue'
 import Footprints from './views/Footprints.vue'
 import AfterSales from './views/AfterSales.vue'
 import OrderDetail from './views/OrderDetail.vue'
+import Logistics from './views/Logistics.vue'
+import Invoices from './views/Invoices.vue'
+import Member from './views/Member.vue'
 
 const router = createRouter({
   history: createWebHistory(),
@@ -36,7 +39,10 @@ const router = createRouter({
     { path: '/favorites', component: Favorites },
     { path: '/footprints', component: Footprints },
     { path: '/aftersales', component: AfterSales },
-    { path: '/orders/:id', component: OrderDetail }
+    { path: '/orders/:id', component: OrderDetail },
+    { path: '/orders/:orderId/logistics', component: Logistics },
+    { path: '/invoices', component: Invoices },
+    { path: '/member', component: Member }
   ]
 })
 

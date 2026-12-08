@@ -54,6 +54,12 @@
 | 会员积分倍率 | ✅ NORMAL/SILVER/GOLD |
 | Actuator / OpenAPI | ✅ 各业务服务 `health,prometheus` + springdoc |
 
-增量库表见 `migrate-v0.4.sql`～`migrate-v0.7.sql`（`init.sql` 已合并 v0.7 结构）。
+| 发票管理 | ✅ 买家申请 + 平台开具 |
+| 物流地图 | ✅ 轨迹经纬度 + buyer 地图页 |
+| 会员购买 | ✅ 银卡/金卡积分或余额 |
+| 领券中心 | ✅ 分类 + 使用状态 |
+| 商家数据中心 | ✅ merchant 仪表盘统计 |
+
+增量库表见 `migrate-v0.4.sql`～`migrate-v0.8.sql`（`init.sql` 已合并）。
 
 详细接口见 [API.md](./API.md)。

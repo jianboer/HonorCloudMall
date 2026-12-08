@@ -4,7 +4,10 @@ import com.honorcloudmall.common.core.constants.ServiceConstants;
 import com.honorcloudmall.common.core.result.ApiResponse;
 import com.honorcloudmall.identity.domain.MemberPoints;
 import com.honorcloudmall.identity.domain.PointsLedger;
+import com.honorcloudmall.identity.dto.MemberUpgradeRequest;
+import com.honorcloudmall.identity.dto.TierPlanDto;
 import com.honorcloudmall.identity.service.PointsService;
+import jakarta.validation.Valid;
 import java.util.List;
 import java.util.Map;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -31,6 +34,18 @@ public class PointsController {
   @GetMapping("/ledger")
   public ApiResponse<List<PointsLedger>> ledger(@RequestHeader(ServiceConstants.HEADER_USER_ID) Long userId) {
     return ApiResponse.ok(pointsService.ledger(userId));
+  }
+
+  @GetMapping("/tier-plans")
+  public ApiResponse<List<TierPlanDto>> tierPlans() {
+    return ApiResponse.ok(pointsService.tierPlans());
+  }
+
+  @PostMapping("/upgrade-tier")
+  public ApiResponse<MemberPoints> upgradeTier(
+      @RequestHeader(ServiceConstants.HEADER_USER_ID) Long userId,
+      @Valid @RequestBody MemberUpgradeRequest request) {
+    return ApiResponse.ok(pointsService.upgradeTier(userId, request.tier(), request.payType()));
   }
 
   @PostMapping("/internal/spend")

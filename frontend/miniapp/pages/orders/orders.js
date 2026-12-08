@@ -10,5 +10,9 @@ Page({
   pay(e) {
     const id = e.currentTarget.dataset.id
     wx.navigateTo({ url: `/pages/order/order?id=${id}` })
+  },
+  logistics(e) {
+    const id = e.currentTarget.dataset.id
+    wx.navigateTo({ url: `/pages/logistics/logistics?id=${id}` })
   }
 })

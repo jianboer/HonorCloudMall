@@ -10,6 +10,7 @@
         <el-menu-item index="/rbac">权限管理</el-menu-item>
         <el-menu-item index="/inventory">库存管理</el-menu-item>
         <el-menu-item index="/orders">订单发货</el-menu-item>
+        <el-menu-item index="/invoices">发票</el-menu-item>
         <el-menu-item index="/users">用户管理</el-menu-item>
         <el-menu-item index="/promotions">营销</el-menu-item>
         <el-menu-item index="/aftersale">售后</el-menu-item>

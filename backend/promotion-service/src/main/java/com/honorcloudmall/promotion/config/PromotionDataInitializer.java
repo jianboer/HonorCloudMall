@@ -21,12 +21,12 @@ public class PromotionDataInitializer implements CommandLineRunner {
 
   @Override
   public void run(String... args) {
-    seed("HONOR10", "满100减10", "10", "100");
-    seed("HONOR50", "满500减50", "50", "500");
+    seed("HONOR10", "满100减10", "10", "100", "新人");
+    seed("HONOR50", "满500减50", "50", "500", "满减");
     seedFullReduction("满200减30", "200", "30");
   }
 
-  private void seed(String code, String title, String discount, String min) {
+  private void seed(String code, String title, String discount, String min, String category) {
     Long count = couponMapper.selectCount(new LambdaQueryWrapper<Coupon>().eq(Coupon::getCode, code));
     if (count > 0) {
       return;
@@ -37,6 +37,7 @@ public class PromotionDataInitializer implements CommandLineRunner {
     c.setDiscountAmount(new BigDecimal(discount));
     c.setMinAmount(new BigDecimal(min));
     c.setStatus(1);
+    c.setCategory(category);
     couponMapper.insert(c);
   }
 

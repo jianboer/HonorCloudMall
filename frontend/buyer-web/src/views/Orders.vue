@@ -65,10 +65,8 @@ async function load() {
   }
 }
 
-async function logistics(id) {
-  const trace = await http.get(`/trade/orders/${id}/logistics`)
-  const text = trace.nodes.map((n) => `${n.time} ${n.description}`).join('\n')
-  await ElMessageBox.alert(text, `物流 ${trace.trackingNo}`)
+function logistics(id) {
+  router.push(`/orders/${id}/logistics`)
 }
 
 async function pay(id) {

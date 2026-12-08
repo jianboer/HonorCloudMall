@@ -6,6 +6,7 @@ import com.honorcloudmall.common.core.constants.ServiceConstants;
 import com.honorcloudmall.common.web.RequireRole;
 import com.honorcloudmall.promotion.dto.ApplyCouponRequest;
 import com.honorcloudmall.promotion.dto.ApplyCouponResponse;
+import com.honorcloudmall.promotion.dto.CouponMineItem;
 import com.honorcloudmall.promotion.dto.CouponSaveRequest;
 import com.honorcloudmall.promotion.service.CouponService;
 import jakarta.validation.Valid;
@@ -34,6 +35,12 @@ public class PromotionController {
   @GetMapping("/coupons/mine")
   public ApiResponse<List<Coupon>> myCoupons(@RequestHeader(ServiceConstants.HEADER_USER_ID) Long userId) {
     return ApiResponse.ok(couponService.listClaimed(userId));
+  }
+
+  @GetMapping("/coupons/mine/detail")
+  public ApiResponse<List<CouponMineItem>> myCouponsDetail(
+      @RequestHeader(ServiceConstants.HEADER_USER_ID) Long userId) {
+    return ApiResponse.ok(couponService.listMineDetailed(userId));
   }
 
   @PostMapping("/coupons/apply")

@@ -17,6 +17,7 @@ public class Coupon {
   private Integer status;
   private LocalDateTime startTime;
   private LocalDateTime endTime;
+  private String category;
 
   public Long getId() { return id; }
   public void setId(Long id) { this.id = id; }
@@ -34,4 +35,6 @@ public class Coupon {
   public void setStartTime(LocalDateTime startTime) { this.startTime = startTime; }
   public LocalDateTime getEndTime() { return endTime; }
   public void setEndTime(LocalDateTime endTime) { this.endTime = endTime; }
+  public String getCategory() { return category; }
+  public void setCategory(String category) { this.category = category; }
 }

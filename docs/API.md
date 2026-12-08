@@ -30,6 +30,8 @@
 | GET/POST/DELETE | `/api/users/favorites/{productId}` | 收藏 |
 | GET | `/api/users/points` | 积分余额 |
 | GET | `/api/users/points/ledger` | 积分流水 |
+| GET | `/api/users/points/tier-plans` | 会员套餐（公开） |
+| POST | `/api/users/points/upgrade-tier` | 升级 body `{ tier, payType: POINTS\|WALLET }` |
 | GET | `/api/users/notifications` | 消息列表 |
 | POST | `/api/users/notifications/{id}/read` | 标为已读 |
 | POST | `/api/users/notifications/internal` | 服务间写入通知（免 JWT） |
@@ -63,6 +65,7 @@
 |------|------|------|
 | GET | `/api/promotions/coupons` | 可领优惠券列表（公开） |
 | GET | `/api/promotions/coupons/mine` | 我已领取的券 |
+| GET | `/api/promotions/coupons/mine/detail` | 券包（含 USED/UNUSED） |
 | POST | `/api/promotions/coupons/{code}/claim` | 领取优惠券 |
 | POST | `/api/promotions/coupons/apply` | 试算优惠（body: code, orderAmount） |
 | POST | `/api/promotions/coupons/admin/save` | 管理端新建券 |
@@ -87,6 +90,8 @@
 | GET | `/api/trade/orders` | 列表（`status`, `keyword`） |
 | GET | `/api/trade/orders/{id}` | 详情 |
 | GET | `/api/trade/orders/{id}/logs` | 状态流水 |
+| GET | `/api/trade/orders/{id}/logistics` | 物流轨迹（含经纬度） |
+| GET/POST | `/api/trade/invoices` | 发票列表 / 申请开票 |
 | POST | `/api/trade/payments/mock/callback` | 模拟支付回调 body `{ "orderNo": "O..." }` |
 
 订单字段补充：`shippingFee`、`pointsUsed`、`expireAt`（未支付超时自动取消）。
@@ -99,6 +104,7 @@
 | GET/POST | `/api/merchant/banners` | 店铺轮播 |
 | GET | `/api/merchant/orders` | 含本店商品的订单 |
 | POST | `/api/merchant/orders/{id}/ship` | 本店履约发货（多店铺订单可分部发货） |
+| GET | `/api/merchant/orders/stats` | 商家数据中心 |
 | GET | `/api/merchant/reviews` | 本店相关评价 |
 | POST | `/api/merchant/reviews/{reviewId}/reply` | 商家回复评价 |
 
@@ -107,6 +113,8 @@
 | 方法 | 路径 | 说明 |
 |------|------|------|
 | GET | `/api/trade/admin/stats` | 订单统计（含待支付 `createdCount`） |
+| GET | `/api/trade/admin/invoices` | 发票列表 |
+| POST | `/api/trade/admin/invoices/{id}/issue` | 开具发票 |
 | GET | `/api/trade/admin/orders` | 订单列表 |
 | POST | `/api/trade/admin/orders/{id}/ship` | 整单发货 |
 | GET | `/api/aftersale/admin/requests` | 售后列表 |

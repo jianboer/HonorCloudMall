@@ -11,6 +11,7 @@ public class MemberPoints {
   private Integer balance;
   private String tier;
   private java.math.BigDecimal earnRate;
+  private Integer tierLocked;
   private LocalDateTime updatedAt;
 
   public Long getUserId() { return userId; }
@@ -21,6 +22,8 @@ public class MemberPoints {
   public void setTier(String tier) { this.tier = tier; }
   public java.math.BigDecimal getEarnRate() { return earnRate; }
   public void setEarnRate(java.math.BigDecimal earnRate) { this.earnRate = earnRate; }
+  public Integer getTierLocked() { return tierLocked; }
+  public void setTierLocked(Integer tierLocked) { this.tierLocked = tierLocked; }
   public LocalDateTime getUpdatedAt() { return updatedAt; }
   public void setUpdatedAt(LocalDateTime updatedAt) { this.updatedAt = updatedAt; }
 }

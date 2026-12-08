@@ -4,8 +4,11 @@ import com.honorcloudmall.common.core.constants.ServiceConstants;
 import static com.honorcloudmall.common.core.constants.ServiceConstants.HEADER_IDEMPOTENT_KEY;
 import com.honorcloudmall.common.core.result.ApiResponse;
 import com.honorcloudmall.trade.domain.CartItem;
+import com.honorcloudmall.trade.domain.InvoiceRecord;
 import com.honorcloudmall.trade.domain.Order;
 import com.honorcloudmall.trade.domain.OrderStatusLog;
+import com.honorcloudmall.trade.dto.InvoiceApplyRequest;
+import com.honorcloudmall.trade.service.InvoiceService;
 import com.honorcloudmall.trade.dto.CartAddRequest;
 import com.honorcloudmall.trade.dto.CartLineDto;
 import com.honorcloudmall.trade.dto.CartUpdateRequest;
@@ -31,9 +34,11 @@ import org.springframework.web.bind.annotation.RestController;
 @RequestMapping("/api/trade")
 public class TradeController {
   private final TradeOrderService tradeOrderService;
+  private final InvoiceService invoiceService;
 
-  public TradeController(TradeOrderService tradeOrderService) {
+  public TradeController(TradeOrderService tradeOrderService, InvoiceService invoiceService) {
     this.tradeOrderService = tradeOrderService;
+    this.invoiceService = invoiceService;
   }
 
   @PostMapping("/cart")
@@ -141,5 +146,17 @@ public class TradeController {
       @RequestHeader(ServiceConstants.HEADER_USER_ID) Long userId,
       @PathVariable Long orderId) {
     return ApiResponse.ok(tradeOrderService.statusLogs(userId, orderId));
+  }
+
+  @GetMapping("/invoices")
+  public ApiResponse<List<InvoiceRecord>> invoices(@RequestHeader(ServiceConstants.HEADER_USER_ID) Long userId) {
+    return ApiResponse.ok(invoiceService.listForUser(userId));
+  }
+
+  @PostMapping("/invoices")
+  public ApiResponse<InvoiceRecord> applyInvoice(
+      @RequestHeader(ServiceConstants.HEADER_USER_ID) Long userId,
+      @Valid @RequestBody InvoiceApplyRequest request) {
+    return ApiResponse.ok(invoiceService.apply(userId, request));
   }
 }

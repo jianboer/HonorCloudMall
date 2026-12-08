@@ -9,6 +9,7 @@ import com.honorcloudmall.trade.client.ProductShopClient;
 import com.honorcloudmall.trade.client.dto.RemoteShop;
 import com.honorcloudmall.trade.domain.Order;
 import com.honorcloudmall.trade.domain.OrderFulfillment;
+import com.honorcloudmall.trade.dto.MerchantStatsDto;
 import com.honorcloudmall.trade.dto.ShipOrderRequest;
 import com.honorcloudmall.trade.service.TradeOrderService;
 import jakarta.validation.Valid;
@@ -32,6 +33,12 @@ public class MerchantTradeController {
   public MerchantTradeController(TradeOrderService tradeOrderService, ProductShopClient productShopClient) {
     this.tradeOrderService = tradeOrderService;
     this.productShopClient = productShopClient;
+  }
+
+  @GetMapping("/stats")
+  public ApiResponse<MerchantStatsDto> stats(@RequestHeader(ServiceConstants.HEADER_USER_ID) Long userId) {
+    Long shopId = requireShopId(userId);
+    return ApiResponse.ok(tradeOrderService.merchantStats(shopId));
   }
 
   @GetMapping

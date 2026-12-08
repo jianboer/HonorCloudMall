@@ -88,6 +88,9 @@ public class JwtAuthGlobalFilter implements GlobalFilter, Ordered {
     if (path.startsWith("/api/promotions/full-reduction/rules") && "GET".equalsIgnoreCase(method)) {
       return true;
     }
+    if (path.startsWith("/api/users/points/tier-plans") && "GET".equalsIgnoreCase(method)) {
+      return true;
+    }
     if (path.startsWith("/api/trade/payments/mock/")) {
       return true;
     }

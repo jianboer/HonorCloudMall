@@ -9,7 +9,9 @@
         <el-menu-item index="/cart">购物车</el-menu-item>
         <el-menu-item index="/orders">我的订单</el-menu-item>
         <el-menu-item index="/seckill">秒杀</el-menu-item>
-        <el-menu-item index="/coupons">优惠券</el-menu-item>
+        <el-menu-item index="/coupons">领券中心</el-menu-item>
+        <el-menu-item index="/member">会员</el-menu-item>
+        <el-menu-item index="/invoices">发票</el-menu-item>
         <el-menu-item index="/wallet">钱包</el-menu-item>
         <el-menu-item index="/favorites">收藏</el-menu-item>
         <el-menu-item index="/footprints">足迹</el-menu-item>

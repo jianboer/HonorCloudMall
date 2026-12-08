@@ -6,6 +6,7 @@ import com.honorcloudmall.common.core.exception.ErrorCodes;
 import com.honorcloudmall.promotion.domain.Coupon;
 import com.honorcloudmall.promotion.dto.ApplyCouponRequest;
 import com.honorcloudmall.promotion.dto.ApplyCouponResponse;
+import com.honorcloudmall.promotion.dto.CouponMineItem;
 import com.honorcloudmall.promotion.dto.CouponSaveRequest;
 import com.honorcloudmall.promotion.domain.CouponUserClaim;
 import com.honorcloudmall.promotion.mapper.CouponMapper;
@@ -38,6 +39,31 @@ public class CouponService {
     }
     List<String> codes = claims.stream().map(CouponUserClaim::getCouponCode).distinct().toList();
     return couponMapper.selectList(new LambdaQueryWrapper<Coupon>().in(Coupon::getCode, codes));
+  }
+
+  public List<CouponMineItem> listMineDetailed(Long userId) {
+    List<CouponUserClaim> claims = claimMapper.selectList(new LambdaQueryWrapper<CouponUserClaim>()
+        .eq(CouponUserClaim::getUserId, userId).orderByDesc(CouponUserClaim::getId));
+    if (claims.isEmpty()) {
+      return List.of();
+    }
+    return claims.stream().map(claim -> {
+      Coupon coupon = couponMapper.selectOne(new LambdaQueryWrapper<Coupon>().eq(Coupon::getCode, claim.getCouponCode()));
+      if (coupon == null) {
+        return null;
+      }
+      String status = claim.getUsedOrderNo() != null && !claim.getUsedOrderNo().isBlank() ? "USED" : "UNUSED";
+      String cat = coupon.getCategory() != null ? coupon.getCategory() : "通用";
+      return new CouponMineItem(
+          coupon.getCode(),
+          coupon.getTitle(),
+          cat,
+          coupon.getDiscountAmount(),
+          coupon.getMinAmount(),
+          status,
+          claim.getClaimedAt(),
+          claim.getUsedOrderNo());
+    }).filter(java.util.Objects::nonNull).toList();
   }
 
   public ApplyCouponResponse applyForUser(Long userId, ApplyCouponRequest request) {

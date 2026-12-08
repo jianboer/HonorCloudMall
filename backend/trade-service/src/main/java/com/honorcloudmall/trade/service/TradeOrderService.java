@@ -34,6 +34,7 @@ import com.honorcloudmall.trade.dto.CreateOrderRequest;
 import com.honorcloudmall.trade.dto.DirectOrderRequest;
 import com.honorcloudmall.trade.dto.LogisticsNodeDto;
 import com.honorcloudmall.trade.dto.LogisticsTraceDto;
+import com.honorcloudmall.trade.dto.MerchantStatsDto;
 import com.honorcloudmall.trade.dto.OrderDetailDto;
 import com.honorcloudmall.trade.dto.ShipOrderRequest;
 import com.honorcloudmall.trade.dto.TradeStatsDto;
@@ -81,6 +82,7 @@ public class TradeOrderService {
   private final IdempotentService idempotentService;
   private final WalletClient walletClient;
   private final PaymentRecordMapper paymentRecordMapper;
+  private final InvoiceService invoiceService;
 
   public TradeOrderService(
       CartItemMapper cartItemMapper,
@@ -97,7 +99,8 @@ public class TradeOrderService {
       ProductInternalClient productInternalClient,
       IdempotentService idempotentService,
       WalletClient walletClient,
-      PaymentRecordMapper paymentRecordMapper) {
+      PaymentRecordMapper paymentRecordMapper,
+      InvoiceService invoiceService) {
     this.cartItemMapper = cartItemMapper;
     this.orderMapper = orderMapper;
     this.orderItemMapper = orderItemMapper;
@@ -113,6 +116,7 @@ public class TradeOrderService {
     this.idempotentService = idempotentService;
     this.walletClient = walletClient;
     this.paymentRecordMapper = paymentRecordMapper;
+    this.invoiceService = invoiceService;
   }
 
   public void addCart(Long userId, Long skuId, int quantity) {
@@ -386,6 +390,7 @@ public class TradeOrderService {
       unwrap(pointsClient.earn(body), "积分发放失败");
     }
     recordPayment(order, channel);
+    invoiceService.createPendingIfNeeded(order);
     enqueueOrderPaid(order.getOrderNo());
     notifyUser(userId, "支付成功", "订单 " + order.getOrderNo() + " 已支付，等待商家发货");
     return order;
@@ -580,11 +585,46 @@ public class TradeOrderService {
     }
     String company = order.getShippingCompany() != null ? order.getShippingCompany() : "顺丰";
     LocalDateTime base = order.getShippedAt() != null ? order.getShippedAt() : LocalDateTime.now();
+    double originLat = 39.9042;
+    double originLng = 116.4074;
+    double hubLat = 34.7466;
+    double hubLng = 113.6253;
+    double destLat = 31.2304;
+    double destLng = 121.4737;
     List<LogisticsNodeDto> nodes = List.of(
-        new LogisticsNodeDto(base.toString(), "发货仓", "【" + company + "】已揽收"),
-        new LogisticsNodeDto(base.plusHours(4).toString(), "中转站", "快件到达中转中心"),
-        new LogisticsNodeDto(base.plusHours(12).toString(), "目的地", "快件正在派送中"));
-    return new LogisticsTraceDto(company, order.getTrackingNo(), nodes);
+        new LogisticsNodeDto(base.toString(), "北京发货仓", "【" + company + "】已揽收", originLat, originLng),
+        new LogisticsNodeDto(base.plusHours(4).toString(), "郑州中转", "快件到达中转中心", hubLat, hubLng),
+        new LogisticsNodeDto(base.plusHours(12).toString(), "上海派送站", "快件正在派送中", destLat, destLng));
+    return new LogisticsTraceDto(company, order.getTrackingNo(), nodes, destLat, destLng, hubLat, hubLng);
+  }
+
+  public MerchantStatsDto merchantStats(Long shopId) {
+    List<OrderItem> shopItems = orderItemMapper.selectList(
+        new LambdaQueryWrapper<OrderItem>().eq(OrderItem::getShopId, shopId));
+    Set<Long> orderIds = shopItems.stream().map(OrderItem::getOrderId).collect(Collectors.toCollection(LinkedHashSet::new));
+    if (orderIds.isEmpty()) {
+      return new MerchantStatsDto(0, 0, 0, 0, BigDecimal.ZERO, 0);
+    }
+    List<Order> orders = orderMapper.selectList(new LambdaQueryWrapper<Order>().in(Order::getId, orderIds));
+    long paid = orders.stream().filter(o -> OrderStatus.PAID.equals(o.getStatus())).count();
+    long shipped = orders.stream().filter(o -> OrderStatus.SHIPPED.equals(o.getStatus())).count();
+    long completed = orders.stream().filter(o -> OrderStatus.COMPLETED.equals(o.getStatus())).count();
+    long waitShip = orders.stream()
+        .filter(o -> OrderStatus.PAID.equals(o.getStatus()))
+        .count();
+    BigDecimal revenue = BigDecimal.ZERO;
+    long skuSold = 0;
+    for (OrderItem item : shopItems) {
+      Order o = orders.stream().filter(x -> x.getId().equals(item.getOrderId())).findFirst().orElse(null);
+      if (o == null) {
+        continue;
+      }
+      if (List.of(OrderStatus.PAID, OrderStatus.SHIPPED, OrderStatus.COMPLETED).contains(o.getStatus())) {
+        revenue = revenue.add(item.getPrice().multiply(BigDecimal.valueOf(item.getQuantity())));
+        skuSold += item.getQuantity();
+      }
+    }
+    return new MerchantStatsDto(orders.size(), waitShip, paid + shipped + completed, completed, revenue, skuSold);
   }
 
   public List<OrderFulfillment> merchantFulfillments(Long shopId, Long orderId) {
