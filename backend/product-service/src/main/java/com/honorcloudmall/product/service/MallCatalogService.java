@@ -88,7 +88,16 @@ public class MallCatalogService {
   public PageResult<Product> searchProducts(
       int page, int size, String keyword, Long categoryId, Long brandId, Long shopId,
       BigDecimal minPrice, BigDecimal maxPrice, String sort) {
+    return searchProducts(page, size, keyword, categoryId, brandId, shopId, minPrice, maxPrice, sort, true);
+  }
+
+  public PageResult<Product> searchProducts(
+      int page, int size, String keyword, Long categoryId, Long brandId, Long shopId,
+      BigDecimal minPrice, BigDecimal maxPrice, String sort, boolean onlyApproved) {
     LambdaQueryWrapper<Product> qw = new LambdaQueryWrapper<Product>().eq(Product::getStatus, 1);
+    if (onlyApproved) {
+      qw.and(w -> w.eq(Product::getAuditStatus, "APPROVED").or().isNull(Product::getAuditStatus));
+    }
     if (keyword != null && !keyword.isBlank()) {
       qw.like(Product::getName, keyword);
     }
@@ -212,6 +221,41 @@ public class MallCatalogService {
 
   public Shop shopByOwner(Long userId) {
     return shopMapper.selectOne(new LambdaQueryWrapper<Shop>().eq(Shop::getOwnerUserId, userId));
+  }
+
+  public Long saveCategory(String name, Long parentId, Integer sortOrder) {
+    Category c = new Category();
+    c.setName(name);
+    c.setParentId(parentId != null ? parentId : 0L);
+    c.setSortOrder(sortOrder != null ? sortOrder : 0);
+    categoryMapper.insert(c);
+    return c.getId();
+  }
+
+  public void deleteCategory(Long id) {
+    Long children = categoryMapper.selectCount(new LambdaQueryWrapper<Category>().eq(Category::getParentId, id));
+    if (children > 0) {
+      throw new BusinessException(ErrorCodes.CONFLICT, "请先删除子分类");
+    }
+    categoryMapper.deleteById(id);
+  }
+
+  public PageResult<Product> pendingProducts(int page, int size) {
+    LambdaQueryWrapper<Product> qw = new LambdaQueryWrapper<Product>().eq(Product::getAuditStatus, "PENDING");
+    Page<Product> p = productMapper.selectPage(Page.of(page, size), qw);
+    return new PageResult<>(p.getTotal(), p.getRecords());
+  }
+
+  public void auditProduct(Long productId, boolean pass) {
+    Product p = productMapper.selectById(productId);
+    if (p == null) {
+      throw new BusinessException(ErrorCodes.NOT_FOUND, "商品不存在");
+    }
+    p.setAuditStatus(pass ? "APPROVED" : "REJECTED");
+    if (!pass) {
+      p.setStatus(0);
+    }
+    productMapper.updateById(p);
   }
 
   public void bumpSales(Long productId, int quantity) {

@@ -5,6 +5,8 @@
       <el-menu router>
         <el-menu-item index="/">我的店铺</el-menu-item>
         <el-menu-item index="/products">本店商品</el-menu-item>
+        <el-menu-item index="/orders">本店订单</el-menu-item>
+        <el-menu-item index="/banners">店铺轮播</el-menu-item>
         <el-menu-item index="/hot">店铺热搜</el-menu-item>
       </el-menu>
     </el-aside>

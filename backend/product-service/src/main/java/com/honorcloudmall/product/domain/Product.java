@@ -18,6 +18,7 @@ public class Product {
   private Integer salesCount;
   private java.math.BigDecimal minPrice;
   private Integer status;
+  private String auditStatus;
   private LocalDateTime createdAt;
 
   public Long getId() { return id; }
@@ -40,6 +41,8 @@ public class Product {
   public void setMinPrice(java.math.BigDecimal minPrice) { this.minPrice = minPrice; }
   public Integer getStatus() { return status; }
   public void setStatus(Integer status) { this.status = status; }
+  public String getAuditStatus() { return auditStatus; }
+  public void setAuditStatus(String auditStatus) { this.auditStatus = auditStatus; }
   public LocalDateTime getCreatedAt() { return createdAt; }
   public void setCreatedAt(LocalDateTime createdAt) { this.createdAt = createdAt; }
 }

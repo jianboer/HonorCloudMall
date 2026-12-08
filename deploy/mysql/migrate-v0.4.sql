@@ -1,0 +1,6 @@
+USE honor_product;
+ALTER TABLE banners ADD COLUMN shop_id BIGINT NOT NULL DEFAULT 0;
+ALTER TABLE products ADD COLUMN audit_status VARCHAR(16) NOT NULL DEFAULT 'APPROVED';
+
+USE honor_trade;
+ALTER TABLE order_items ADD COLUMN shop_id BIGINT DEFAULT NULL;

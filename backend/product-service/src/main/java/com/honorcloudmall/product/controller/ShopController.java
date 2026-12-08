@@ -38,6 +38,6 @@ public class ShopController {
       @PathVariable Long id,
       @RequestParam(defaultValue = "1") int page,
       @RequestParam(defaultValue = "10") int size) {
-    return ApiResponse.ok(mallCatalogService.searchProducts(page, size, null, null, null, id, null, null, null));
+    return ApiResponse.ok(mallCatalogService.searchProducts(page, size, null, null, null, id, null, null, null, true));
   }
 }

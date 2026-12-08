@@ -8,6 +8,6 @@ Page({
       .catch((e) => wx.showToast({ title: String(e), icon: 'none' }))
   },
   openDetail(e) {
-  wx.navigateTo({ url: '/pages/cart/cart?skuId=' + e.currentTarget.dataset.skuid })
+    wx.navigateTo({ url: '/pages/product/product?id=' + e.currentTarget.dataset.id })
   }
 })

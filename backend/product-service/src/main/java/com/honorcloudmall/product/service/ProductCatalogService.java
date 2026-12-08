@@ -63,7 +63,12 @@ public class ProductCatalogService {
     List<Sku> skus = skuMapper.selectList(new LambdaQueryWrapper<Sku>().eq(Sku::getProductId, productId));
     List<SkuDto> skuDtos = skus.stream().map(s -> new SkuDto(s.getId(), s.getProductId(), s.getSkuName(), s.getPrice(), s.getAttrsJson())).toList();
     redisTemplate.opsForValue().set(cacheKey, "1");
-    return new ProductDetailDto(product.getId(), product.getCategoryId(), product.getName(), product.getSubtitle(), product.getCoverUrl(), skuDtos);
+    if (product.getAuditStatus() != null && !"APPROVED".equals(product.getAuditStatus())) {
+      throw new BusinessException(ErrorCodes.NOT_FOUND, "商品不存在");
+    }
+    return new ProductDetailDto(
+        product.getId(), product.getCategoryId(), product.getShopId(),
+        product.getName(), product.getSubtitle(), product.getCoverUrl(), skuDtos);
   }
 
   public Sku getSku(Long skuId) {
@@ -76,7 +81,34 @@ public class ProductCatalogService {
 
   @Transactional
   public Long saveProduct(ProductSaveRequest request) {
-    return saveProductForShop(1L, request);
+    ProductSaveRequest ignored = request;
+    Long shopId = 1L;
+    Product product = new Product();
+    product.setShopId(shopId);
+    product.setCategoryId(ignored.categoryId());
+    product.setName(ignored.name());
+    product.setSubtitle(ignored.subtitle());
+    product.setCoverUrl(ignored.coverUrl());
+    product.setSalesCount(0);
+    product.setStatus(1);
+    product.setAuditStatus("APPROVED");
+    BigDecimal min = null;
+    if (ignored.skus() != null) {
+      min = ignored.skus().stream().map(SkuSaveRequest::price).min(Comparator.naturalOrder()).orElse(BigDecimal.ZERO);
+    }
+    product.setMinPrice(min != null ? min : BigDecimal.ZERO);
+    productMapper.insert(product);
+    if (ignored.skus() != null) {
+      for (SkuSaveRequest skuReq : ignored.skus()) {
+        Sku sku = new Sku();
+        sku.setProductId(product.getId());
+        sku.setSkuName(skuReq.skuName());
+        sku.setPrice(skuReq.price());
+        sku.setAttrsJson(skuReq.attrsJson() != null ? skuReq.attrsJson() : "{}");
+        skuMapper.insert(sku);
+      }
+    }
+    return product.getId();
   }
 
   @Transactional
@@ -89,6 +121,7 @@ public class ProductCatalogService {
     product.setCoverUrl(request.coverUrl());
     product.setSalesCount(0);
     product.setStatus(1);
+    product.setAuditStatus("PENDING");
     BigDecimal min = null;
     if (request.skus() != null) {
       min = request.skus().stream().map(SkuSaveRequest::price).min(Comparator.naturalOrder()).orElse(BigDecimal.ZERO);

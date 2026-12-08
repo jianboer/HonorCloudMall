@@ -4,12 +4,18 @@ import com.honorcloudmall.common.core.constants.ServiceConstants;
 import com.honorcloudmall.common.core.result.ApiResponse;
 import com.honorcloudmall.common.web.RequireRole;
 import com.honorcloudmall.product.domain.Brand;
+import com.honorcloudmall.product.domain.Product;
 import com.honorcloudmall.product.domain.Shop;
 import com.honorcloudmall.product.domain.SpecAttr;
 import com.honorcloudmall.product.domain.SpecAttrValue;
+import com.honorcloudmall.product.dto.CategorySaveRequest;
+import com.honorcloudmall.product.dto.CategoryTreeNode;
 import com.honorcloudmall.product.service.MallCatalogService;
+import com.honorcloudmall.common.core.result.PageResult;
+import jakarta.validation.Valid;
 import java.util.List;
 import java.util.Map;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
@@ -69,5 +75,34 @@ public class PlatformCatalogController {
   @GetMapping("/attrs/values")
   public ApiResponse<List<SpecAttrValue>> attrValues(@RequestParam Long attrId) {
     return ApiResponse.ok(mallCatalogService.listAttrValues(attrId));
+  }
+
+  @GetMapping("/categories/tree")
+  public ApiResponse<List<CategoryTreeNode>> categoryTree() {
+    return ApiResponse.ok(mallCatalogService.categoryTree());
+  }
+
+  @PostMapping("/categories")
+  public ApiResponse<Long> category(@Valid @RequestBody CategorySaveRequest request) {
+    return ApiResponse.ok(mallCatalogService.saveCategory(request.name(), request.parentId(), request.sortOrder()));
+  }
+
+  @DeleteMapping("/categories")
+  public ApiResponse<Void> deleteCategory(@RequestParam Long id) {
+    mallCatalogService.deleteCategory(id);
+    return ApiResponse.ok();
+  }
+
+  @GetMapping("/products/pending")
+  public ApiResponse<PageResult<Product>> pendingProducts(
+      @RequestParam(defaultValue = "1") int page,
+      @RequestParam(defaultValue = "20") int size) {
+    return ApiResponse.ok(mallCatalogService.pendingProducts(page, size));
+  }
+
+  @PostMapping("/products/audit")
+  public ApiResponse<Void> auditProduct(@RequestParam Long productId, @RequestParam boolean pass) {
+    mallCatalogService.auditProduct(productId, pass);
+    return ApiResponse.ok();
   }
 }

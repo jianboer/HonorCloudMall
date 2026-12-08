@@ -149,6 +149,7 @@ public class ProductDataInitializer implements CommandLineRunner {
     p.setSubtitle(subtitle);
     p.setCoverUrl("https://placehold.co/400x400?text=" + name.substring(0, Math.min(4, name.length())));
     p.setStatus(1);
+    p.setAuditStatus("APPROVED");
     p.setSalesCount(0);
     p.setMinPrice(new BigDecimal(minPrice));
     productMapper.insert(p);

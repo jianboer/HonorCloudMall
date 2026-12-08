@@ -80,3 +80,5 @@ ALTER TABLE products ADD COLUMN IF NOT EXISTS sales_count INT NOT NULL DEFAULT 0
 
 USE honor_aftersale;
 ALTER TABLE after_sale_requests ADD COLUMN refund_type VARCHAR(16) DEFAULT 'FULL';
+
+-- 见 migrate-v0.4.sql 补充店铺轮播/审核/订单店铺字段

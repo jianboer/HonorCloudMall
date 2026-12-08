@@ -1,0 +1,1 @@
+.card { margin: 24rpx; padding: 24rpx; background: #fff; border-radius: 12rpx; display: flex; flex-direction: column; gap: 12rpx; }

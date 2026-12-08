@@ -15,6 +15,7 @@ public class OrderItem {
   private String skuName;
   private BigDecimal price;
   private Integer quantity;
+  private Long shopId;
 
   public Long getId() { return id; }
   public void setId(Long id) { this.id = id; }
@@ -30,4 +31,6 @@ public class OrderItem {
   public void setPrice(BigDecimal price) { this.price = price; }
   public Integer getQuantity() { return quantity; }
   public void setQuantity(Integer quantity) { this.quantity = quantity; }
+  public Long getShopId() { return shopId; }
+  public void setShopId(Long shopId) { this.shopId = shopId; }
 }

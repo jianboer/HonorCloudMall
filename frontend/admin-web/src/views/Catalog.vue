@@ -31,6 +31,15 @@
           </el-table-column>
         </el-table>
       </el-tab-pane>
+      <el-tab-pane label="分类树">
+        <el-button type="primary" @click="loadTree">刷新</el-button>
+        <el-tree :data="categoryTree" :props="{ label: 'name', children: 'children' }" style="margin:12px 0" />
+        <el-form inline>
+          <el-input v-model="catName" placeholder="分类名" />
+          <el-input-number v-model="catParentId" :min="0" placeholder="父ID" />
+          <el-button type="primary" @click="addCategory">新增分类</el-button>
+        </el-form>
+      </el-tab-pane>
       <el-tab-pane label="平台热搜">
         <el-input v-model="hotKw" placeholder="关键词" style="width:200px" />
         <el-button type="primary" @click="addHot">添加</el-button>
@@ -62,6 +71,9 @@ const hotKw = ref('')
 const attrName = ref('')
 const attrValues = ref('')
 const shopForm = reactive({ name: '', ownerUserId: '', intro: '' })
+const categoryTree = ref([])
+const catName = ref('')
+const catParentId = ref(0)
 
 onMounted(loadAll)
 
@@ -72,6 +84,7 @@ async function loadAll() {
     attrs.value = await http.get('/products/admin/platform/attrs')
     const page = await http.get('/products/shops', { params: { page: 1, size: 50 } })
     shops.value = page.records || []
+    await loadTree()
   } catch (e) {
     ElMessage.error(e.message)
   } finally {
@@ -105,6 +118,20 @@ async function addHot() {
   await http.post('/products/admin/platform/hot-keywords', null, { params: { keyword: hotKw.value } })
   hotKw.value = ''
   ElMessage.success('已添加')
+}
+
+async function loadTree() {
+  categoryTree.value = await http.get('/products/admin/platform/categories/tree')
+}
+
+async function addCategory() {
+  await http.post('/products/admin/platform/categories', {
+    name: catName.value,
+    parentId: catParentId.value,
+    sortOrder: 0
+  })
+  catName.value = ''
+  loadTree()
 }
 
 async function addAttr() {

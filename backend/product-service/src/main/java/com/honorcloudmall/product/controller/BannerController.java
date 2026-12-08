@@ -12,6 +12,7 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 @RestController
@@ -24,13 +25,13 @@ public class BannerController {
   }
 
   @GetMapping
-  public ApiResponse<List<Banner>> list() {
-    return ApiResponse.ok(bannerService.activeList());
+  public ApiResponse<List<Banner>> list(@RequestParam(required = false) Long shopId) {
+    return ApiResponse.ok(bannerService.activeList(shopId));
   }
 
   @PostMapping("/admin/save")
   @RequireRole(ServiceConstants.ROLE_ADMIN)
   public ApiResponse<Long> save(@Valid @RequestBody BannerSaveRequest request) {
-    return ApiResponse.ok(bannerService.save(request));
+    return ApiResponse.ok(bannerService.save(request, 0L));
   }
 }

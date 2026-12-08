@@ -36,9 +36,12 @@ import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
+import java.util.stream.Collectors;
 import org.springframework.amqp.rabbit.core.RabbitTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -156,6 +159,7 @@ public class TradeOrderService {
       item.setSkuName(sku.getSkuName());
       item.setPrice(sku.getPrice());
       item.setQuantity(c.getQuantity());
+      item.setShopId(product.getShopId());
       pendingItems.add(item);
     }
 
@@ -303,6 +307,35 @@ public class TradeOrderService {
     orderMapper.updateById(order);
     logStatus(order.getId(), from, OrderStatus.SHIPPED, "admin", "商家发货");
     return order;
+  }
+
+  public List<Order> merchantOrders(Long shopId, String status) {
+    List<OrderItem> shopItems = orderItemMapper.selectList(
+        new LambdaQueryWrapper<OrderItem>().eq(OrderItem::getShopId, shopId));
+    Set<Long> orderIds = shopItems.stream().map(OrderItem::getOrderId).collect(Collectors.toCollection(LinkedHashSet::new));
+    if (orderIds.isEmpty()) {
+      return List.of();
+    }
+    LambdaQueryWrapper<Order> qw = new LambdaQueryWrapper<Order>().in(Order::getId, orderIds).orderByDesc(Order::getId);
+    if (status != null && !status.isBlank()) {
+      qw.eq(Order::getStatus, status);
+    }
+    return orderMapper.selectList(qw);
+  }
+
+  @Transactional
+  public Order merchantShip(Long shopId, Long orderId, ShipOrderRequest request) {
+    Order order = orderMapper.selectById(orderId);
+    if (order == null) {
+      throw new BusinessException(ErrorCodes.NOT_FOUND, "订单不存在");
+    }
+    List<OrderItem> items = orderItems(orderId);
+    for (OrderItem item : items) {
+      if (item.getShopId() == null || !item.getShopId().equals(shopId)) {
+        throw new BusinessException(ErrorCodes.CONFLICT, "订单含其他店铺商品，无法由本店发货");
+      }
+    }
+    return adminShip(orderId, request);
   }
 
   public TradeStatsDto stats() {

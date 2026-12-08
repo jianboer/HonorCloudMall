@@ -2,8 +2,19 @@
   "pages": [
     "pages/index/index",
     "pages/login/login",
-    "pages/cart/cart"
+    "pages/cart/cart",
+    "pages/product/product",
+    "pages/orders/orders",
+    "pages/profile/profile"
   ],
+  "tabBar": {
+    "list": [
+      { "pagePath": "pages/index/index", "text": "首页" },
+      { "pagePath": "pages/cart/cart", "text": "购物车" },
+      { "pagePath": "pages/orders/orders", "text": "订单" },
+      { "pagePath": "pages/profile/profile", "text": "我的" }
+    ]
+  },
   "window": {
     "navigationBarTitleText": "HonorCloudMall",
     "navigationBarBackgroundColor": "#ffffff",

@@ -1,0 +1,5 @@
+<view class="item" wx:for="{{orders}}" wx:key="id">
+  <text>{{item.orderNo}}</text>
+  <text>¥{{item.payAmount}} · {{item.status}}</text>
+  <button wx:if="{{item.status==='CREATED'}}" size="mini" data-id="{{item.id}}" bindtap="pay">支付</button>
+</view>

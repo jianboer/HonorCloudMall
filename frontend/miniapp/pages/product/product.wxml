@@ -1,0 +1,9 @@
+<view class="wrap" wx:if="{{product}}">
+  <image class="cover" src="{{product.coverUrl}}" mode="aspectFill" />
+  <text class="title">{{product.name}}</text>
+  <text class="sub">{{product.subtitle}}</text>
+  <view wx:for="{{skus}}" wx:key="id" class="sku">
+    <text>{{item.skuName}} ¥{{item.price}}</text>
+    <button size="mini" data-skuid="{{item.id}}" bindtap="addCart">加购</button>
+  </view>
+</view>

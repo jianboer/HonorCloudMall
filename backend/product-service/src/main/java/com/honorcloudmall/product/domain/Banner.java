@@ -8,6 +8,7 @@ import com.baomidou.mybatisplus.annotation.TableName;
 public class Banner {
   @TableId(type = IdType.AUTO)
   private Long id;
+  private Long shopId;
   private String title;
   private String imageUrl;
   private String linkUrl;
@@ -16,6 +17,8 @@ public class Banner {
 
   public Long getId() { return id; }
   public void setId(Long id) { this.id = id; }
+  public Long getShopId() { return shopId; }
+  public void setShopId(Long shopId) { this.shopId = shopId; }
   public String getTitle() { return title; }
   public void setTitle(String title) { this.title = title; }
   public String getImageUrl() { return imageUrl; }
