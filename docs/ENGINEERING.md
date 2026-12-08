@@ -33,6 +33,12 @@
 | **merchant-web** | 多店部分发货（PAID/SHIPPED 可点发货）、商品封面上传、订单扩展列 |
 | **miniapp** | `cart/details` 结算、积分、幂等支付、消息页、个人中心积分 |
 
+## v1.4 运营工具
+
+- **订单导出**：`GET /api/trade/admin/orders/export`；管理端订单页「导出 CSV」。
+- **优惠券有效期**：领取/核销校验 `startTime`/`endTime`；定时任务每 5 分钟将过期券 `status=0`；我的券展示 `EXPIRED`。
+- **低库存预警**：`GET /api/inventory/admin/low-stock`、`/count`；管理看板展示 SKU 可用库存 &lt; 10 数量。
+
 ## v1.3 鲁棒性加固
 
 - **Feign 超时**：`trade` / `aftersale` / `promotion` / `product` 默认 `connect 3s` / `read 8s`。

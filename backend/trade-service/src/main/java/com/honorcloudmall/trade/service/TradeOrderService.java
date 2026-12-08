@@ -513,12 +513,50 @@ public class TradeOrderService {
   }
 
   public PageResult<Order> adminList(String status, int page, int size) {
+    LambdaQueryWrapper<Order> qw = adminOrderQuery(status);
+    Page<Order> p = orderMapper.selectPage(new Page<>(page, size), qw);
+    return new PageResult<>(p.getTotal(), p.getRecords());
+  }
+
+  public String adminOrdersCsv(String status, int limit) {
+    int capped = Math.min(Math.max(limit, 1), 5000);
+    List<Order> rows = orderMapper.selectList(
+        adminOrderQuery(status).last("LIMIT " + capped));
+    StringBuilder sb = new StringBuilder();
+    sb.append("orderNo,userId,status,totalAmount,payAmount,shippingFee,pointsUsed,couponCode,receiverName,receiverPhone,createdAt,paidAt\n");
+    for (Order o : rows) {
+      sb.append(csvCell(o.getOrderNo())).append(',')
+          .append(o.getUserId()).append(',')
+          .append(csvCell(o.getStatus())).append(',')
+          .append(o.getTotalAmount()).append(',')
+          .append(o.getPayAmount()).append(',')
+          .append(o.getShippingFee() != null ? o.getShippingFee() : "0").append(',')
+          .append(o.getPointsUsed() != null ? o.getPointsUsed() : "0").append(',')
+          .append(csvCell(o.getCouponCode())).append(',')
+          .append(csvCell(o.getReceiverName())).append(',')
+          .append(csvCell(o.getReceiverPhone())).append(',')
+          .append(o.getCreatedAt() != null ? o.getCreatedAt() : "").append(',')
+          .append(o.getPaidAt() != null ? o.getPaidAt() : "").append('\n');
+    }
+    return sb.toString();
+  }
+
+  private static LambdaQueryWrapper<Order> adminOrderQuery(String status) {
     LambdaQueryWrapper<Order> qw = new LambdaQueryWrapper<Order>().orderByDesc(Order::getId);
     if (status != null && !status.isBlank()) {
       qw.eq(Order::getStatus, status);
     }
-    Page<Order> p = orderMapper.selectPage(new Page<>(page, size), qw);
-    return new PageResult<>(p.getTotal(), p.getRecords());
+    return qw;
+  }
+
+  private static String csvCell(String value) {
+    if (value == null) {
+      return "";
+    }
+    if (value.contains(",") || value.contains("\"") || value.contains("\n") || value.contains("\r")) {
+      return "\"" + value.replace("\"", "\"\"") + "\"";
+    }
+    return value;
   }
 
   @Transactional

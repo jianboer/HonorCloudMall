@@ -116,6 +116,7 @@
 | GET | `/api/trade/admin/invoices` | 发票列表 |
 | POST | `/api/trade/admin/invoices/{id}/issue` | 开具发票 |
 | GET | `/api/trade/admin/orders` | 订单分页列表 |
+| GET | `/api/trade/admin/orders/export` | 订单 CSV 导出（`status`/`limit`≤5000，UTF-8 BOM） |
 | GET | `/api/merchant/orders` | 商家本店订单分页 |
 | POST | `/api/trade/admin/orders/{id}/ship` | 整单发货 |
 | GET | `/api/aftersale/admin/requests` | 售后列表 |
@@ -128,6 +129,8 @@
 | 方法 | 路径 | 说明 |
 |------|------|------|
 | GET/POST | `/api/inventory/**` | 查询 / 扣减 / 调整 |
+| GET | `/api/inventory/admin/low-stock` | 低库存 SKU 列表（管理员） |
+| GET | `/api/inventory/admin/low-stock/count` | 低库存 SKU 数量 |
 | POST | `/api/aftersale/requests` | 买家售后申请 |
 
 工程化细节见 [ENGINEERING.md](./ENGINEERING.md)。

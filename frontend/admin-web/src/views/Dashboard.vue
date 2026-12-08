@@ -6,6 +6,7 @@
       <el-col :span="6"><el-statistic title="待发货" :value="stats.paidCount" /></el-col>
       <el-col :span="6"><el-statistic title="运输中" :value="stats.shippedCount" /></el-col>
       <el-col :span="6"><el-statistic title="已完成" :value="stats.completedCount" /></el-col>
+      <el-col :span="6"><el-statistic title="低库存 SKU (<10)" :value="lowStockCount" /></el-col>
     </el-row>
     <el-card style="margin-top:24px">
       <h2>HonorCloudMall 管理后台</h2>
@@ -16,13 +17,18 @@
 </template>
 
 <script setup>
-import { onMounted, reactive } from 'vue'
+import { onMounted, reactive, ref } from 'vue'
 import http from '../api'
 
 const stats = reactive({ orderCount: 0, createdCount: 0, paidCount: 0, shippedCount: 0, completedCount: 0 })
+const lowStockCount = ref(0)
 
 onMounted(async () => {
-  const data = await http.get('/trade/admin/stats')
+  const [data, low] = await Promise.all([
+    http.get('/trade/admin/stats'),
+    http.get('/inventory/admin/low-stock/count', { params: { threshold: 10 } })
+  ])
   Object.assign(stats, data)
+  lowStockCount.value = low || 0
 })
 </script>

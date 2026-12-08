@@ -28,7 +28,11 @@ public class CouponService {
   }
 
   public List<Coupon> listActive() {
-    return couponMapper.selectList(new LambdaQueryWrapper<Coupon>().eq(Coupon::getStatus, 1));
+    LocalDateTime now = LocalDateTime.now();
+    return couponMapper.selectList(new LambdaQueryWrapper<Coupon>()
+        .eq(Coupon::getStatus, 1)
+        .and(w -> w.isNull(Coupon::getStartTime).or().le(Coupon::getStartTime, now))
+        .and(w -> w.isNull(Coupon::getEndTime).or().gt(Coupon::getEndTime, now)));
   }
 
   public List<Coupon> listClaimed(Long userId) {
@@ -52,7 +56,9 @@ public class CouponService {
       if (coupon == null) {
         return null;
       }
-      String status = claim.getUsedOrderNo() != null && !claim.getUsedOrderNo().isBlank() ? "USED" : "UNUSED";
+      String status = claim.getUsedOrderNo() != null && !claim.getUsedOrderNo().isBlank()
+          ? "USED"
+          : isWithinValidity(coupon) ? "UNUSED" : "EXPIRED";
       String cat = coupon.getCategory() != null ? coupon.getCategory() : "通用";
       return new CouponMineItem(
           coupon.getCode(),
@@ -96,6 +102,7 @@ public class CouponService {
     if (coupon == null || coupon.getStatus() == 0) {
       throw new BusinessException(ErrorCodes.NOT_FOUND, "优惠券不存在或已失效");
     }
+    ensureWithinValidity(coupon);
     if (request.orderAmount().compareTo(coupon.getMinAmount()) < 0) {
       throw new BusinessException(ErrorCodes.BAD_REQUEST, "未达到优惠券使用门槛");
     }
@@ -110,6 +117,7 @@ public class CouponService {
     if (coupon == null || coupon.getStatus() == 0) {
       throw new BusinessException(ErrorCodes.NOT_FOUND, "优惠券不存在或已失效");
     }
+    ensureWithinValidity(coupon);
     Long existing = claimMapper.selectCount(new LambdaQueryWrapper<CouponUserClaim>()
         .eq(CouponUserClaim::getUserId, userId).eq(CouponUserClaim::getCouponCode, code));
     if (existing > 0) {
@@ -136,5 +144,22 @@ public class CouponService {
     coupon.setCategory(request.category() != null && !request.category().isBlank() ? request.category() : "通用");
     couponMapper.insert(coupon);
     return coupon.getId();
+  }
+
+  private static boolean isWithinValidity(Coupon coupon) {
+    LocalDateTime now = LocalDateTime.now();
+    if (coupon.getStartTime() != null && now.isBefore(coupon.getStartTime())) {
+      return false;
+    }
+    if (coupon.getEndTime() != null && !now.isBefore(coupon.getEndTime())) {
+      return false;
+    }
+    return coupon.getStatus() != null && coupon.getStatus() == 1;
+  }
+
+  private static void ensureWithinValidity(Coupon coupon) {
+    if (!isWithinValidity(coupon)) {
+      throw new BusinessException(ErrorCodes.BAD_REQUEST, "优惠券不在有效期内");
+    }
   }
 }

@@ -2,8 +2,10 @@ package com.honorcloudmall.inventory.service;
 
 import com.honorcloudmall.common.core.exception.BusinessException;
 import com.honorcloudmall.common.core.exception.ErrorCodes;
+import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.honorcloudmall.inventory.domain.SkuStock;
 import com.honorcloudmall.inventory.mapper.SkuStockMapper;
+import java.util.List;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -32,6 +34,21 @@ public class InventoryService {
     SkuStock stock = get(skuId);
     stock.setAvailable(available);
     skuStockMapper.updateById(stock);
+  }
+
+  public List<SkuStock> listLowStock(int threshold, int limit) {
+    int th = Math.max(1, threshold);
+    int capped = Math.min(Math.max(limit, 1), 200);
+    return skuStockMapper.selectList(new LambdaQueryWrapper<SkuStock>()
+        .lt(SkuStock::getAvailable, th)
+        .orderByAsc(SkuStock::getAvailable)
+        .last("LIMIT " + capped));
+  }
+
+  public long countLowStock(int threshold) {
+    int th = Math.max(1, threshold);
+    Long count = skuStockMapper.selectCount(new LambdaQueryWrapper<SkuStock>().lt(SkuStock::getAvailable, th));
+    return count != null ? count : 0L;
   }
 
   @Transactional

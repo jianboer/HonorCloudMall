@@ -1,11 +1,12 @@
 <template>
   <el-card v-loading="loading">
-    <el-select v-model="status" placeholder="状态" clearable @change="() => { page = 1; load() }" style="margin-bottom:12px">
+    <el-select v-model="status" placeholder="状态" clearable @change="() => { page = 1; load() }" style="margin-bottom:12px;margin-right:12px">
       <el-option label="待支付" value="CREATED" />
       <el-option label="已支付" value="PAID" />
       <el-option label="已发货" value="SHIPPED" />
       <el-option label="已完成" value="COMPLETED" />
     </el-select>
+    <el-button type="primary" plain @click="exportCsv">导出 CSV</el-button>
     <el-table :data="orders">
       <el-table-column prop="orderNo" label="订单号" />
       <el-table-column prop="payAmount" label="实付" />
@@ -71,5 +72,27 @@ async function ship(id) {
   await http.post(`/trade/admin/orders/${id}/ship`, { shippingCompany: f.company, trackingNo: f.tracking })
   ElMessage.success('已发货')
   load()
+}
+
+async function exportCsv() {
+  const token = localStorage.getItem('admin_token')
+  const qs = new URLSearchParams()
+  if (status.value) qs.set('status', status.value)
+  qs.set('limit', '2000')
+  const res = await fetch(`/api/trade/admin/orders/export?${qs}`, {
+    headers: token ? { Authorization: `Bearer ${token}` } : {}
+  })
+  if (!res.ok) {
+    ElMessage.error('导出失败')
+    return
+  }
+  const blob = await res.blob()
+  const url = URL.createObjectURL(blob)
+  const a = document.createElement('a')
+  a.href = url
+  a.download = 'orders.csv'
+  a.click()
+  URL.revokeObjectURL(url)
+  ElMessage.success('已导出')
 }
 </script>
