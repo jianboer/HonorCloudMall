@@ -479,10 +479,11 @@ public class TradeOrderService {
 
   public TradeStatsDto stats() {
     long total = orderMapper.selectCount(null);
+    long created = orderMapper.selectCount(new LambdaQueryWrapper<Order>().eq(Order::getStatus, OrderStatus.CREATED));
     long paid = orderMapper.selectCount(new LambdaQueryWrapper<Order>().eq(Order::getStatus, OrderStatus.PAID));
     long shipped = orderMapper.selectCount(new LambdaQueryWrapper<Order>().eq(Order::getStatus, OrderStatus.SHIPPED));
     long completed = orderMapper.selectCount(new LambdaQueryWrapper<Order>().eq(Order::getStatus, OrderStatus.COMPLETED));
-    return new TradeStatsDto(total, paid, shipped, completed);
+    return new TradeStatsDto(total, created, paid, shipped, completed);
   }
 
   private void enqueueOrderPaid(String orderNo) {

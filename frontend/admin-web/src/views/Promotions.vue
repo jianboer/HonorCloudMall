@@ -9,7 +9,14 @@
       <el-button type="primary" style="margin-left:8px" @click="saveCoupon">保存</el-button>
     </el-form>
     <el-divider />
-    <h3>秒杀活动</h3>
+    <h3>进行中秒杀</h3>
+    <el-table :data="ongoingSeckill" size="small" style="margin-bottom:16px">
+      <el-table-column prop="title" label="活动" />
+      <el-table-column prop="skuId" label="SKU" width="80" />
+      <el-table-column prop="seckillPrice" label="秒杀价" width="90" />
+      <el-table-column prop="soldCount" label="已售" width="80" />
+    </el-table>
+    <h3>发布秒杀</h3>
     <el-form :model="seckill" label-width="100px" style="max-width:640px">
       <el-form-item label="SKU"><el-input-number v-model="seckill.skuId" :min="1" /></el-form-item>
       <el-form-item label="标题"><el-input v-model="seckill.title" /></el-form-item>
@@ -21,9 +28,17 @@
 </template>
 
 <script setup>
-import { reactive } from 'vue'
+import { onMounted, reactive, ref } from 'vue'
 import { ElMessage } from 'element-plus'
 import http from '../api'
+
+const ongoingSeckill = ref([])
+
+onMounted(async () => {
+  try {
+    ongoingSeckill.value = await http.get('/promotions/seckill/ongoing')
+  } catch { /* ignore */ }
+})
 
 const coupon = reactive({ code: '', title: '', discountAmount: 10, minAmount: 100 })
 const seckill = reactive({
@@ -43,5 +58,6 @@ async function saveCoupon() {
 async function saveSeckill() {
   await http.post('/promotions/seckill/admin/save', seckill)
   ElMessage.success('秒杀已发布')
+  ongoingSeckill.value = await http.get('/promotions/seckill/ongoing')
 }
 </script>

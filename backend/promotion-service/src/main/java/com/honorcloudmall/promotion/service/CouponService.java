@@ -30,6 +30,16 @@ public class CouponService {
     return couponMapper.selectList(new LambdaQueryWrapper<Coupon>().eq(Coupon::getStatus, 1));
   }
 
+  public List<Coupon> listClaimed(Long userId) {
+    List<CouponUserClaim> claims = claimMapper.selectList(new LambdaQueryWrapper<CouponUserClaim>()
+        .eq(CouponUserClaim::getUserId, userId));
+    if (claims.isEmpty()) {
+      return List.of();
+    }
+    List<String> codes = claims.stream().map(CouponUserClaim::getCouponCode).distinct().toList();
+    return couponMapper.selectList(new LambdaQueryWrapper<Coupon>().in(Coupon::getCode, codes));
+  }
+
   public ApplyCouponResponse apply(ApplyCouponRequest request) {
     Coupon coupon = couponMapper.selectOne(new LambdaQueryWrapper<Coupon>().eq(Coupon::getCode, request.code()));
     if (coupon == null || coupon.getStatus() == 0) {

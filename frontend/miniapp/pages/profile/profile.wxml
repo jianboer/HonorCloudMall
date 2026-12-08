@@ -1,4 +1,5 @@
 <view class="card" wx:if="{{profile}}">
   <text>昵称：{{profile.nickname}}</text>
   <text>积分：{{points.balance}}</text>
+  <navigator url="/pages/messages/messages" class="link">消息中心</navigator>
 </view>

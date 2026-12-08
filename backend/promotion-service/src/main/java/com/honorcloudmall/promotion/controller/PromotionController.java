@@ -31,6 +31,11 @@ public class PromotionController {
     return ApiResponse.ok(couponService.listActive());
   }
 
+  @GetMapping("/coupons/mine")
+  public ApiResponse<List<Coupon>> myCoupons(@RequestHeader(ServiceConstants.HEADER_USER_ID) Long userId) {
+    return ApiResponse.ok(couponService.listClaimed(userId));
+  }
+
   @PostMapping("/coupons/apply")
   public ApiResponse<ApplyCouponResponse> apply(@Valid @RequestBody ApplyCouponRequest request) {
     return ApiResponse.ok(couponService.apply(request));

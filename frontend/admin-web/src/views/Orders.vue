@@ -1,6 +1,7 @@
 <template>
   <el-card v-loading="loading">
     <el-select v-model="status" placeholder="状态" clearable @change="load" style="margin-bottom:12px">
+      <el-option label="待支付" value="CREATED" />
       <el-option label="已支付" value="PAID" />
       <el-option label="已发货" value="SHIPPED" />
       <el-option label="已完成" value="COMPLETED" />
@@ -8,6 +9,9 @@
     <el-table :data="orders">
       <el-table-column prop="orderNo" label="订单号" />
       <el-table-column prop="payAmount" label="实付" />
+      <el-table-column prop="shippingFee" label="运费" width="80" />
+      <el-table-column prop="pointsUsed" label="积分" width="70" />
+      <el-table-column prop="expireAt" label="支付截止" width="160" />
       <el-table-column prop="status" label="状态" />
       <el-table-column label="发货" width="280">
         <template #default="{ row }">

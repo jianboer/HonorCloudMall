@@ -10,9 +10,11 @@
       <el-table-column prop="orderNo" label="订单号" width="180" />
       <el-table-column prop="payAmount" label="实付" width="100" />
       <el-table-column prop="status" label="状态" width="100" />
+      <el-table-column prop="shippingFee" label="运费" width="80" />
+      <el-table-column prop="pointsUsed" label="积分抵" width="80" />
       <el-table-column label="操作" width="280">
         <template #default="{ row }">
-          <template v-if="row.status === 'PAID'">
+          <template v-if="row.status === 'PAID' || row.status === 'SHIPPED'">
             <el-input v-model="shipForm[row.id].company" placeholder="物流公司" size="small" style="width:100px" />
             <el-input v-model="shipForm[row.id].tracking" placeholder="单号" size="small" style="width:100px;margin:0 4px" />
             <el-button size="small" type="primary" @click="ship(row.id)">发货</el-button>

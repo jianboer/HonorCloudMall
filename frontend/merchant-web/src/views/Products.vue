@@ -6,7 +6,12 @@
         <el-form-item label="名称"><el-input v-model="form.name" /></el-form-item>
         <el-form-item label="副标题"><el-input v-model="form.subtitle" /></el-form-item>
         <el-form-item label="分类ID"><el-input v-model.number="form.categoryId" /></el-form-item>
-        <el-form-item label="封面URL"><el-input v-model="form.coverUrl" /></el-form-item>
+        <el-form-item label="封面">
+          <el-input v-model="form.coverUrl" placeholder="URL 或本地上传" />
+          <el-upload :show-file-list="false" :http-request="uploadCover" accept="image/*" style="margin-top:8px">
+            <el-button size="small">上传图片</el-button>
+          </el-upload>
+        </el-form-item>
         <el-form-item label="SKU名"><el-input v-model="skuName" /></el-form-item>
         <el-form-item label="价格"><el-input v-model="skuPrice" /></el-form-item>
         <el-button type="primary" @click="publish">发布</el-button>
@@ -47,6 +52,14 @@ async function load() {
   } finally {
     loading.value = false
   }
+}
+
+async function uploadCover({ file }) {
+  const fd = new FormData()
+  fd.append('file', file)
+  const path = await http.post('/products/upload', fd, { headers: { 'Content-Type': 'multipart/form-data' } })
+  form.coverUrl = path.startsWith('http') ? path : path
+  ElMessage.success('上传成功')
 }
 
 async function publish() {

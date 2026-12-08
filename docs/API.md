@@ -1,13 +1,22 @@
 # HonorCloudMall API 概览
 
-网关前缀：`http://localhost:8080`
+网关：`http://localhost:8080`  
+统一响应：`{ "code": 0, "message": "success", "data": ... }`
+
+## 请求头（工程化）
+
+| 头 | 说明 |
+|----|------|
+| `Authorization` | `Bearer <JWT>`（除公开 GET 外必填） |
+| `X-Idempotent-Key` | 下单 / 支付 / 秒杀抢购 / 模拟支付回调幂等（建议 UUID） |
+| `X-Trace-Id` | 可选；未传时服务端生成并在响应头回写 |
 
 ## 身份认证
 
 | 方法 | 路径 | 说明 |
 |------|------|------|
 | POST | `/api/auth/register` | 注册 |
-| POST | `/api/auth/login` | 登录 |
+| POST | `/api/auth/login` | 登录（用户名维度限流） |
 
 ## 用户
 
@@ -18,34 +27,80 @@
 | PUT | `/api/users/me/password` | 修改密码 |
 | CRUD | `/api/users/addresses` | 收货地址 |
 | GET/POST/DELETE | `/api/users/favorites/{productId}` | 收藏 |
+| GET | `/api/users/points` | 积分余额 |
+| GET | `/api/users/points/ledger` | 积分流水 |
+| GET | `/api/users/notifications` | 消息列表 |
+| POST | `/api/users/notifications/{id}/read` | 标为已读 |
+| POST | `/api/users/notifications/internal` | 服务间写入通知（免 JWT） |
 
 ## 商品
 
 | 方法 | 路径 | 说明 |
 |------|------|------|
 | GET | `/api/products` | 分页列表 |
-| GET | `/api/products/{id}` | 详情 |
-| GET | `/api/products/banners` | 轮播图 |
+| GET | `/api/products/{id}` | 详情（含 SKU 列表） |
+| GET | `/api/products/skus/{skuId}` | SKU 信息 |
+| GET | `/api/products/banners` | 平台轮播 |
 | GET/POST | `/api/products/{id}/reviews` | 评价 |
+| POST | `/api/products/upload` | 本地上传（multipart `file`）→ 返回 `/uploads/...` |
 
-## 交易
+## 营销
 
 | 方法 | 路径 | 说明 |
 |------|------|------|
-| GET | `/api/trade/cart/details` | 购物车明细 |
-| POST | `/api/trade/orders` | 下单（body: couponCode, addressId, remark） |
-| POST | `/api/trade/orders/{id}/pay` | 支付 |
-| POST | `/api/trade/orders/{id}/cancel` | 取消 |
+| GET | `/api/promotions/coupons` | 可领优惠券列表（公开） |
+| GET | `/api/promotions/coupons/mine` | 我已领取的券 |
+| POST | `/api/promotions/coupons/{code}/claim` | 领取优惠券 |
+| POST | `/api/promotions/coupons/apply` | 试算优惠（body: code, orderAmount） |
+| POST | `/api/promotions/coupons/admin/save` | 管理端新建券 |
+| GET | `/api/promotions/seckill/ongoing` | 进行中秒杀（公开） |
+| POST | `/api/promotions/seckill/{id}/claim` | 抢购名额（Redis 库存 + 幂等） |
+| POST | `/api/promotions/seckill/admin/save` | 管理端发布秒杀 |
+
+## 交易（买家）
+
+| 方法 | 路径 | 说明 |
+|------|------|------|
+| POST/PUT/DELETE/GET | `/api/trade/cart` | 购物车 CRUD |
+| GET | `/api/trade/cart/details` | 明细（含 `valid` / `invalidReason`） |
+| GET | `/api/trade/cart/count` | 件数 |
+| POST | `/api/trade/orders` | 下单：body `{ couponCode, addressId, remark, pointsToUse }` |
+| POST | `/api/trade/orders/{id}/pay` | 支付（扣库存、赠积分、Outbox 发 `order.paid`） |
+| POST | `/api/trade/orders/{id}/cancel` | 取消（未支付退还积分） |
 | POST | `/api/trade/orders/{id}/confirm` | 确认收货 |
+| GET | `/api/trade/orders` | 列表（`status`, `keyword`） |
+| GET | `/api/trade/orders/{id}` | 详情 |
+| GET | `/api/trade/orders/{id}/logs` | 状态流水 |
+| POST | `/api/trade/payments/mock/callback` | 模拟支付回调 body `{ "orderNo": "O..." }` |
 
-## 管理端（需 ADMIN）
+订单字段补充：`shippingFee`、`pointsUsed`、`expireAt`（未支付超时自动取消）。
+
+## 商家
 
 | 方法 | 路径 | 说明 |
 |------|------|------|
-| GET | `/api/trade/admin/stats` | 订单统计 |
+| CRUD | `/api/merchant/products` | 本店商品（发布为待审核） |
+| GET/POST | `/api/merchant/banners` | 店铺轮播 |
+| GET | `/api/merchant/orders` | 含本店商品的订单 |
+| POST | `/api/merchant/orders/{id}/ship` | 本店履约发货（多店铺订单可分部发货） |
+
+## 管理端（ADMIN）
+
+| 方法 | 路径 | 说明 |
+|------|------|------|
+| GET | `/api/trade/admin/stats` | 订单统计（含待支付 `createdCount`） |
 | GET | `/api/trade/admin/orders` | 订单列表 |
-| POST | `/api/trade/admin/orders/{id}/ship` | 发货 |
+| POST | `/api/trade/admin/orders/{id}/ship` | 整单发货 |
 | GET | `/api/aftersale/admin/requests` | 售后列表 |
 | GET | `/api/users/admin/list` | 用户列表 |
+| RBAC | `/api/users/admin/rbac/**` | 角色 / 菜单 / 授权 |
+| 商品审核 | `/api/products/admin/**` | 待审商品、分类等 |
 
-统一响应：`{ "code": 0, "message": "success", "data": ... }`
+## 库存 / 售后
+
+| 方法 | 路径 | 说明 |
+|------|------|------|
+| GET/POST | `/api/inventory/**` | 查询 / 扣减 / 调整 |
+| POST | `/api/aftersale/requests` | 买家售后申请 |
+
+工程化细节见 [ENGINEERING.md](./ENGINEERING.md)。

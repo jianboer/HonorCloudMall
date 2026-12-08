@@ -2,13 +2,15 @@
   <div>
     <el-row :gutter="16">
       <el-col :span="6"><el-statistic title="订单总数" :value="stats.orderCount" /></el-col>
+      <el-col :span="6"><el-statistic title="待支付" :value="stats.createdCount" /></el-col>
       <el-col :span="6"><el-statistic title="待发货" :value="stats.paidCount" /></el-col>
       <el-col :span="6"><el-statistic title="运输中" :value="stats.shippedCount" /></el-col>
       <el-col :span="6"><el-statistic title="已完成" :value="stats.completedCount" /></el-col>
     </el-row>
     <el-card style="margin-top:24px">
       <h2>HonorCloudMall 管理后台</h2>
-      <p>微服务：身份 / 商品 / 库存 / 交易 / 营销 / 售后 + 网关</p>
+      <p>微服务：身份 / 商品 / 库存 / 交易 / 营销 / 售后 + 网关 + Redis 幂等/限流/秒杀库存</p>
+      <p>库表增量：<code>migrate-v0.5.sql</code>；说明见仓库 <code>docs/ENGINEERING.md</code></p>
     </el-card>
   </div>
 </template>
@@ -17,7 +19,7 @@
 import { onMounted, reactive } from 'vue'
 import http from '../api'
 
-const stats = reactive({ orderCount: 0, paidCount: 0, shippedCount: 0, completedCount: 0 })
+const stats = reactive({ orderCount: 0, createdCount: 0, paidCount: 0, shippedCount: 0, completedCount: 0 })
 
 onMounted(async () => {
   const data = await http.get('/trade/admin/stats')

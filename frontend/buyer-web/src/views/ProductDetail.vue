@@ -4,15 +4,17 @@
     <h2 v-if="detail">{{ detail.name }}</h2>
     <p v-if="detail">{{ detail.subtitle }}</p>
     <el-button v-if="detail" @click="toggleFavorite">收藏商品</el-button>
-    <el-table :data="detail?.skus || []" style="margin-top: 16px">
-      <el-table-column prop="skuName" label="规格" />
-      <el-table-column prop="price" label="价格" />
-      <el-table-column label="操作" width="160">
-        <template #default="{ row }">
-          <el-button type="primary" size="small" @click="addCart(row.id)">加入购物车</el-button>
-        </template>
-      </el-table-column>
-    </el-table>
+    <h3 style="margin-top:16px">选择规格</h3>
+    <div v-if="detail?.skus?.length" class="sku-pick">
+      <span class="label">规格</span>
+      <el-radio-group v-model="pickedSkuId">
+        <el-radio-button v-for="s in detail.skus" :key="s.id" :value="s.id">
+          {{ s.skuName }} ¥{{ s.price }}
+        </el-radio-button>
+      </el-radio-group>
+      <el-input-number v-model="qty" :min="1" :max="99" style="margin-left:16px" />
+      <el-button type="primary" style="margin-left:12px" @click="addCartPicked">加入购物车</el-button>
+    </div>
     <el-divider />
     <h3>商品评价</h3>
     <el-form v-if="detail" :model="review" inline @submit.prevent>
@@ -40,6 +42,8 @@ const loading = ref(false)
 const detail = ref(null)
 const reviews = ref([])
 const review = reactive({ rating: 5, content: '' })
+const pickedSkuId = ref(null)
+const qty = ref(1)
 
 onMounted(load)
 
@@ -47,6 +51,7 @@ async function load() {
   loading.value = true
   try {
     detail.value = await http.get(`/products/${route.params.id}`)
+    pickedSkuId.value = detail.value.skus?.[0]?.id ?? null
     reviews.value = await http.get(`/products/${route.params.id}/reviews`)
   } catch (e) {
     ElMessage.error(e.message)
@@ -55,9 +60,10 @@ async function load() {
   }
 }
 
-async function addCart(skuId) {
+async function addCartPicked() {
   if (!localStorage.getItem('token')) { router.push('/login'); return }
-  await http.post('/trade/cart', { skuId, quantity: 1 })
+  if (!pickedSkuId.value) { ElMessage.warning('请选择规格'); return }
+  await http.post('/trade/cart', { skuId: pickedSkuId.value, quantity: qty.value })
   ElMessage.success('已加入购物车')
 }
 
@@ -79,4 +85,6 @@ async function submitReview() {
 <style scoped>
 .detail { max-width: 900px; margin: 0 auto; }
 .cover { width: 100%; max-height: 320px; object-fit: cover; border-radius: 12px; }
+.sku-pick { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 8px; }
+.label { font-weight: 600; margin-right: 8px; }
 </style>

@@ -5,7 +5,8 @@
     "pages/cart/cart",
     "pages/product/product",
     "pages/orders/orders",
-    "pages/profile/profile"
+    "pages/profile/profile",
+    "pages/messages/messages"
   ],
   "tabBar": {
     "list": [

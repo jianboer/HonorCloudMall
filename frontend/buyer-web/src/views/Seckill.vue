@@ -17,7 +17,7 @@
 <script setup>
 import { onMounted, ref } from 'vue'
 import { ElMessage } from 'element-plus'
-import http from '../api'
+import http, { newIdempotentKey } from '../api'
 
 const loading = ref(false)
 const list = ref([])
@@ -31,7 +31,7 @@ onMounted(async () => {
 
 async function claim(id) {
   try {
-    await http.post(`/promotions/seckill/${id}/claim`)
+    await http.post(`/promotions/seckill/${id}/claim`, null, { headers: { 'X-Idempotent-Key': newIdempotentKey() } })
     ElMessage.success('抢购成功，请尽快下单')
   } catch (e) { ElMessage.error(e.message) }
 }

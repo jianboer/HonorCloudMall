@@ -1,1 +1,5 @@
 .wrap { padding: 16px; display: flex; flex-direction: column; gap: 12px; }
+.line { padding: 12rpx 0; border-bottom: 1px solid #eee; }
+.tag.ok { color: #67c23a; font-size: 24rpx; }
+.tag.bad { color: #f56c6c; font-size: 24rpx; }
+.points { margin: 16rpx 0; }

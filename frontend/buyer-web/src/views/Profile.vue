@@ -7,6 +7,8 @@
       <el-form-item label="昵称"><el-input v-model="form.nickname" /></el-form-item>
       <el-form-item label="手机"><el-input v-model="form.phone" /></el-form-item>
       <el-button type="primary" @click="save">保存</el-button>
+      <el-button @click="router.push('/coupons')">我的优惠券</el-button>
+      <el-button @click="router.push('/notifications')">消息中心</el-button>
     </el-form>
     <el-divider />
     <h4>积分流水</h4>

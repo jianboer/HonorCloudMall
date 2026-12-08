@@ -153,7 +153,7 @@ cd frontend/merchant-web && npm install && npm run dev
 - **售后**：申请、审核、退款金额与类型（FULL / PARTIAL）
 - **权限**：JWT + `@RequireRole`（ADMIN / MERCHANT / BUYER），网关对 `/admin/` 路径校验管理员
 
-完整需求对照见 [docs/SRS_COVERAGE.md](docs/SRS_COVERAGE.md)；接口列表见 [docs/API.md](docs/API.md)。
+完整需求对照见 [docs/SRS_COVERAGE.md](docs/SRS_COVERAGE.md)；接口列表见 [docs/API.md](docs/API.md)；工程化能力见 [docs/ENGINEERING.md](docs/ENGINEERING.md)。
 
 ---
 
