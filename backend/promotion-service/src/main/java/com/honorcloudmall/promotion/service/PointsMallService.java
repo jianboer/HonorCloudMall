@@ -4,6 +4,8 @@ import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.honorcloudmall.common.core.exception.BusinessException;
 import com.honorcloudmall.common.core.exception.ErrorCodes;
 import com.honorcloudmall.common.core.result.ApiResponse;
+import com.honorcloudmall.common.redis.IdempotentService;
+import java.time.Duration;
 import com.honorcloudmall.promotion.client.PointsInternalClient;
 import com.honorcloudmall.promotion.domain.PointsRedeemItem;
 import com.honorcloudmall.promotion.mapper.PointsRedeemItemMapper;
@@ -18,14 +20,17 @@ public class PointsMallService {
   private final PointsRedeemItemMapper itemMapper;
   private final CouponService couponService;
   private final PointsInternalClient pointsClient;
+  private final IdempotentService idempotentService;
 
   public PointsMallService(
       PointsRedeemItemMapper itemMapper,
       CouponService couponService,
-      PointsInternalClient pointsClient) {
+      PointsInternalClient pointsClient,
+      IdempotentService idempotentService) {
     this.itemMapper = itemMapper;
     this.couponService = couponService;
     this.pointsClient = pointsClient;
+    this.idempotentService = idempotentService;
   }
 
   public List<PointsRedeemItem> listActive() {
@@ -36,7 +41,11 @@ public class PointsMallService {
   }
 
   @Transactional
-  public void redeem(Long userId, Long itemId) {
+  public void redeem(Long userId, Long itemId, String idempotentKey) {
+    requireIdempotentKey(idempotentKey);
+    if (!idempotentService.accept("points-mall:redeem:" + userId, idempotentKey, Duration.ofHours(24))) {
+      throw new BusinessException(ErrorCodes.CONFLICT, "兑换请求重复");
+    }
     PointsRedeemItem item = itemMapper.selectById(itemId);
     if (item == null || item.getStatus() == null || item.getStatus() != 1 || item.getStock() <= 0) {
       throw new BusinessException(ErrorCodes.NOT_FOUND, "兑换项不存在或已兑完");
@@ -54,5 +63,11 @@ public class PointsMallService {
     couponService.claim(userId, item.getCouponCode());
     item.setStock(item.getStock() - 1);
     itemMapper.updateById(item);
+  }
+
+  private static void requireIdempotentKey(String key) {
+    if (key == null || key.isBlank()) {
+      throw new BusinessException(ErrorCodes.BAD_REQUEST, "缺少幂等键 X-Idempotent-Key");
+    }
   }
 }

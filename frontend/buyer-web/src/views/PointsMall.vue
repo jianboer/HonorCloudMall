@@ -18,7 +18,7 @@
 <script setup>
 import { onMounted, ref } from 'vue'
 import { ElMessage } from 'element-plus'
-import http from '../api'
+import http, { newIdempotentKey } from '../api'
 
 const loading = ref(false)
 const items = ref([])
@@ -35,7 +35,9 @@ async function load() {
 }
 
 async function redeem(id) {
-  await http.post(`/promotions/points-mall/items/${id}/redeem`)
+  await http.post(`/promotions/points-mall/items/${id}/redeem`, null, {
+    headers: { 'X-Idempotent-Key': newIdempotentKey() }
+  })
   ElMessage.success('兑换成功，优惠券已发放')
   load()
 }

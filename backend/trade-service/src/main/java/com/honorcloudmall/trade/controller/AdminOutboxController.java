@@ -32,4 +32,9 @@ public class AdminOutboxController {
     tradeOrderService.resendOutbox(id);
     return ApiResponse.ok();
   }
+
+  @PostMapping("/retry-dead")
+  public ApiResponse<Integer> retryAllDead() {
+    return ApiResponse.ok(tradeOrderService.retryAllDeadOutbox());
+  }
 }

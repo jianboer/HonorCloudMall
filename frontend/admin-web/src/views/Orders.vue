@@ -39,7 +39,7 @@
 <script setup>
 import { onMounted, reactive, ref } from 'vue'
 import { ElMessage } from 'element-plus'
-import http from '../api'
+import http, { newIdempotentKey } from '../api'
 
 const loading = ref(false)
 const orders = ref([])
@@ -69,7 +69,11 @@ async function load() {
 
 async function ship(id) {
   const f = shipForm[id]
-  await http.post(`/trade/admin/orders/${id}/ship`, { shippingCompany: f.company, trackingNo: f.tracking })
+  await http.post(
+    `/trade/admin/orders/${id}/ship`,
+    { shippingCompany: f.company, trackingNo: f.tracking },
+    { headers: { 'X-Idempotent-Key': newIdempotentKey() } }
+  )
   ElMessage.success('已发货')
   load()
 }

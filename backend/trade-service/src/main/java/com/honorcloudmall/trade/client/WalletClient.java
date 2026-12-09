@@ -6,7 +6,7 @@ import org.springframework.cloud.openfeign.FeignClient;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 
-@FeignClient(name = "identity-service")
+@FeignClient(name = "identity-service", contextId = "tradeWalletClient", fallback = WalletClientFallback.class)
 public interface WalletClient {
   @PostMapping("/api/users/wallet/internal/pay")
   ApiResponse<Void> pay(@RequestBody Map<String, Object> body);

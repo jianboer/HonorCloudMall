@@ -33,6 +33,17 @@
 | **merchant-web** | 多店部分发货（PAID/SHIPPED 可点发货）、商品封面上传、订单扩展列 |
 | **miniapp** | `cart/details` 结算、积分、幂等支付、消息页、个人中心积分 |
 
+## v1.7 鲁棒性全集
+
+- **Feign Fallback**：`trade` 全客户端；`aftersale` / `promotion` / `inventory` 主要 Feign + Resilience4j 熔断。
+- **补偿任务扩展**：`pay_post_tasks` 新增 `COUPON_MARK`（下单券核销失败）、`INVOICE_PENDING`（支付后发票登记失败）。
+- **幂等收紧**：模拟支付回调、商家/管理端发货、积分商城兑换须 `X-Idempotent-Key`。
+- **下单防并发**：`createFromCart` 按 `userId` Redis 锁（`trade:create-lock:{userId}`）。
+- **网关限流**：全 `/api/**` 每 IP 400/min；已登录用户 JWT 解析后 800/min（叠加原登录/秒杀/下单规则）。
+- **运维看板**：`GET /api/trade/admin/robustness-stats`；`POST .../outbox/retry-dead`、`.../pay-post-tasks/retry-dead`；管理端 Outbox 页批量重试。
+- **HikariCP**：各业务服务 `application.yml` 连接池参数。
+- **混沌演练说明**：`deploy/scripts/chaos-demo.md`（停服 + 补偿重试验证步骤）。
+
 ## v1.6 扩展合集
 
 - **Refresh Token**：登录/注册返回 `refreshToken`（Redis 7 天）；`POST /api/auth/refresh`。

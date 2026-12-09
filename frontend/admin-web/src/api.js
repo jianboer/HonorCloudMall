@@ -1,6 +1,10 @@
 import axios from 'axios'
 
 const http = axios.create({ baseURL: '/api' })
+
+export function newIdempotentKey() {
+  return crypto.randomUUID()
+}
 const TOKEN_KEY = 'admin_token'
 const REFRESH_KEY = 'admin_refresh_token'
 

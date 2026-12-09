@@ -7,6 +7,12 @@ spring:
     url: jdbc:mysql://127.0.0.1:3306/honor_inventory?useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=Asia/Shanghai
     username: root
     password: root
+    hikari:
+      maximum-pool-size: 10
+      minimum-idle: 2
+      connection-timeout: 30000
+      idle-timeout: 600000
+      max-lifetime: 1800000
   rabbitmq:
     host: 127.0.0.1
     port: 5672
@@ -16,6 +22,14 @@ spring:
     nacos:
       discovery:
         server-addr: 127.0.0.1:8848
+    openfeign:
+      circuitbreaker:
+        enabled: true
+      client:
+        config:
+          default:
+            connectTimeout: 3000
+            readTimeout: 8000
 mybatis-plus:
   configuration:
     map-underscore-to-camel-case: true

@@ -85,10 +85,11 @@ public class MerchantTradeController {
   @PostMapping("/{orderId}/ship")
   public ApiResponse<Order> ship(
       @RequestHeader(ServiceConstants.HEADER_USER_ID) Long userId,
+      @RequestHeader(ServiceConstants.HEADER_IDEMPOTENT_KEY) String idempotentKey,
       @PathVariable Long orderId,
       @Valid @RequestBody ShipOrderRequest request) {
     Long shopId = requireShopId(userId);
-    return ApiResponse.ok(tradeOrderService.merchantShip(shopId, orderId, request));
+    return ApiResponse.ok(tradeOrderService.merchantShip(shopId, orderId, request, idempotentKey));
   }
 
   private Long requireShopId(Long userId) {

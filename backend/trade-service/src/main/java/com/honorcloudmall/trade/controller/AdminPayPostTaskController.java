@@ -32,4 +32,9 @@ public class AdminPayPostTaskController {
     payPostTaskService.manualRetry(id);
     return ApiResponse.ok();
   }
+
+  @PostMapping("/retry-dead")
+  public ApiResponse<Integer> retryAllDead() {
+    return ApiResponse.ok(payPostTaskService.retryAllDead());
+  }
 }

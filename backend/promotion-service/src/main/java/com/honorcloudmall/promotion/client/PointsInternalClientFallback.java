@@ -1,0 +1,14 @@
+package com.honorcloudmall.promotion.client;
+
+import com.honorcloudmall.common.core.exception.ErrorCodes;
+import com.honorcloudmall.common.core.result.ApiResponse;
+import java.util.Map;
+import org.springframework.stereotype.Component;
+
+@Component
+public class PointsInternalClientFallback implements PointsInternalClient {
+  @Override
+  public ApiResponse<Void> spend(Map<String, Object> body) {
+    return ApiResponse.fail(ErrorCodes.INTERNAL, "积分服务暂不可用");
+  }
+}

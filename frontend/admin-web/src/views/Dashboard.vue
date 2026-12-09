@@ -10,6 +10,13 @@
         <el-statistic title="低库存 SKU (<10)" :value="lowStockCount" />
         <router-link to="/inventory?tab=low" style="font-size:12px">查看低库存明细 →</router-link>
       </el-col>
+      <el-col v-if="robustness" :span="6">
+        <el-statistic title="Outbox 死信" :value="robustness.outboxDead" />
+        <router-link to="/outbox" style="font-size:12px">运维补偿 →</router-link>
+      </el-col>
+      <el-col v-if="robustness" :span="6">
+        <el-statistic title="支付补偿 DEAD" :value="robustness.payPostDead" />
+      </el-col>
     </el-row>
     <el-card v-if="health" style="margin-top:16px">
       <template #header>微服务健康（网关聚合）</template>
@@ -32,16 +39,19 @@ import http from '../api'
 const stats = reactive({ orderCount: 0, createdCount: 0, paidCount: 0, shippedCount: 0, completedCount: 0 })
 const lowStockCount = ref(0)
 const health = ref(null)
+const robustness = ref(null)
 
 onMounted(async () => {
   const token = localStorage.getItem('admin_token')
-  const [data, low, healthRes] = await Promise.all([
+  const [data, low, healthRes, robust] = await Promise.all([
     http.get('/trade/admin/stats'),
     http.get('/inventory/admin/low-stock/count', { params: { threshold: 10 } }),
-    fetch('/api/admin/health', { headers: token ? { Authorization: `Bearer ${token}` } : {} }).then((r) => r.json())
+    fetch('/api/admin/health', { headers: token ? { Authorization: `Bearer ${token}` } : {} }).then((r) => r.json()),
+    http.get('/trade/admin/robustness-stats').catch(() => null)
   ])
   Object.assign(stats, data)
   lowStockCount.value = low || 0
   health.value = healthRes && !healthRes.code ? healthRes : null
+  robustness.value = robust
 })
 </script>

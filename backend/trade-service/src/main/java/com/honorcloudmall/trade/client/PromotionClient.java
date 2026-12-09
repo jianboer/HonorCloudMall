@@ -7,7 +7,7 @@ import org.springframework.cloud.openfeign.FeignClient;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 
-@FeignClient(name = "promotion-service")
+@FeignClient(name = "promotion-service", fallback = PromotionClientFallback.class)
 public interface PromotionClient {
   @PostMapping("/api/promotions/coupons/internal/apply")
   ApiResponse<ApplyCouponRemoteResponse> apply(@RequestBody ApplyCouponRemoteRequest request);

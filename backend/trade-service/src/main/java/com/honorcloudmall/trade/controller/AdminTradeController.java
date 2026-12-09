@@ -8,7 +8,9 @@ import com.honorcloudmall.trade.domain.InvoiceRecord;
 import com.honorcloudmall.trade.domain.Order;
 import com.honorcloudmall.trade.service.InvoiceService;
 import com.honorcloudmall.trade.dto.ShipOrderRequest;
+import com.honorcloudmall.trade.dto.RobustnessStatsDto;
 import com.honorcloudmall.trade.dto.TradeStatsDto;
+import org.springframework.web.bind.annotation.RequestHeader;
 import com.honorcloudmall.trade.service.TradeOrderService;
 import jakarta.validation.Valid;
 import java.nio.charset.StandardCharsets;
@@ -61,8 +63,16 @@ public class AdminTradeController {
   }
 
   @PostMapping("/orders/{orderId}/ship")
-  public ApiResponse<Order> ship(@PathVariable Long orderId, @Valid @RequestBody ShipOrderRequest request) {
-    return ApiResponse.ok(tradeOrderService.adminShip(orderId, request));
+  public ApiResponse<Order> ship(
+      @PathVariable Long orderId,
+      @RequestHeader(ServiceConstants.HEADER_IDEMPOTENT_KEY) String idempotentKey,
+      @Valid @RequestBody ShipOrderRequest request) {
+    return ApiResponse.ok(tradeOrderService.adminShip(orderId, request, idempotentKey));
+  }
+
+  @GetMapping("/robustness-stats")
+  public ApiResponse<RobustnessStatsDto> robustnessStats() {
+    return ApiResponse.ok(tradeOrderService.robustnessStats());
   }
 
   @GetMapping("/stats")

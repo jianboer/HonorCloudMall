@@ -8,6 +8,7 @@ import com.honorcloudmall.common.core.id.SnowflakeIdGenerator;
 import com.honorcloudmall.common.core.result.ApiResponse;
 import com.honorcloudmall.common.mq.MqTopics;
 import com.honorcloudmall.common.redis.IdempotentService;
+import com.honorcloudmall.common.redis.RedisLockService;
 import com.honorcloudmall.trade.client.IdentityClient;
 import com.honorcloudmall.trade.client.InventoryClient;
 import com.honorcloudmall.trade.client.ProductClient;
@@ -40,6 +41,7 @@ import com.honorcloudmall.trade.dto.LogisticsTraceDto;
 import com.honorcloudmall.trade.dto.MerchantStatsDto;
 import com.honorcloudmall.trade.dto.OrderDetailDto;
 import com.honorcloudmall.trade.dto.ShipOrderRequest;
+import com.honorcloudmall.trade.dto.RobustnessStatsDto;
 import com.honorcloudmall.trade.dto.TradeStatsDto;
 import com.honorcloudmall.trade.mapper.CartItemMapper;
 import com.honorcloudmall.trade.mapper.OrderFulfillmentMapper;
@@ -88,6 +90,7 @@ public class TradeOrderService {
   private final PaymentRecordMapper paymentRecordMapper;
   private final InvoiceService invoiceService;
   private final PayPostTaskService payPostTaskService;
+  private final RedisLockService redisLockService;
 
   public TradeOrderService(
       CartItemMapper cartItemMapper,
@@ -106,7 +109,8 @@ public class TradeOrderService {
       WalletClient walletClient,
       PaymentRecordMapper paymentRecordMapper,
       InvoiceService invoiceService,
-      PayPostTaskService payPostTaskService) {
+      PayPostTaskService payPostTaskService,
+      RedisLockService redisLockService) {
     this.cartItemMapper = cartItemMapper;
     this.orderMapper = orderMapper;
     this.orderItemMapper = orderItemMapper;
@@ -124,6 +128,7 @@ public class TradeOrderService {
     this.paymentRecordMapper = paymentRecordMapper;
     this.invoiceService = invoiceService;
     this.payPostTaskService = payPostTaskService;
+    this.redisLockService = redisLockService;
   }
 
   public void addCart(Long userId, Long skuId, int quantity) {
@@ -225,6 +230,12 @@ public class TradeOrderService {
         throw new BusinessException(ErrorCodes.CONFLICT, "请勿重复提交订单");
       }
     }
+    String createLockKey = "trade:create-lock:" + userId;
+    String createLockToken = redisLockService.tryLock(createLockKey, Duration.ofSeconds(45));
+    if (createLockToken == null) {
+      throw new BusinessException(ErrorCodes.CONFLICT, "正在创建订单，请稍候");
+    }
+    try {
     if (request == null) {
       request = new CreateOrderRequest(null, null, null, null, null, null);
     }
@@ -338,7 +349,11 @@ public class TradeOrderService {
       used.put("userId", userId);
       used.put("code", coupon);
       used.put("orderNo", order.getOrderNo());
-      unwrap(promotionClient.markCouponUsed(used), "优惠券核销失败");
+      try {
+        unwrap(promotionClient.markCouponUsed(used), "优惠券核销失败");
+      } catch (RuntimeException ex) {
+        payPostTaskService.enqueueCouponMark(order.getId(), userId, coupon, ex.getMessage());
+      }
     }
     cartItemMapper.delete(new LambdaQueryWrapper<CartItem>().eq(CartItem::getUserId, userId));
     OrderDetailDto result = new OrderDetailDto(order, pendingItems);
@@ -346,6 +361,9 @@ public class TradeOrderService {
       idempotentService.storeResult(idemScope, idempotentKey, String.valueOf(order.getId()), idemTtl);
     }
     return result;
+    } finally {
+      redisLockService.unlock(createLockKey, createLockToken);
+    }
   }
 
   @Transactional
@@ -371,6 +389,7 @@ public class TradeOrderService {
 
   @Transactional
   public Order payByOrderNo(String orderNo, String idempotentKey) {
+    requireIdempotentKey(idempotentKey, "支付回调");
     if (!idempotentService.accept("trade:paycb", idempotentKey, Duration.ofHours(24))) {
       throw new BusinessException(ErrorCodes.CONFLICT, "支付回调重复");
     }
@@ -432,7 +451,11 @@ public class TradeOrderService {
       }
     }
     recordPayment(order, channel);
-    invoiceService.createPendingIfNeeded(order);
+    try {
+      invoiceService.createPendingIfNeeded(order);
+    } catch (RuntimeException ex) {
+      payPostTaskService.enqueueInvoicePending(order.getId(), ex.getMessage());
+    }
     enqueueOrderPaid(order.getOrderNo());
     notifyUser(userId, "支付成功", "订单 " + order.getOrderNo() + " 已支付，等待商家发货");
     return order;
@@ -583,7 +606,11 @@ public class TradeOrderService {
   }
 
   @Transactional
-  public Order adminShip(Long orderId, ShipOrderRequest request) {
+  public Order adminShip(Long orderId, ShipOrderRequest request, String idempotentKey) {
+    requireIdempotentKey(idempotentKey, "发货");
+    if (!idempotentService.accept("trade:ship:admin:" + orderId, idempotentKey, Duration.ofDays(7))) {
+      throw new BusinessException(ErrorCodes.CONFLICT, "发货请求重复");
+    }
     Order order = orderMapper.selectById(orderId);
     if (order == null) {
       throw new BusinessException(ErrorCodes.NOT_FOUND, "订单不存在");
@@ -651,7 +678,11 @@ public class TradeOrderService {
   }
 
   @Transactional
-  public Order merchantShip(Long shopId, Long orderId, ShipOrderRequest request) {
+  public Order merchantShip(Long shopId, Long orderId, ShipOrderRequest request, String idempotentKey) {
+    requireIdempotentKey(idempotentKey, "发货");
+    if (!idempotentService.accept("trade:ship:m:" + shopId + ":" + orderId, idempotentKey, Duration.ofDays(7))) {
+      throw new BusinessException(ErrorCodes.CONFLICT, "发货请求重复");
+    }
     Order order = orderMapper.selectById(orderId);
     if (order == null) {
       throw new BusinessException(ErrorCodes.NOT_FOUND, "订单不存在");
@@ -808,6 +839,31 @@ public class TradeOrderService {
     logStatus(order.getId(), from, OrderStatus.REFUNDED, "aftersale",
         (full ? "全额" : "部分") + "退款 " + target);
     notifyUser(order.getUserId(), "退款完成", "订单 " + orderNo + " 退款已处理");
+  }
+
+  public RobustnessStatsDto robustnessStats() {
+    return new RobustnessStatsDto(
+        countOutboxStatus("PENDING"),
+        countOutboxStatus("DEAD"),
+        payPostTaskService.countByStatus(PayPostTaskService.STATUS_PENDING),
+        payPostTaskService.countByStatus(PayPostTaskService.STATUS_DEAD));
+  }
+
+  public int retryAllDeadOutbox() {
+    List<OutboxMessage> dead = outboxMapper.selectList(new LambdaQueryWrapper<OutboxMessage>()
+        .eq(OutboxMessage::getStatus, "DEAD")
+        .orderByAsc(OutboxMessage::getId)
+        .last("LIMIT 200"));
+    for (OutboxMessage msg : dead) {
+      resendOutbox(msg.getId());
+    }
+    return dead.size();
+  }
+
+  private long countOutboxStatus(String status) {
+    Long c = outboxMapper.selectCount(new LambdaQueryWrapper<OutboxMessage>()
+        .eq(OutboxMessage::getStatus, status));
+    return c == null ? 0 : c;
   }
 
   public List<OutboxMessage> listDeadOutbox() {

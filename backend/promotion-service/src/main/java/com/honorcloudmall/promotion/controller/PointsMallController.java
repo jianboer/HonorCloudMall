@@ -1,5 +1,7 @@
 package com.honorcloudmall.promotion.controller;
 
+import static com.honorcloudmall.common.core.constants.ServiceConstants.HEADER_IDEMPOTENT_KEY;
+
 import com.honorcloudmall.common.core.constants.ServiceConstants;
 import com.honorcloudmall.common.core.result.ApiResponse;
 import com.honorcloudmall.promotion.domain.PointsRedeemItem;
@@ -29,8 +31,9 @@ public class PointsMallController {
   @PostMapping("/items/{id}/redeem")
   public ApiResponse<Void> redeem(
       @RequestHeader(ServiceConstants.HEADER_USER_ID) Long userId,
+      @RequestHeader(HEADER_IDEMPOTENT_KEY) String idempotentKey,
       @PathVariable Long id) {
-    pointsMallService.redeem(userId, id);
+    pointsMallService.redeem(userId, id, idempotentKey);
     return ApiResponse.ok();
   }
 }

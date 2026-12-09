@@ -1,6 +1,10 @@
 import axios from 'axios'
 
 const http = axios.create({ baseURL: '/api' })
+
+export function newIdempotentKey() {
+  return crypto.randomUUID()
+}
 const TOKEN_KEY = 'merchant_token'
 const REFRESH_KEY = 'merchant_refresh_token'
 

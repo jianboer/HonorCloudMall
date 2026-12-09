@@ -1,6 +1,10 @@
 package com.honorcloudmall.gateway.filter;
 
+import com.honorcloudmall.common.core.constants.ServiceConstants;
 import com.honorcloudmall.common.redis.RateLimitService;
+import com.honorcloudmall.common.security.JwtProperties;
+import com.honorcloudmall.common.security.JwtUtils;
+import io.jsonwebtoken.Claims;
 import java.time.Duration;
 import org.springframework.cloud.gateway.filter.GatewayFilterChain;
 import org.springframework.cloud.gateway.filter.GlobalFilter;
@@ -14,9 +18,11 @@ import reactor.core.publisher.Mono;
 @Component
 public class RateLimitGlobalFilter implements GlobalFilter, Ordered {
   private final RateLimitService rateLimitService;
+  private final JwtProperties jwtProperties;
 
-  public RateLimitGlobalFilter(RateLimitService rateLimitService) {
+  public RateLimitGlobalFilter(RateLimitService rateLimitService, JwtProperties jwtProperties) {
     this.rateLimitService = rateLimitService;
+    this.jwtProperties = jwtProperties;
   }
 
   @Override
@@ -24,6 +30,17 @@ public class RateLimitGlobalFilter implements GlobalFilter, Ordered {
     String path = exchange.getRequest().getURI().getPath();
     String ip = clientIp(exchange);
     HttpMethod method = exchange.getRequest().getMethod();
+
+    if (path.startsWith("/api/")) {
+      if (!rateLimitService.allow("gw:api:" + ip, 400, Duration.ofMinutes(1))) {
+        return tooMany(exchange);
+      }
+      String userId = userIdFromJwt(exchange);
+      if (userId != null
+          && !rateLimitService.allow("gw:user:" + userId, 800, Duration.ofMinutes(1))) {
+        return tooMany(exchange);
+      }
+    }
 
     if ("/api/auth/login".equals(path) && HttpMethod.POST.equals(method)) {
       if (!rateLimitService.allow("gw:login:" + ip, 30, Duration.ofMinutes(1))) {
@@ -46,6 +63,20 @@ public class RateLimitGlobalFilter implements GlobalFilter, Ordered {
     }
 
     return chain.filter(exchange);
+  }
+
+  private String userIdFromJwt(ServerWebExchange exchange) {
+    String auth = exchange.getRequest().getHeaders().getFirst(ServiceConstants.HEADER_AUTHORIZATION);
+    if (auth == null || !auth.startsWith(ServiceConstants.BEARER_PREFIX)) {
+      return null;
+    }
+    try {
+      Claims claims = JwtUtils.parse(jwtProperties, auth.substring(ServiceConstants.BEARER_PREFIX.length()));
+      Object sub = claims.getSubject();
+      return sub != null ? sub.toString() : null;
+    } catch (Exception ignored) {
+      return null;
+    }
   }
 
   private static String clientIp(ServerWebExchange exchange) {

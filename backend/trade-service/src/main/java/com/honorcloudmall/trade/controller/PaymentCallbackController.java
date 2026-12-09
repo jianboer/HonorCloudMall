@@ -24,7 +24,7 @@ public class PaymentCallbackController {
   /** 模拟支付渠道异步回调（演示幂等）。 */
   @PostMapping("/mock/callback")
   public ApiResponse<Order> mockCallback(
-      @RequestHeader(value = HEADER_IDEMPOTENT_KEY, required = false) String idempotentKey,
+      @RequestHeader(HEADER_IDEMPOTENT_KEY) String idempotentKey,
       @RequestBody Map<String, String> body) {
     String orderNo = body.get("orderNo");
     return ApiResponse.ok(tradeOrderService.payByOrderNo(orderNo, idempotentKey));

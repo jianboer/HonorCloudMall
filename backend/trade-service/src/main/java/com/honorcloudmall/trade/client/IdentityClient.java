@@ -12,7 +12,7 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestHeader;
 
-@FeignClient(name = "identity-service")
+@FeignClient(name = "identity-service", contextId = "tradeIdentityClient", fallback = IdentityClientFallback.class)
 public interface IdentityClient {
   @GetMapping("/api/users/addresses")
   ApiResponse<List<RemoteAddress>> listAddresses(@RequestHeader(ServiceConstants.HEADER_USER_ID) Long userId);
