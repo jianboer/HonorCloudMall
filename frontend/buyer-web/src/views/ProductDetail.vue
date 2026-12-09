@@ -87,7 +87,7 @@ import { useRoute, useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import http, { newIdempotentKey } from '../api'
 import ProductCard from '../components/ProductCard.vue'
-import { getCompareIds, isInCompare, toggleCompare } from '../utils/compare'
+import { isInCompare, toggleCompare } from '../utils/compare'
 
 const route = useRoute()
 const router = useRouter()
