@@ -32,6 +32,7 @@
           <el-menu-item index="/cart">购物车</el-menu-item>
           <el-menu-item index="/orders">订单</el-menu-item>
           <el-menu-item index="/seckill">秒杀</el-menu-item>
+          <el-menu-item index="/group-buy">拼团</el-menu-item>
           <el-menu-item index="/coupons">领券</el-menu-item>
           <el-menu-item index="/compare">对比</el-menu-item>
           <el-menu-item index="/service">客服</el-menu-item>

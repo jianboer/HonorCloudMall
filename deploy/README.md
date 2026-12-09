@@ -33,7 +33,7 @@ chmod +x scripts/start-infra.sh scripts/start-backend.sh
 
 **已有旧库时**：按版本顺序执行增量脚本（仅需执行你当前库尚未包含的版本）：
 
-`migrate-v0.3.sql` → … → [migrate-v1.4.sql](mysql/migrate-v1.4.sql)（RBAC）→ [migrate-v1.5.sql](mysql/migrate-v1.5.sql)（`sku_stock.version` 乐观锁字段）。
+`migrate-v0.3.sql` → … → [migrate-v1.4.sql](mysql/migrate-v1.4.sql)（RBAC）→ [migrate-v1.5.sql](mysql/migrate-v1.5.sql)（`sku_stock.version` 乐观锁字段）→ [migrate-v1.6.sql](mysql/migrate-v1.6.sql)（商品提醒 `user_product_alerts`、拼团表）。
 
 全新环境只需 `init.sql`，已合并至 v0.8 结构。
 

@@ -78,6 +78,9 @@
 | POST | `/api/products/upload` | 本地上传（multipart `file`）→ 返回 `/uploads/...` |
 | GET | `/api/products/search/history` | 登录用户搜索历史 |
 | GET | `/api/products/footprints` | 浏览足迹（商品列表） |
+| GET | `/api/products/alerts/mine` | 我的到货/降价提醒 |
+| POST | `/api/products/alerts/{productId}` | 订阅 body `{ alertType: ARRIVAL\|PRICE_DROP, targetPrice? }` |
+| DELETE | `/api/products/alerts/{productId}/{alertType}` | 取消提醒 |
 
 ## 店铺社交
 
@@ -103,6 +106,11 @@
 | POST | `/api/promotions/seckill/admin/save` | 管理端发布秒杀 |
 | GET | `/api/promotions/full-reduction/rules` | 满减规则（公开） |
 | POST | `/api/promotions/full-reduction/admin/save` | 管理端新增满减 |
+| GET | `/api/promotions/group-buy/ongoing` | 进行中拼团（公开） |
+| GET | `/api/promotions/group-buy/teams/code/{shareCode}` | 分享口令查团（公开） |
+| POST | `/api/promotions/group-buy/activities/{id}/open` | 开团 |
+| POST | `/api/promotions/group-buy/teams/{teamId}/join` | 参团 |
+| POST | `/api/trade/orders/group-buy` | 成团后下单 body `{ teamId, addressId }` |
 
 ## 交易（买家）
 
@@ -111,6 +119,7 @@
 | POST/PUT/DELETE/GET | `/api/trade/cart` | 购物车 CRUD |
 | GET | `/api/trade/cart/details` | 明细（含 `valid` / `invalidReason`） |
 | GET | `/api/trade/cart/count` | 件数 |
+| POST | `/api/trade/cart/preview` | 运费试算（body 同下单，含 `skuIds` 部分结算） |
 | POST | `/api/trade/orders` | 下单：body `{ couponCode, addressId, remark, pointsToUse, invoiceTitle, invoiceTaxNo }` |
 | POST | `/api/trade/orders/direct` | 立即购买 body `{ skuId, quantity, ... }` |
 | POST | `/api/trade/orders/{id}/pay` | 支付；query `payChannel=MOCK\|WALLET` |

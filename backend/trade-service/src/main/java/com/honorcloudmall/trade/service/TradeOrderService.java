@@ -41,7 +41,10 @@ import com.honorcloudmall.trade.dto.LogisticsNodeDto;
 import com.honorcloudmall.trade.dto.LogisticsTraceDto;
 import com.honorcloudmall.trade.dto.MerchantStatsDto;
 import com.honorcloudmall.trade.dto.OrderDetailDto;
+import com.honorcloudmall.trade.dto.OrderPreviewDto;
+import com.honorcloudmall.trade.dto.GroupBuyOrderRequest;
 import com.honorcloudmall.trade.dto.SeckillOrderRequest;
+import com.honorcloudmall.trade.client.dto.GroupBuyOrderContext;
 import com.honorcloudmall.trade.dto.ShipOrderRequest;
 import com.honorcloudmall.trade.dto.RobustnessStatsDto;
 import com.honorcloudmall.trade.dto.TradeStatsDto;
@@ -205,6 +208,71 @@ public class TradeOrderService {
       }
     }
     return lines;
+  }
+
+  /** 结算试算（运费/满减/券/积分），与下单逻辑一致但不落库 */
+  public OrderPreviewDto previewOrder(Long userId, CreateOrderRequest request) {
+    if (request == null) {
+      request = new CreateOrderRequest(null, null, null, null, null, null, null);
+    }
+    List<CartLineDto> details = cartDetails(userId);
+    if (request.skuIds() != null && !request.skuIds().isEmpty()) {
+      Set<Long> picked = new HashSet<>(request.skuIds());
+      details = details.stream().filter(d -> picked.contains(d.skuId())).toList();
+    }
+    if (details.isEmpty()) {
+      throw new BusinessException(ErrorCodes.BAD_REQUEST, "请选择要结算的商品");
+    }
+    for (CartLineDto line : details) {
+      if (!line.valid()) {
+        throw new BusinessException(ErrorCodes.BAD_REQUEST, "购物车存在失效商品：" + line.invalidReason());
+      }
+    }
+    BigDecimal goodsTotal = BigDecimal.ZERO;
+    Set<Long> shopIds = new HashSet<>();
+    for (CartLineDto line : details) {
+      RemoteSku sku = unwrap(productClient.getSku(line.skuId()), "商品服务不可用");
+      RemoteStock stock = unwrap(inventoryClient.getStock(line.skuId()), "库存服务不可用");
+      if (stock.getAvailable() < line.quantity()) {
+        throw new BusinessException(ErrorCodes.CONFLICT, "SKU " + line.skuId() + " 库存不足");
+      }
+      RemoteProductDetail product = unwrap(productClient.getProduct(sku.getProductId()), "商品信息不可用");
+      goodsTotal = goodsTotal.add(sku.getPrice().multiply(BigDecimal.valueOf(line.quantity())));
+      if (product.getShopId() != null) {
+        shopIds.add(product.getShopId());
+      }
+    }
+    BigDecimal couponDiscount = BigDecimal.ZERO;
+    if (request.couponCode() != null && !request.couponCode().isBlank()) {
+      ApplyCouponRemoteResponse applied = unwrap(promotionClient.apply(
+          new ApplyCouponRemoteRequest(userId, request.couponCode(), goodsTotal)), "促销服务不可用");
+      couponDiscount = applied.getDiscountAmount() != null ? applied.getDiscountAmount() : BigDecimal.ZERO;
+    }
+    BigDecimal afterCoupon = goodsTotal.subtract(couponDiscount).max(BigDecimal.ZERO);
+    Map<String, Object> frReq = new HashMap<>();
+    frReq.put("orderAmount", afterCoupon);
+    BigDecimal fullReductionDiscount = unwrap(promotionClient.applyFullReduction(frReq), "满减服务不可用");
+    if (fullReductionDiscount == null) {
+      fullReductionDiscount = BigDecimal.ZERO;
+    }
+    BigDecimal goodsPay = afterCoupon.subtract(fullReductionDiscount).max(BigDecimal.ZERO);
+    boolean freeShipping = goodsPay.compareTo(FREE_SHIPPING_THRESHOLD) >= 0;
+    BigDecimal shippingFee = freeShipping
+        ? BigDecimal.ZERO
+        : SHIPPING_PER_SHOP.multiply(BigDecimal.valueOf(Math.max(shopIds.size(), 1)));
+    int pointsToUse = request.pointsToUse() != null ? Math.max(0, request.pointsToUse()) : 0;
+    BigDecimal beforePoints = goodsPay.add(shippingFee);
+    BigDecimal maxPointsDiscount = beforePoints.multiply(new BigDecimal("0.5"));
+    BigDecimal pointsDiscount = BigDecimal.valueOf(pointsToUse)
+        .divide(BigDecimal.valueOf(POINTS_PER_YUAN), 2, RoundingMode.DOWN);
+    if (pointsDiscount.compareTo(maxPointsDiscount) > 0) {
+      pointsToUse = maxPointsDiscount.multiply(BigDecimal.valueOf(POINTS_PER_YUAN)).intValue();
+      pointsDiscount = BigDecimal.valueOf(pointsToUse).divide(BigDecimal.valueOf(POINTS_PER_YUAN), 2, RoundingMode.DOWN);
+    }
+    BigDecimal payAmount = beforePoints.subtract(pointsDiscount).max(BigDecimal.ZERO);
+    return new OrderPreviewDto(
+        goodsTotal, couponDiscount, fullReductionDiscount, shippingFee, pointsDiscount, payAmount,
+        freeShipping, shopIds.size());
   }
 
   @Transactional
@@ -461,6 +529,77 @@ public class TradeOrderService {
     OrderDetailDto result = new OrderDetailDto(order, List.of(item));
     idempotentService.storeResult(idemScope, idempotentKey, String.valueOf(order.getId()), idemTtl);
     notifyUser(userId, "秒杀订单已创建", "订单 " + order.getOrderNo() + " 请在 30 分钟内完成支付");
+    return result;
+  }
+
+  @Transactional
+  public OrderDetailDto createGroupBuyOrder(Long userId, GroupBuyOrderRequest request, String idempotentKey) {
+    requireIdempotentKey(idempotentKey, "拼团下单");
+    if (request == null || request.teamId() == null) {
+      throw new BusinessException(ErrorCodes.BAD_REQUEST, "拼团参数无效");
+    }
+    String idemScope = "trade:group:" + userId;
+    Duration idemTtl = Duration.ofHours(24);
+    if (!idempotentService.accept(idemScope, idempotentKey, idemTtl)) {
+      String cached = idempotentService.getStoredResult(idemScope, idempotentKey);
+      if (cached != null) {
+        Order order = orderMapper.selectById(Long.valueOf(cached));
+        if (order != null) {
+          return new OrderDetailDto(order, orderItems(order.getId()));
+        }
+      }
+      throw new BusinessException(ErrorCodes.CONFLICT, "请勿重复提交拼团订单");
+    }
+    Map<String, Object> consumeBody = new HashMap<>();
+    consumeBody.put("userId", userId);
+    consumeBody.put("teamId", request.teamId());
+    GroupBuyOrderContext ctx = unwrap(promotionClient.consumeGroupBuy(consumeBody), "拼团未成团或您未参团");
+    RemoteSku sku = unwrap(productClient.getSku(ctx.getSkuId()), "商品服务不可用");
+    RemoteStock stock = unwrap(inventoryClient.getStock(ctx.getSkuId()), "库存服务不可用");
+    if (stock.getAvailable() < 1) {
+      throw new BusinessException(ErrorCodes.CONFLICT, "商品库存不足");
+    }
+    RemoteProductDetail product = unwrap(productClient.getProduct(sku.getProductId()), "商品信息不可用");
+    BigDecimal linePrice = ctx.getGroupPrice();
+    BigDecimal shippingFee = linePrice.compareTo(FREE_SHIPPING_THRESHOLD) >= 0
+        ? BigDecimal.ZERO
+        : SHIPPING_PER_SHOP;
+
+    Order order = new Order();
+    order.setOrderNo(SnowflakeIdGenerator.nextOrderNo());
+    order.setUserId(userId);
+    order.setTotalAmount(linePrice);
+    order.setDiscountAmount(BigDecimal.ZERO);
+    order.setPayAmount(linePrice.add(shippingFee));
+    order.setShippingFee(shippingFee);
+    order.setPointsUsed(0);
+    order.setStatus(OrderStatus.CREATED);
+    order.setRemark(request.remark() != null ? request.remark() : "GROUP:" + ctx.getTeamId());
+    order.setExpireAt(LocalDateTime.now().plusMinutes(ORDER_EXPIRE_MINUTES));
+    applyAddress(order, userId, request.addressId());
+    orderMapper.insert(order);
+    logStatus(order.getId(), null, OrderStatus.CREATED, "buyer", "创建拼团订单");
+
+    OrderItem item = new OrderItem();
+    item.setOrderId(order.getId());
+    item.setSkuId(ctx.getSkuId());
+    item.setProductName(product.getName());
+    item.setSkuName(sku.getSkuName() != null ? sku.getSkuName() : ctx.getTitle());
+    item.setPrice(linePrice);
+    item.setQuantity(1);
+    item.setShopId(product.getShopId());
+    orderItemMapper.insert(item);
+
+    if (product.getShopId() != null) {
+      OrderFulfillment ff = new OrderFulfillment();
+      ff.setOrderId(order.getId());
+      ff.setShopId(product.getShopId());
+      ff.setStatus("WAIT_SHIP");
+      fulfillmentMapper.insert(ff);
+    }
+    OrderDetailDto result = new OrderDetailDto(order, List.of(item));
+    idempotentService.storeResult(idemScope, idempotentKey, String.valueOf(order.getId()), idemTtl);
+    notifyUser(userId, "拼团订单已创建", "订单 " + order.getOrderNo() + " 请尽快支付拼团价");
     return result;
   }
 

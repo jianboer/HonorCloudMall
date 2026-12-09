@@ -83,7 +83,8 @@ const links = [
   { path: '/shop-follows', label: '店铺关注', icon: '店' },
   { path: '/compare', label: '商品对比', icon: '比' },
   { path: '/service', label: '客户服务', icon: '服' },
-  { path: '/notifications', label: '消息', icon: '✉' }
+  { path: '/notifications', label: '消息', icon: '✉' },
+  { path: '/product-alerts', label: '到货降价', icon: '铃' }
 ]
 
 const avatarLetter = computed(() => {

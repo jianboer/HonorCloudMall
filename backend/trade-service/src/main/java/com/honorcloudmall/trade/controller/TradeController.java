@@ -16,9 +16,11 @@ import com.honorcloudmall.trade.dto.CartLineDto;
 import com.honorcloudmall.trade.dto.CartUpdateRequest;
 import com.honorcloudmall.trade.dto.CreateOrderRequest;
 import com.honorcloudmall.trade.dto.DirectOrderRequest;
+import com.honorcloudmall.trade.dto.GroupBuyOrderRequest;
 import com.honorcloudmall.trade.dto.SeckillOrderRequest;
 import com.honorcloudmall.trade.dto.LogisticsTraceDto;
 import com.honorcloudmall.trade.dto.OrderDetailDto;
+import com.honorcloudmall.trade.dto.OrderPreviewDto;
 import com.honorcloudmall.trade.service.TradeOrderService;
 import jakarta.validation.Valid;
 import java.util.List;
@@ -99,12 +101,27 @@ public class TradeController {
     return ApiResponse.ok(tradeOrderService.createDirect(userId, request, idempotentKey));
   }
 
+  @PostMapping("/orders/group-buy")
+  public ApiResponse<OrderDetailDto> groupBuyOrder(
+      @RequestHeader(ServiceConstants.HEADER_USER_ID) Long userId,
+      @RequestHeader(value = HEADER_IDEMPOTENT_KEY, required = false) String idempotentKey,
+      @RequestBody GroupBuyOrderRequest request) {
+    return ApiResponse.ok(tradeOrderService.createGroupBuyOrder(userId, request, idempotentKey));
+  }
+
   @PostMapping("/orders/seckill")
   public ApiResponse<OrderDetailDto> seckillOrder(
       @RequestHeader(ServiceConstants.HEADER_USER_ID) Long userId,
       @RequestHeader(value = HEADER_IDEMPOTENT_KEY, required = false) String idempotentKey,
       @Valid @RequestBody SeckillOrderRequest request) {
     return ApiResponse.ok(tradeOrderService.createSeckillOrder(userId, request, idempotentKey));
+  }
+
+  @PostMapping("/cart/preview")
+  public ApiResponse<OrderPreviewDto> previewCart(
+      @RequestHeader(ServiceConstants.HEADER_USER_ID) Long userId,
+      @RequestBody(required = false) CreateOrderRequest request) {
+    return ApiResponse.ok(tradeOrderService.previewOrder(userId, request));
   }
 
   @PostMapping("/orders")

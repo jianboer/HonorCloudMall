@@ -105,6 +105,12 @@ public class JwtAuthGlobalFilter implements GlobalFilter, Ordered {
     if (path.startsWith("/api/promotions/seckill/ongoing")) {
       return true;
     }
+    if (path.startsWith("/api/promotions/group-buy/ongoing")) {
+      return true;
+    }
+    if (path.startsWith("/api/promotions/group-buy/teams/code/")) {
+      return true;
+    }
     if (path.startsWith("/api/promotions/full-reduction/rules")) {
       return true;
     }
@@ -117,6 +123,7 @@ public class JwtAuthGlobalFilter implements GlobalFilter, Ordered {
   private static boolean requiresProductAuth(String path) {
     return path.startsWith("/api/products/search/history")
         || path.startsWith("/api/products/footprints")
+        || path.startsWith("/api/products/alerts")
         || path.contains("/admin/");
   }
 

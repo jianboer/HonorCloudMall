@@ -59,7 +59,16 @@
         <el-card class="settle-card" shadow="never">
           <template #header>结算信息</template>
           <div class="summary-row"><span>已选商品金额</span><span>¥{{ goodsAmount.toFixed(2) }}</span></div>
-          <div v-if="couponPreview" class="summary-row discount">
+          <div v-if="preview && Number(preview.couponDiscount) > 0" class="summary-row discount">
+            <span>优惠券</span><span>-¥{{ preview.couponDiscount }}</span>
+          </div>
+          <div v-if="preview && Number(preview.fullReductionDiscount) > 0" class="summary-row discount">
+            <span>满减</span><span>-¥{{ preview.fullReductionDiscount }}</span>
+          </div>
+          <div v-if="preview && Number(preview.pointsDiscount) > 0" class="summary-row discount">
+            <span>积分抵现</span><span>-¥{{ preview.pointsDiscount }}</span>
+          </div>
+          <div v-else-if="couponPreview && !preview" class="summary-row discount">
             <span>优惠券</span><span>-¥{{ couponPreview.discountAmount }}</span>
           </div>
           <div class="summary-row hint-row" v-if="fullReductionRules.length">
@@ -70,9 +79,13 @@
               </el-tag>
             </span>
           </div>
-          <div class="summary-row"><span>运费</span><span>{{ shippingHint }}</span></div>
+          <div class="summary-row">
+            <span>运费</span>
+            <span>{{ shippingHint }}</span>
+          </div>
           <el-divider />
           <div class="summary-row total"><span>预估应付</span><span class="pay">¥{{ estimatedPay.toFixed(2) }}</span></div>
+          <p v-if="previewLoading" class="preview-hint">正在试算运费…</p>
 
           <el-select v-model="addressId" placeholder="收货地址" style="width:100%;margin-bottom:10px" clearable>
             <el-option v-for="a in addresses" :key="a.id" :label="a.receiverName + ' ' + a.detail" :value="a.id" />
@@ -117,6 +130,8 @@
 
 <script setup>
 import { computed, nextTick, onMounted, ref, watch } from 'vue'
+
+let previewTimer = null
 import { useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import http, { newIdempotentKey } from '../api'
@@ -139,6 +154,8 @@ const fullReductionRules = ref([])
 const tableRef = ref(null)
 const selectedRows = ref([])
 const selectAllValid = ref(false)
+const preview = ref(null)
+const previewLoading = ref(false)
 
 const FREE_SHIP = 99
 
@@ -155,10 +172,19 @@ const checkoutDisabled = computed(() => {
   if (!selectedRows.value.length) return true
   return selectedRows.value.some((r) => !r.valid)
 })
-const shippingHint = computed(() =>
-  goodsAmount.value >= FREE_SHIP ? '满99包邮 · ¥0' : `未满99 · 以订单为准`
-)
+const shippingHint = computed(() => {
+  if (preview.value != null) {
+    const fee = Number(preview.value.shippingFee || 0)
+    return preview.value.freeShipping
+      ? `满99包邮 · ¥${fee.toFixed(2)}`
+      : `按店铺计费 · ¥${fee.toFixed(2)}`
+  }
+  return goodsAmount.value >= FREE_SHIP ? '满99包邮 · 试算中' : '未满99 · 试算中'
+})
 const estimatedPay = computed(() => {
+  if (preview.value?.payAmount != null) {
+    return Number(preview.value.payAmount)
+  }
   const discount = Number(couponPreview.value?.discountAmount || 0)
   return Math.max(0, goodsAmount.value - discount)
 })
@@ -176,7 +202,14 @@ onMounted(async () => {
 
 watch(goodsAmount, () => {
   if (coupon.value) previewCoupon()
+  scheduleOrderPreview()
 })
+
+watch(
+  () => [selectedRows.value.length, coupon.value, pointsToUse.value, addressId.value],
+  () => scheduleOrderPreview(),
+  { deep: true }
+)
 
 async function reloadCart() {
   loading.value = true
@@ -196,6 +229,7 @@ async function reloadCart() {
     else if (!addresses.value.length) ElMessage.warning('请先添加收货地址')
     await nextTick()
     selectDefaultRows()
+    scheduleOrderPreview()
   } catch (e) {
     ElMessage.error(e.message)
   } finally {
@@ -247,6 +281,33 @@ async function previewCoupon() {
   } catch (e) {
     ElMessage.warning(e.message || '该券不可用')
     coupon.value = ''
+  }
+  scheduleOrderPreview()
+}
+
+function scheduleOrderPreview() {
+  if (previewTimer) clearTimeout(previewTimer)
+  previewTimer = setTimeout(fetchOrderPreview, 350)
+}
+
+async function fetchOrderPreview() {
+  const skuIds = selectedRows.value.filter((r) => r.valid).map((r) => r.skuId)
+  if (!skuIds.length) {
+    preview.value = null
+    return
+  }
+  previewLoading.value = true
+  try {
+    preview.value = await http.post('/trade/cart/preview', {
+      couponCode: coupon.value || null,
+      addressId: addressId.value || null,
+      pointsToUse: pointsToUse.value || null,
+      skuIds
+    })
+  } catch {
+    preview.value = null
+  } finally {
+    previewLoading.value = false
   }
 }
 
@@ -348,5 +409,10 @@ async function checkout() {
   align-items: center;
   margin-bottom: 10px;
   font-size: 14px;
+}
+.preview-hint {
+  font-size: 12px;
+  color: var(--hc-muted);
+  margin: -4px 0 8px;
 }
 </style>

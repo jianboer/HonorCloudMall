@@ -6,11 +6,13 @@ import org.springframework.boot.autoconfigure.SpringBootApplication;
 import org.springframework.cloud.client.discovery.EnableDiscoveryClient;
 import org.springframework.cloud.openfeign.EnableFeignClients;
 import org.springframework.scheduling.annotation.EnableAsync;
+import org.springframework.scheduling.annotation.EnableScheduling;
 
 @SpringBootApplication(scanBasePackages = {"com.honorcloudmall.product", "com.honorcloudmall.common.web"})
 @EnableDiscoveryClient
 @EnableFeignClients(basePackages = "com.honorcloudmall.product.client")
 @EnableAsync
+@EnableScheduling
 @MapperScan("com.honorcloudmall.product.mapper")
 public class ProductServiceApplication {
   public static void main(String[] args) {

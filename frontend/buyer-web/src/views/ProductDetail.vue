@@ -21,6 +21,26 @@
         </p>
         <el-button round @click="toggleFavorite">♥ 收藏商品</el-button>
         <el-button round :type="inCompare ? 'warning' : 'default'" @click="addCompare">⇄ {{ inCompare ? '已在对比' : '加入对比' }}</el-button>
+        <el-button round plain type="info" @click="router.push('/group-buy')">拼团特惠</el-button>
+        <div class="alert-row">
+          <el-button
+            round
+            size="small"
+            :type="alertOn.ARRIVAL ? 'success' : 'default'"
+            @click="toggleAlert('ARRIVAL')"
+          >
+            {{ alertOn.ARRIVAL ? '已设到货提醒' : '到货提醒' }}
+          </el-button>
+          <el-button
+            round
+            size="small"
+            :type="alertOn.PRICE_DROP ? 'success' : 'default'"
+            @click="openPriceAlert"
+          >
+            {{ alertOn.PRICE_DROP ? '已设降价提醒' : '降价提醒' }}
+          </el-button>
+          <el-link type="primary" class="alert-link" @click="router.push('/product-alerts')">我的提醒</el-link>
+        </div>
         <el-divider />
         <h3 class="section">选择规格</h3>
         <div v-if="detail.skus?.length" class="sku-pick">
@@ -44,7 +64,15 @@
     <el-form v-if="detail" :model="review" class="review-form" @submit.prevent>
       <el-rate v-model="review.rating" />
       <el-input v-model="review.content" placeholder="写下评价" style="width:220px" />
-      <el-input v-model="review.imageUrls" placeholder="晒图 URL，逗号分隔" style="width:240px" />
+      <el-upload
+        v-model:file-list="reviewFiles"
+        list-type="picture-card"
+        :http-request="uploadReviewImage"
+        accept="image/*"
+        :limit="6"
+      >
+        <span class="upload-plus">+</span>
+      </el-upload>
       <el-button type="primary" @click="submitReview">提交</el-button>
     </el-form>
     <el-timeline class="timeline">
@@ -66,6 +94,15 @@
       <template #footer>
         <el-button @click="buyVisible = false">取消</el-button>
         <el-button type="primary" :disabled="!addressId" @click="buyNow">提交订单</el-button>
+      </template>
+    </el-dialog>
+
+    <el-dialog v-model="priceAlertVisible" title="降价提醒" width="360px">
+      <p class="hint">当前售价 ¥{{ detail?.minPrice }}，降到目标价以下时通知您。</p>
+      <el-input-number v-model="priceTarget" :min="0.01" :max="999999" :precision="2" style="width:100%" />
+      <template #footer>
+        <el-button @click="priceAlertVisible = false">取消</el-button>
+        <el-button type="primary" @click="confirmPriceAlert">确定</el-button>
       </template>
     </el-dialog>
 
@@ -103,6 +140,11 @@ const detail = ref(null)
 const reviews = ref([])
 const stocks = ref({})
 const review = reactive({ rating: 5, content: '', imageUrls: '' })
+const reviewFiles = ref([])
+const reviewUploadedUrls = ref([])
+const alertOn = reactive({ ARRIVAL: false, PRICE_DROP: false })
+const priceAlertVisible = ref(false)
+const priceTarget = ref(0)
 const pickedSkuId = ref(null)
 const qty = ref(1)
 const buyVisible = ref(false)
@@ -143,6 +185,9 @@ async function load() {
     reviews.value = await http.get(`/products/${route.params.id}/reviews`)
     await loadStocks(detail.value.skus)
     await loadAlsoLike()
+    if (localStorage.getItem('token')) {
+      await refreshAlerts()
+    }
   } catch (e) {
     ElMessage.error(e.message)
   } finally {
@@ -191,13 +236,75 @@ async function toggleFavorite() {
   ElMessage.success('已收藏')
 }
 
+async function uploadReviewImage({ file }) {
+  const fd = new FormData()
+  fd.append('file', file)
+  const path = await http.post('/products/upload', fd, {
+    headers: { 'Content-Type': 'multipart/form-data' }
+  })
+  const url = path.startsWith('http') ? path : `${window.location.origin}${path}`
+  reviewUploadedUrls.value.push(url)
+}
+
 async function submitReview() {
   if (!localStorage.getItem('token')) { router.push('/login'); return }
-  await http.post(`/products/${route.params.id}/reviews`, review)
+  const payload = {
+    rating: review.rating,
+    content: review.content,
+    imageUrls: reviewUploadedUrls.value.join(',')
+  }
+  await http.post(`/products/${route.params.id}/reviews`, payload)
   ElMessage.success('评价已提交')
   reviews.value = await http.get(`/products/${route.params.id}/reviews`)
   review.content = ''
   review.imageUrls = ''
+  reviewFiles.value = []
+  reviewUploadedUrls.value = []
+}
+
+async function refreshAlerts() {
+  try {
+    const mine = await http.get('/products/alerts/mine')
+    const pid = Number(route.params.id)
+    alertOn.ARRIVAL = mine.some((a) => a.productId === pid && a.alertType === 'ARRIVAL')
+    alertOn.PRICE_DROP = mine.some((a) => a.productId === pid && a.alertType === 'PRICE_DROP')
+  } catch { /* ignore */ }
+}
+
+async function toggleAlert(type) {
+  if (!localStorage.getItem('token')) { router.push('/login'); return }
+  const pid = route.params.id
+  if (alertOn[type]) {
+    await http.delete(`/products/alerts/${pid}/${type}`)
+    alertOn[type] = false
+    ElMessage.success('已取消提醒')
+    return
+  }
+  await http.post(`/products/alerts/${pid}`, { alertType: type, targetPrice: null })
+  alertOn[type] = true
+  ElMessage.success('订阅成功')
+}
+
+function openPriceAlert() {
+  if (!localStorage.getItem('token')) { router.push('/login'); return }
+  if (alertOn.PRICE_DROP) {
+    toggleAlert('PRICE_DROP')
+    return
+  }
+  const base = Number(detail.value?.minPrice || 0)
+  priceTarget.value = base > 1 ? Math.floor(base * 0.9 * 100) / 100 : base
+  priceAlertVisible.value = true
+}
+
+async function confirmPriceAlert() {
+  const pid = route.params.id
+  await http.post(`/products/alerts/${pid}`, {
+    alertType: 'PRICE_DROP',
+    targetPrice: priceTarget.value
+  })
+  alertOn.PRICE_DROP = true
+  priceAlertVisible.value = false
+  ElMessage.success('降价提醒已设置')
 }
 
 async function loadAlsoLike() {
@@ -345,5 +452,23 @@ function addCompare() {
 
 .also-like {
   margin-top: 8px;
+}
+
+.alert-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+  margin-top: 12px;
+}
+
+.alert-link {
+  font-size: 13px;
+  margin-left: 4px;
+}
+
+.upload-plus {
+  font-size: 24px;
+  color: var(--hc-muted);
 }
 </style>

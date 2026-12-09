@@ -4,6 +4,7 @@ import com.honorcloudmall.common.core.exception.ErrorCodes;
 import com.honorcloudmall.common.core.result.ApiResponse;
 import com.honorcloudmall.trade.client.dto.ApplyCouponRemoteRequest;
 import com.honorcloudmall.trade.client.dto.ApplyCouponRemoteResponse;
+import com.honorcloudmall.trade.client.dto.GroupBuyOrderContext;
 import com.honorcloudmall.trade.client.dto.SeckillOrderContext;
 import java.math.BigDecimal;
 import java.util.Map;
@@ -29,5 +30,10 @@ public class PromotionClientFallback implements PromotionClient {
   @Override
   public ApiResponse<SeckillOrderContext> consumeSeckill(Map<String, Object> body) {
     return ApiResponse.fail(ErrorCodes.INTERNAL, "秒杀服务暂不可用");
+  }
+
+  @Override
+  public ApiResponse<GroupBuyOrderContext> consumeGroupBuy(Map<String, Object> body) {
+    return ApiResponse.fail(ErrorCodes.INTERNAL, "拼团服务暂不可用");
   }
 }

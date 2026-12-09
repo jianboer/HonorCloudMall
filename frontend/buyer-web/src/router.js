@@ -28,6 +28,8 @@ import SearchResults from './views/SearchResults.vue'
 import ShopHome from './views/ShopHome.vue'
 import Compare from './views/Compare.vue'
 import CustomerService from './views/CustomerService.vue'
+import GroupBuy from './views/GroupBuy.vue'
+import ProductAlerts from './views/ProductAlerts.vue'
 
 const router = createRouter({
   history: createWebHistory(),
@@ -46,6 +48,8 @@ const router = createRouter({
     { path: '/profile', component: Profile },
     { path: '/addresses', component: Addresses },
     { path: '/seckill', component: Seckill },
+    { path: '/group-buy', component: GroupBuy },
+    { path: '/product-alerts', component: ProductAlerts },
     { path: '/notifications', component: Notifications },
     { path: '/coupons', component: Coupons },
     { path: '/wallet', component: Wallet },

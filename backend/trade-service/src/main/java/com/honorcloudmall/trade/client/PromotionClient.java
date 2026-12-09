@@ -3,6 +3,7 @@ package com.honorcloudmall.trade.client;
 import com.honorcloudmall.common.core.result.ApiResponse;
 import com.honorcloudmall.trade.client.dto.ApplyCouponRemoteRequest;
 import com.honorcloudmall.trade.client.dto.ApplyCouponRemoteResponse;
+import com.honorcloudmall.trade.client.dto.GroupBuyOrderContext;
 import com.honorcloudmall.trade.client.dto.SeckillOrderContext;
 import java.util.Map;
 import org.springframework.cloud.openfeign.FeignClient;
@@ -22,4 +23,7 @@ public interface PromotionClient {
 
   @PostMapping("/api/promotions/seckill/internal/consume")
   ApiResponse<SeckillOrderContext> consumeSeckill(@RequestBody Map<String, Object> body);
+
+  @PostMapping("/api/promotions/group-buy/internal/consume")
+  ApiResponse<GroupBuyOrderContext> consumeGroupBuy(@RequestBody Map<String, Object> body);
 }
