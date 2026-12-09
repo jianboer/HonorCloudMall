@@ -47,6 +47,11 @@
 - **Feign 熔断**：`InventoryClient` fallback + `spring.cloud.openfeign.circuitbreaker`。
 - **压测脚本**：`deploy/scripts/k6-smoke.js`。
 
+## v1.6.1 前端续期与小程序发票
+
+- **买家/管理/商家** `api.js`：401 时用 `refresh_token` 自动 `POST /api/auth/refresh` 并重试请求。
+- **小程序**：`utils/request.js` 同样逻辑；**我的发票**页（列表 + 申请）；登录保存 `refresh_token`。
+
 未纳入（仍作文档演进）：Seata、Elasticsearch、真实支付/物流。
 
 ## v1.5 运营与补偿

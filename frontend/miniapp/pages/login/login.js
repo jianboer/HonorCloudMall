@@ -8,6 +8,7 @@ Page({
     try {
       const data = await request('/auth/login', 'POST', this.data)
       wx.setStorageSync('token', data.token)
+      if (data.refreshToken) wx.setStorageSync('refresh_token', data.refreshToken)
       wx.showToast({ title: '登录成功' })
       wx.navigateBack()
     } catch (e) {

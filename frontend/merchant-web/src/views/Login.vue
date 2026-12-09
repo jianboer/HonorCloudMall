@@ -26,6 +26,7 @@ async function login() {
     const data = await http.post('/auth/login', form)
     if (data.role !== 'MERCHANT' && data.role !== 'ADMIN') throw new Error('需要商家账号')
     localStorage.setItem('merchant_token', data.token)
+    if (data.refreshToken) localStorage.setItem('merchant_refresh_token', data.refreshToken)
     ElMessage.success('登录成功')
     router.push('/')
   } catch (e) {
