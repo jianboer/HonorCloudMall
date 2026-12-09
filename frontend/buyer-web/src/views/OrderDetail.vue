@@ -6,6 +6,9 @@
         <el-tag>{{ detail.order.status }}</el-tag>
       </div>
       <p>实付 ¥{{ detail.order.payAmount }} · 运费 ¥{{ detail.order.shippingFee }} · 积分抵扣 {{ detail.order.pointsUsed }}</p>
+      <p v-if="detail.order.status === 'CREATED' && detail.order.expireAt" class="pay-deadline">
+        请在 <strong>{{ payCountdown }}</strong> 内完成支付，超时订单将自动取消
+      </p>
       <p v-if="detail.order.receiverAddress">收货：{{ detail.order.receiverName }} {{ detail.order.receiverPhone }} {{ detail.order.receiverAddress }}</p>
       <p v-if="detail.order.invoiceTitle">发票：{{ detail.order.invoiceTitle }} {{ detail.order.invoiceTaxNo }}</p>
       <p v-if="detail.order.trackingNo">物流：{{ detail.order.shippingCompany }} {{ detail.order.trackingNo }}</p>
@@ -42,6 +45,7 @@
         <el-button v-if="detail.order.trackingNo" @click="goLogistics">查看物流地图</el-button>
         <el-button v-if="canAftersale" @click="openAftersale">申请售后</el-button>
         <el-button v-if="canInvoice" @click="showInvoice = true">补开发票</el-button>
+        <el-button v-if="canBuyAgain" @click="buyAgain">再次购买</el-button>
       </div>
       <el-divider />
       <h4>状态流水</h4>
@@ -66,10 +70,11 @@
 </template>
 
 <script setup>
-import { computed, onMounted, reactive, ref } from 'vue'
+import { computed, onMounted, onUnmounted, reactive, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
-import http from '../api'
+import http, { newIdempotentKey } from '../api'
+import { formatCountdown, isExpired } from '../utils/orderCountdown'
 import AftersaleApplyDialog from '../components/AftersaleApplyDialog.vue'
 
 const route = useRoute()
@@ -82,6 +87,8 @@ const paying = ref(false)
 const showInvoice = ref(false)
 const invoiceForm = reactive({ title: '', taxNo: '' })
 const aftersaleDialog = ref(null)
+const payCountdown = ref('')
+let countdownTimer = null
 
 const canInvoice = computed(() => {
   const s = detail.value?.order?.status
@@ -93,10 +100,29 @@ const canAftersale = computed(() => {
   return s && ['PAID', 'SHIPPED', 'COMPLETED', 'REFUNDING'].includes(s)
 })
 
+const canBuyAgain = computed(() => {
+  const s = detail.value?.order?.status
+  return s && ['COMPLETED', 'CANCELLED', 'SHIPPED', 'PAID'].includes(s)
+})
+
 onMounted(async () => {
   if (!localStorage.getItem('token')) { router.push('/login'); return }
   await reload()
+  countdownTimer = setInterval(tickCountdown, 1000)
 })
+onUnmounted(() => {
+  if (countdownTimer) clearInterval(countdownTimer)
+})
+
+function tickCountdown() {
+  const exp = detail.value?.order?.expireAt
+  if (detail.value?.order?.status === 'CREATED' && exp) {
+    payCountdown.value = formatCountdown(exp)
+    if (isExpired(exp)) payCountdown.value = '已超时'
+  } else {
+    payCountdown.value = ''
+  }
+}
 
 async function reload() {
   loading.value = true
@@ -106,7 +132,22 @@ async function reload() {
     logs.value = await http.get(`/trade/orders/${id}/logs`)
     invoiceForm.title = detail.value.order.invoiceTitle || ''
     invoiceForm.taxNo = detail.value.order.invoiceTaxNo || ''
+    tickCountdown()
   } finally { loading.value = false }
+}
+
+async function buyAgain() {
+  const items = detail.value?.items || []
+  if (!items.length) return
+  try {
+    for (const line of items) {
+      await http.post('/trade/cart', { skuId: line.skuId, quantity: line.quantity })
+    }
+    ElMessage.success('已加入购物车')
+    router.push('/cart')
+  } catch (e) {
+    ElMessage.error(e.message)
+  }
 }
 
 async function pay() {
@@ -177,5 +218,6 @@ async function applyInvoice() {
 
 <style scoped>
 .head { display: flex; align-items: center; gap: 12px; }
+.pay-deadline { color: #dc2626; font-size: 14px; }
 .actions { margin-top: 16px; display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
 </style>

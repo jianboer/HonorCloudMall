@@ -51,6 +51,12 @@
         </el-menu>
         <div class="header-actions">
           <template v-if="token">
+            <el-badge :value="cartCount" :hidden="!cartCount" :max="99" class="icon-badge">
+              <el-button round size="small" @click="router.push('/cart')">购物车</el-button>
+            </el-badge>
+            <el-badge :value="unreadCount" :hidden="!unreadCount" :max="99" class="icon-badge">
+              <el-button round size="small" @click="router.push('/notifications')">消息</el-button>
+            </el-badge>
             <el-button type="primary" plain round size="small" @click="goProfile">个人中心</el-button>
             <el-button type="danger" plain round size="small" @click="logout">退出登录</el-button>
           </template>
@@ -73,13 +79,17 @@
 </template>
 
 <script setup>
-import { computed, ref } from 'vue'
+import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
+import http from './api'
 
 const route = useRoute()
 const router = useRouter()
 const headerKeyword = ref('')
+const cartCount = ref(0)
+const unreadCount = ref(0)
+let badgeTimer = null
 const token = computed(() => localStorage.getItem('token'))
 const activePath = computed(() => route.path)
 const isLogin = computed(() => route.path === '/login')
@@ -102,6 +112,33 @@ function headerSearch() {
   }
   router.push({ path: '/search', query: { q } })
 }
+
+async function refreshBadges() {
+  if (!localStorage.getItem('token')) {
+    cartCount.value = 0
+    unreadCount.value = 0
+    return
+  }
+  try {
+    const [count, notes] = await Promise.all([
+      http.get('/trade/cart/count'),
+      http.get('/users/notifications')
+    ])
+    cartCount.value = Number(count) || 0
+    unreadCount.value = (notes || []).filter((n) => n.readFlag === 0).length
+  } catch {
+    /* ignore */
+  }
+}
+
+onMounted(() => {
+  refreshBadges()
+  badgeTimer = setInterval(refreshBadges, 30000)
+})
+onUnmounted(() => {
+  if (badgeTimer) clearInterval(badgeTimer)
+})
+watch(() => route.path, refreshBadges)
 </script>
 
 <style scoped>
@@ -199,6 +236,9 @@ function headerSearch() {
   display: flex;
   align-items: center;
   gap: 8px;
+}
+.icon-badge :deep(.el-badge__content) {
+  border: none;
 }
 
 .main {

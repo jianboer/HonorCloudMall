@@ -137,6 +137,23 @@
       </el-col>
     </el-row>
 
+    <div v-if="footprintProducts.length" class="section-head">
+      <h2 class="page-title">最近浏览</h2>
+      <el-button link type="primary" @click="$router.push('/footprints')">全部足迹 →</el-button>
+    </div>
+    <el-row v-if="footprintProducts.length" :gutter="16" class="mini-grid">
+      <el-col v-for="p in footprintProducts" :key="'f' + p.id" :xs="12" :sm="8" :md="6">
+        <ProductCard
+          :cover-url="p.coverUrl"
+          :name="p.name"
+          :subtitle="p.subtitle"
+          :price="p.minPrice"
+          :sales="p.salesCount"
+          @click="$router.push(`/products/${p.id}`)"
+        />
+      </el-col>
+    </el-row>
+
     <div v-if="hotProducts.length" class="section-head">
       <h2 class="page-title">人气推荐</h2>
     </div>
@@ -211,10 +228,14 @@ const hotProducts = ref([])
 const newProducts = ref([])
 const subjects = ref([])
 const seckillOngoing = ref([])
+const footprintProducts = ref([])
 
 onMounted(async () => {
   await Promise.all([loadHomeContent(), loadProducts(), loadNav(), loadHot(), loadPromos(), loadSeckill()])
-  if (localStorage.getItem('token')) loadSearchHistory()
+  if (localStorage.getItem('token')) {
+    loadSearchHistory()
+    loadFootprints()
+  }
 })
 
 async function loadHomeContent() {
@@ -243,6 +264,15 @@ async function loadPromos() {
   try {
     fullReductionRules.value = await http.get('/promotions/full-reduction/rules')
   } catch { /* ignore */ }
+}
+
+async function loadFootprints() {
+  try {
+    const list = await http.get('/products/footprints')
+    footprintProducts.value = (list || []).slice(0, 4)
+  } catch {
+    footprintProducts.value = []
+  }
 }
 
 async function loadSeckill() {
@@ -437,6 +467,11 @@ function mapSearchRow(row) {
 
 .section-head {
   margin-top: 8px;
+  margin-bottom: 8px;
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
 }
 
 .mini-grid {
@@ -584,9 +619,5 @@ function mapSearchRow(row) {
 
 .chip {
   cursor: pointer;
-}
-
-.section-head {
-  margin-bottom: 8px;
 }
 </style>

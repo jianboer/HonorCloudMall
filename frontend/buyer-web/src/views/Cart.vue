@@ -23,7 +23,24 @@
             <el-table-column prop="price" label="单价" width="100">
               <template #default="{ row }">¥{{ row.price }}</template>
             </el-table-column>
-            <el-table-column prop="quantity" label="数量" width="80" />
+            <el-table-column label="数量" width="130">
+              <template #default="{ row }">
+                <el-input-number
+                  v-if="row.valid"
+                  :model-value="row.quantity"
+                  :min="1"
+                  :max="99"
+                  size="small"
+                  @change="(v) => updateQty(row, v)"
+                />
+                <span v-else>{{ row.quantity }}</span>
+              </template>
+            </el-table-column>
+            <el-table-column label="操作" width="80">
+              <template #default="{ row }">
+                <el-button link type="danger" size="small" @click="removeLine(row)">删除</el-button>
+              </template>
+            </el-table-column>
             <el-table-column label="小计" width="100">
               <template #default="{ row }">¥{{ lineAmount(row).toFixed(2) }}</template>
             </el-table-column>
@@ -230,6 +247,29 @@ async function previewCoupon() {
   } catch (e) {
     ElMessage.warning(e.message || '该券不可用')
     coupon.value = ''
+  }
+}
+
+async function updateQty(row, quantity) {
+  const q = Number(quantity)
+  if (!q || q < 1) return
+  try {
+    await http.put('/trade/cart', { skuId: row.skuId, quantity: q })
+    row.quantity = q
+    if (coupon.value) previewCoupon()
+  } catch (e) {
+    ElMessage.error(e.message)
+    await reloadCart()
+  }
+}
+
+async function removeLine(row) {
+  try {
+    await http.delete(`/trade/cart/${row.skuId}`)
+    ElMessage.success('已移除')
+    await reloadCart()
+  } catch (e) {
+    ElMessage.error(e.message)
   }
 }
 

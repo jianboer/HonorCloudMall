@@ -1,5 +1,6 @@
 package com.honorcloudmall.product.dto;
 
+import java.math.BigDecimal;
 import java.util.List;
 
 public record ProductDetailDto(
@@ -9,5 +10,6 @@ public record ProductDetailDto(
     String name,
     String subtitle,
     String coverUrl,
-    List<SkuDto> skus
-) {}
+    BigDecimal minPrice,
+    Integer salesCount,
+    List<SkuDto> skus) {}

@@ -82,7 +82,8 @@ public class ProductCatalogService {
     }
     return new ProductDetailDto(
         product.getId(), product.getCategoryId(), product.getShopId(),
-        product.getName(), product.getSubtitle(), product.getCoverUrl(), skuDtos);
+        product.getName(), product.getSubtitle(), product.getCoverUrl(),
+        product.getMinPrice(), product.getSalesCount(), skuDtos);
   }
 
   public Sku getSku(Long skuId) {

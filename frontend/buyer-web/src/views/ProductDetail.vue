@@ -1,5 +1,12 @@
 <template>
   <el-card v-loading="loading" class="detail" shadow="never">
+    <el-breadcrumb v-if="detail" separator="/" class="crumb">
+      <el-breadcrumb-item :to="{ path: '/' }">首页</el-breadcrumb-item>
+      <el-breadcrumb-item v-if="detail.categoryId" :to="{ path: '/categories', query: { categoryId: detail.categoryId } }">
+        分类
+      </el-breadcrumb-item>
+      <el-breadcrumb-item>{{ detail.name }}</el-breadcrumb-item>
+    </el-breadcrumb>
     <div v-if="detail" class="detail-grid">
       <div class="detail-media">
         <img :src="detail.coverUrl" class="cover" alt="" />
@@ -7,7 +14,7 @@
       <div class="detail-info">
         <h1 class="title">{{ detail.name }}</h1>
         <p class="sub">{{ detail.subtitle }}</p>
-        <p class="meta">销量 {{ detail.salesCount ?? 0 }}</p>
+        <p class="meta">售价 ¥{{ detail.minPrice }} · 销量 {{ detail.salesCount ?? 0 }}</p>
         <p v-if="detail.shopId" class="meta shop-link">
           店铺：
           <el-link type="primary" @click="router.push(`/shops/${detail.shopId}`)">进店逛逛</el-link>
@@ -226,6 +233,10 @@ function addCompare() {
 .detail {
   max-width: 1000px;
   margin: 0 auto;
+}
+
+.crumb {
+  margin-bottom: 16px;
 }
 
 .detail-grid {

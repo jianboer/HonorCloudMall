@@ -20,7 +20,12 @@
       <el-table-column prop="payAmount" label="实付" />
       <el-table-column prop="shippingFee" label="运费" width="80" />
       <el-table-column prop="pointsUsed" label="积分" width="70" />
-      <el-table-column prop="expireAt" label="支付截止" width="160" />
+      <el-table-column label="支付剩余" width="120">
+        <template #default="{ row }">
+          <span v-if="row.status === 'CREATED'" class="countdown">{{ countdownText(row.expireAt) }}</span>
+          <span v-else class="muted">—</span>
+        </template>
+      </el-table-column>
       <el-table-column prop="status" label="状态" />
       <el-table-column prop="trackingNo" label="物流单号" />
       <el-table-column prop="receiverAddress" label="收货地址" show-overflow-tooltip />
@@ -33,6 +38,7 @@
           <el-button v-if="row.trackingNo" size="small" @click="logistics(row.id)">物流</el-button>
           <el-button v-if="canAftersale(row)" size="small" @click="afterSale(row)">售后</el-button>
           <el-button v-if="row.status === 'COMPLETED'" size="small" type="primary" link @click="goReview(row)">评价</el-button>
+          <el-button v-if="canBuyAgain(row)" size="small" link @click="buyAgain(row)">再次购买</el-button>
         </template>
       </el-table-column>
     </el-table>
@@ -50,7 +56,8 @@
 </template>
 
 <script setup>
-import { onMounted, ref } from 'vue'
+import { onMounted, onUnmounted, ref } from 'vue'
+import { formatCountdown } from '../utils/orderCountdown'
 import { useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import http from '../api'
@@ -66,12 +73,29 @@ const page = ref(1)
 const size = ref(10)
 const total = ref(0)
 const aftersaleDialog = ref(null)
+const clockTick = ref(0)
+let clockTimer = null
 
 function canAftersale(row) {
   return ['PAID', 'SHIPPED', 'COMPLETED', 'REFUNDING'].includes(row.status)
 }
 
-onMounted(load)
+onMounted(() => {
+  load()
+  clockTimer = setInterval(() => { clockTick.value++ }, 1000)
+})
+onUnmounted(() => {
+  if (clockTimer) clearInterval(clockTimer)
+})
+
+function countdownText(expireAt) {
+  clockTick.value
+  return formatCountdown(expireAt) || '—'
+}
+
+function canBuyAgain(row) {
+  return ['COMPLETED', 'CANCELLED', 'SHIPPED', 'PAID'].includes(row.status)
+}
 
 function onTab() {
   page.value = 1
@@ -128,6 +152,19 @@ async function afterSale(row) {
   }
 }
 
+async function buyAgain(row) {
+  try {
+    const detail = await http.get(`/trade/orders/${row.id}`)
+    for (const line of detail.items || []) {
+      await http.post('/trade/cart', { skuId: line.skuId, quantity: line.quantity })
+    }
+    ElMessage.success('已加入购物车')
+    router.push('/cart')
+  } catch (e) {
+    ElMessage.error(e.message)
+  }
+}
+
 async function goReview(row) {
   try {
     const detail = await http.get(`/trade/orders/${row.id}`)
@@ -146,3 +183,14 @@ async function goReview(row) {
   }
 }
 </script>
+
+<style scoped>
+.countdown {
+  color: #dc2626;
+  font-size: 13px;
+  font-weight: 600;
+}
+.muted {
+  color: var(--hc-muted);
+}
+</style>
