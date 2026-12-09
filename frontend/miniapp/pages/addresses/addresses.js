@@ -19,6 +19,14 @@ Page({
   },
   async save() {
     const f = this.data.form
+    if (!f.receiverName || !f.receiverPhone || !f.detail) {
+      wx.showToast({ title: '请填写完整信息', icon: 'none' })
+      return
+    }
+    if (!/^1[3-9]\d{9}$/.test(f.receiverPhone)) {
+      wx.showToast({ title: '手机号格式不正确', icon: 'none' })
+      return
+    }
     try {
       await request('/users/addresses', 'POST', {
         receiverName: f.receiverName,

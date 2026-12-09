@@ -1,6 +1,11 @@
 <template>
   <el-card v-loading="loading">
-    <template #header>店铺列表</template>
+    <template #header>
+      <div class="header-row">
+        <span>店铺列表</span>
+        <el-button v-if="loggedIn" link type="primary" @click="router.push('/shop-follows')">我关注的店铺</el-button>
+      </div>
+    </template>
     <el-input v-model="keyword" placeholder="搜索店铺" clearable style="max-width:280px;margin-bottom:12px" @keyup.enter="load" />
     <el-button type="primary" @click="load">搜索</el-button>
     <el-row :gutter="16" style="margin-top:16px">
@@ -86,6 +91,11 @@ async function toggleFollow(shopId) {
 </script>
 
 <style scoped>
+.header-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
 .shop { margin-bottom: 12px; }
 .shop-body { display: flex; gap: 12px; cursor: pointer; }
 .logo { width: 64px; height: 64px; border-radius: 8px; object-fit: cover; }

@@ -8,6 +8,7 @@ import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.honorcloudmall.identity.dto.PasswordChangeRequest;
 import com.honorcloudmall.identity.dto.ProfileUpdateRequest;
 import com.honorcloudmall.identity.mapper.UserMapper;
+import com.honorcloudmall.identity.support.PhoneValidator;
 import java.util.List;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
@@ -33,7 +34,8 @@ public class UserService {
       user.setNickname(request.nickname());
     }
     if (request.phone() != null) {
-      user.setPhone(request.phone());
+      PhoneValidator.requireValidIfPresent(request.phone());
+      user.setPhone(request.phone().trim());
     }
     userMapper.updateById(user);
   }

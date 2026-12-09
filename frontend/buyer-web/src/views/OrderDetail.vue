@@ -21,7 +21,7 @@
             <el-radio value="MOCK">模拟支付</el-radio>
             <el-radio value="WALLET">余额支付</el-radio>
           </el-radio-group>
-          <el-button type="primary" @click="pay">去支付</el-button>
+          <el-button type="primary" :loading="paying" @click="pay">去支付</el-button>
           <el-button @click="cancel">取消订单</el-button>
         </template>
         <el-button v-if="detail.order.status === 'PAID'" type="warning" @click="cancel">取消并退款</el-button>
@@ -63,6 +63,7 @@ const loading = ref(false)
 const detail = ref(null)
 const logs = ref([])
 const payChannel = ref('MOCK')
+const paying = ref(false)
 const showInvoice = ref(false)
 const invoiceForm = reactive({ title: '', taxNo: '' })
 
@@ -93,11 +94,24 @@ async function reload() {
 }
 
 async function pay() {
-  await http.post(`/trade/orders/${route.params.id}/pay?payChannel=${payChannel.value}`, null, {
-    headers: { 'X-Idempotent-Key': newIdempotentKey() }
-  })
-  ElMessage.success('支付成功')
-  reload()
+  if (paying.value) return
+  paying.value = true
+  try {
+    await http.post(
+      `/trade/orders/${route.params.id}/pay`,
+      {},
+      {
+        params: { payChannel: payChannel.value },
+        headers: { 'X-Idempotent-Key': newIdempotentKey() }
+      }
+    )
+    ElMessage.success('支付成功')
+    await reload()
+  } catch (e) {
+    ElMessage.error(e.message || '支付失败，请检查余额或稍后重试')
+  } finally {
+    paying.value = false
+  }
 }
 
 async function cancel() {

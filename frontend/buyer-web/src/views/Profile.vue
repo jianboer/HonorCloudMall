@@ -75,6 +75,7 @@ const links = [
   { path: '/invoices', label: '发票', icon: '票' },
   { path: '/wallet', label: '钱包', icon: '￥' },
   { path: '/brand-follows', label: '品牌关注', icon: '牌' },
+  { path: '/shop-follows', label: '店铺关注', icon: '店' },
   { path: '/notifications', label: '消息', icon: '✉' }
 ]
 
@@ -105,10 +106,20 @@ onMounted(async () => {
   }
 })
 
+const phoneRe = /^1[3-9]\d{9}$/
+
 async function save() {
-  await http.put('/users/me', form)
-  ElMessage.success('已更新')
-  profile.value = await http.get('/users/me')
+  if (form.phone && !phoneRe.test(form.phone.trim())) {
+    ElMessage.warning('请输入正确的 11 位手机号')
+    return
+  }
+  try {
+    await http.put('/users/me', { nickname: form.nickname, phone: form.phone?.trim() || '' })
+    ElMessage.success('已更新')
+    profile.value = await http.get('/users/me')
+  } catch (e) {
+    ElMessage.error(e.message || '保存失败')
+  }
 }
 
 async function changePwd() {

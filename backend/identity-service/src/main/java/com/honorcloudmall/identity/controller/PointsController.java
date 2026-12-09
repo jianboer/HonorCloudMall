@@ -1,6 +1,7 @@
 package com.honorcloudmall.identity.controller;
 
 import com.honorcloudmall.common.core.constants.ServiceConstants;
+import static com.honorcloudmall.common.core.constants.ServiceConstants.HEADER_IDEMPOTENT_KEY;
 import com.honorcloudmall.common.core.result.ApiResponse;
 import com.honorcloudmall.identity.domain.MemberPoints;
 import com.honorcloudmall.identity.domain.PointsLedger;
@@ -44,8 +45,9 @@ public class PointsController {
   @PostMapping("/upgrade-tier")
   public ApiResponse<MemberPoints> upgradeTier(
       @RequestHeader(ServiceConstants.HEADER_USER_ID) Long userId,
+      @RequestHeader(value = HEADER_IDEMPOTENT_KEY, required = false) String idempotentKey,
       @Valid @RequestBody MemberUpgradeRequest request) {
-    return ApiResponse.ok(pointsService.upgradeTier(userId, request.tier(), request.payType()));
+    return ApiResponse.ok(pointsService.upgradeTier(userId, request.tier(), request.payType(), idempotentKey));
   }
 
   @PostMapping("/internal/spend")
