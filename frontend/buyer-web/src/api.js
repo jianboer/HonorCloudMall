@@ -1,6 +1,12 @@
 import axios from 'axios'
 
-const http = axios.create({ baseURL: '/api' })
+const http = axios.create({
+  baseURL: '/api',
+  headers: {
+    Accept: 'application/json;charset=utf-8',
+    'Content-Type': 'application/json;charset=utf-8'
+  }
+})
 
 let refreshPromise = null
 

@@ -17,7 +17,7 @@ function refreshToken() {
       url: getApp().globalData.baseUrl + '/auth/refresh',
       method: 'POST',
       data: { refreshToken: rt },
-      header: { 'Content-Type': 'application/json' },
+      header: { 'Content-Type': 'application/json;charset=utf-8' },
       success(res) {
         const body = res.data
         if (body && body.code === 0 && body.data && body.data.token) {
@@ -39,7 +39,7 @@ function refreshToken() {
 
 function request(path, method, data, extraHeaders, retried) {
   const token = wx.getStorageSync('token')
-  const headers = { 'Content-Type': 'application/json', ...(extraHeaders || {}) }
+  const headers = { 'Content-Type': 'application/json;charset=utf-8', Accept: 'application/json;charset=utf-8', ...(extraHeaders || {}) }
   if (token) headers.Authorization = 'Bearer ' + token
   return new Promise((resolve, reject) => {
     wx.request({

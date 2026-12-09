@@ -59,7 +59,7 @@ mvn -pl search-service spring-boot:run
 mvn -pl gateway spring-boot:run
 ```
 
-也可用 IDE 分别运行各模块的 `*Application` 主类。
+也可用 IDE 分别运行各模块的 `*Application` 主类（VM options 加 `-Dfile.encoding=UTF-8`）。
 
 **一键启动**（多进程后台）：
 
@@ -67,6 +67,8 @@ mvn -pl gateway spring-boot:run
 cd ../deploy
 ./scripts/start-backend.sh
 ```
+
+Windows：`deploy\scripts\start-backend.bat`（见下文「Windows 中文乱码」）。
 
 | 服务 | 端口 |
 |------|------|
@@ -119,6 +121,20 @@ cd ../frontend/merchant-web && npm install && npm run dev
 | merchant-web | `merchant_token` | 同上，需 **MERCHANT**（或 ADMIN） |
 
 **微信小程序**：用微信开发者工具打开 `../frontend/miniapp`，按 `utils/request.js` 将基址指向网关。
+
+### Windows 中文乱码
+
+Mac 正常、Windows 乱码时，通常是 **GBK 控制台 / JDBC / SQL 导入字符集** 不一致。请按顺序处理：
+
+1. **拉取最新 `tyf`**（已强制 UTF-8：HTTP 过滤器、JDBC、`backend/.mvn/jvm.config`）。
+2. **后端启动**：用 `deploy\scripts\start-backend.bat`（自动 `chcp 65001` + `-Dfile.encoding=UTF-8`），勿在 GBK 的 `cmd` 里直接 `mvn spring-boot:run`。
+3. **MySQL 导入**：必须用 UTF-8 执行脚本，例如  
+   `mysql --default-character-set=utf8mb4 -u root -p < deploy\mysql\init.sql`  
+   Docker 方式见 `docker-compose.yml`（已是 `utf8mb4`）。
+4. **库内已是乱码**：在 UTF-8 终端执行  
+   `mysql --default-character-set=utf8mb4 -u root -p < deploy\mysql\reseed-demo-utf8.sql`  
+   然后重启 **identity-service**、**product-service**、**search-service**。
+5. **IDEA**：Settings → Editor → File Encodings 全部设为 **UTF-8**。
 
 ---
 

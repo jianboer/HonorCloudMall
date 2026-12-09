@@ -4,7 +4,7 @@ spring:
   application:
     name: aftersale-service
   datasource:
-    url: jdbc:mysql://127.0.0.1:3306/honor_aftersale?useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=Asia/Shanghai
+    url: jdbc:mysql://127.0.0.1:3306/honor_aftersale?useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=Asia/Shanghai&useUnicode=true&characterEncoding=UTF-8&connectionCollation=utf8mb4_unicode_ci
     username: root
     password: root
     hikari:

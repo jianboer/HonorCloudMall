@@ -3,6 +3,13 @@ server:
 spring:
   application:
     name: gateway
+  codec:
+    default-charset: UTF-8
+  servlet:
+    encoding:
+      charset: UTF-8
+      enabled: true
+      force: true
   cloud:
     nacos:
       discovery:

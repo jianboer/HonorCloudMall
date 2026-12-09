@@ -1,3 +1,6 @@
+-- 导入时请使用 UTF-8：mysql --default-character-set=utf8mb4 -u root -p < init.sql
+SET NAMES utf8mb4 COLLATE utf8mb4_unicode_ci;
+
 CREATE DATABASE IF NOT EXISTS honor_identity DEFAULT CHARACTER SET utf8mb4;
 CREATE DATABASE IF NOT EXISTS honor_product DEFAULT CHARACTER SET utf8mb4;
 CREATE DATABASE IF NOT EXISTS honor_inventory DEFAULT CHARACTER SET utf8mb4;
