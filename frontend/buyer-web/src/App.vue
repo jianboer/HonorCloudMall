@@ -7,6 +7,17 @@
           <span class="brand-mark">H</span>
           <span class="brand-text">HonorCloudMall</span>
         </div>
+        <div class="header-search">
+          <el-input
+            v-model="headerKeyword"
+            placeholder="搜索商品"
+            clearable
+            size="default"
+            class="header-search-input"
+            @keyup.enter="headerSearch"
+          />
+          <el-button type="primary" size="default" @click="headerSearch">搜索</el-button>
+        </div>
         <el-menu
           mode="horizontal"
           :ellipsis="false"
@@ -62,11 +73,13 @@
 </template>
 
 <script setup>
-import { computed } from 'vue'
+import { computed, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
+import { ElMessage } from 'element-plus'
 
 const route = useRoute()
 const router = useRouter()
+const headerKeyword = ref('')
 const token = computed(() => localStorage.getItem('token'))
 const activePath = computed(() => route.path)
 const isLogin = computed(() => route.path === '/login')
@@ -79,6 +92,15 @@ function logout() {
   localStorage.removeItem('token')
   localStorage.removeItem('refresh_token')
   router.push('/login')
+}
+
+function headerSearch() {
+  const q = (headerKeyword.value || '').trim()
+  if (!q) {
+    ElMessage.warning('请输入搜索关键词')
+    return
+  }
+  router.push({ path: '/search', query: { q } })
 }
 </script>
 
@@ -139,6 +161,18 @@ function logout() {
   font-size: 17px;
   letter-spacing: -0.02em;
   color: var(--hc-text);
+}
+
+.header-search {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex: 0 1 220px;
+  min-width: 0;
+}
+.header-search-input {
+  flex: 1;
+  min-width: 0;
 }
 
 .nav-menu {

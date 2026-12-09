@@ -17,6 +17,9 @@
       <el-col :xs="24" :md="18">
         <el-card shadow="never">
           <el-form inline class="filter-form">
+            <el-form-item label="关键词">
+              <el-input v-model="searchKeyword" clearable placeholder="搜商品名" style="width:160px" @keyup.enter="goSearch" />
+            </el-form-item>
             <el-form-item label="品牌">
               <el-select v-model="brandId" clearable placeholder="全部" style="width:140px">
                 <el-option v-for="b in brands" :key="b.id" :label="b.name" :value="b.id" />
@@ -35,7 +38,8 @@
                 <el-option label="价格↓" value="price_desc" />
               </el-select>
             </el-form-item>
-            <el-button type="primary" round @click="loadProducts">筛选</el-button>
+            <el-button type="primary" round @click="goSearch">搜索</el-button>
+            <el-button round @click="loadProducts">本页筛选</el-button>
           </el-form>
           <el-row :gutter="16">
             <el-col v-for="p in products" :key="p.id" :xs="12" :sm="8" :lg="6">
@@ -58,13 +62,15 @@
 
 <script setup>
 import { onMounted, ref } from 'vue'
-import { useRoute } from 'vue-router'
+import { useRoute, useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import http from '../api'
 import PageHeader from '../components/PageHeader.vue'
 import ProductCard from '../components/ProductCard.vue'
 
 const route = useRoute()
+const router = useRouter()
+const searchKeyword = ref('')
 const loading = ref(false)
 const tree = ref([])
 const brands = ref([])
@@ -95,6 +101,25 @@ onMounted(async () => {
 function onCategory(node) {
   categoryId.value = node.id
   loadProducts()
+}
+
+function goSearch() {
+  const q = (searchKeyword.value || '').trim()
+  if (!q) {
+    ElMessage.warning('请输入搜索关键词，或使用「本页筛选」')
+    return
+  }
+  router.push({
+    path: '/search',
+    query: {
+      q,
+      categoryId: categoryId.value || undefined,
+      brandId: brandId.value || undefined,
+      shopId: shopId.value || undefined,
+      minPrice: minPrice.value || undefined,
+      maxPrice: maxPrice.value || undefined
+    }
+  })
 }
 
 async function loadProducts() {

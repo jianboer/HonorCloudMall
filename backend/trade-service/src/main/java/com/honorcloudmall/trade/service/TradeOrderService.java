@@ -240,11 +240,15 @@ public class TradeOrderService {
     }
     try {
     if (request == null) {
-      request = new CreateOrderRequest(null, null, null, null, null, null);
+      request = new CreateOrderRequest(null, null, null, null, null, null, null);
     }
     List<CartLineDto> details = cartDetails(userId);
+    if (request.skuIds() != null && !request.skuIds().isEmpty()) {
+      java.util.Set<Long> picked = new java.util.HashSet<>(request.skuIds());
+      details = details.stream().filter(d -> picked.contains(d.skuId())).toList();
+    }
     if (details.isEmpty()) {
-      throw new BusinessException(ErrorCodes.BAD_REQUEST, "购物车为空");
+      throw new BusinessException(ErrorCodes.BAD_REQUEST, "请选择要结算的商品");
     }
     for (CartLineDto line : details) {
       if (!line.valid()) {
@@ -358,7 +362,13 @@ public class TradeOrderService {
         payPostTaskService.enqueueCouponMark(order.getId(), userId, coupon, ex.getMessage());
       }
     }
-    cartItemMapper.delete(new LambdaQueryWrapper<CartItem>().eq(CartItem::getUserId, userId));
+    if (request.skuIds() != null && !request.skuIds().isEmpty()) {
+      cartItemMapper.delete(new LambdaQueryWrapper<CartItem>()
+          .eq(CartItem::getUserId, userId)
+          .in(CartItem::getSkuId, request.skuIds()));
+    } else {
+      cartItemMapper.delete(new LambdaQueryWrapper<CartItem>().eq(CartItem::getUserId, userId));
+    }
     OrderDetailDto result = new OrderDetailDto(order, pendingItems);
     if (idempotentKey != null && !idempotentKey.isBlank()) {
       idempotentService.storeResult(idemScope, idempotentKey, String.valueOf(order.getId()), idemTtl);
@@ -377,7 +387,7 @@ public class TradeOrderService {
     addCart(userId, request.skuId(), request.quantity());
     CreateOrderRequest body = new CreateOrderRequest(
         request.couponCode(), request.addressId(), request.remark(), request.pointsToUse(),
-        request.invoiceTitle(), request.invoiceTaxNo());
+        request.invoiceTitle(), request.invoiceTaxNo(), java.util.List.of(request.skuId()));
     return createFromCart(userId, body, idempotentKey);
   }
 

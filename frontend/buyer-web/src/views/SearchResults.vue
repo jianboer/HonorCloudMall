@@ -130,10 +130,15 @@ function syncFromRoute() {
 }
 
 function applyFilters() {
+  const kw = (keyword.value || '').trim()
+  if (!kw && !brandId.value && !categoryId.value && !shopId.value && minPrice.value == null && maxPrice.value == null) {
+    ElMessage.warning('请输入关键词或选择筛选条件')
+    return
+  }
   router.replace({
     path: '/search',
     query: {
-      q: keyword.value || undefined,
+      q: kw || undefined,
       brandId: brandId.value || undefined,
       categoryId: categoryId.value || undefined,
       shopId: shopId.value || undefined,
@@ -147,36 +152,63 @@ function applyFilters() {
   load()
 }
 
+function mapProductRow(row) {
+  return {
+    id: row.productId ?? row.id,
+    name: row.name,
+    subtitle: row.subtitle,
+    coverUrl: row.coverUrl,
+    minPrice: row.minPrice,
+    salesCount: row.salesCount
+  }
+}
+
 async function load() {
+  const kw = (keyword.value || '').trim()
+  if (!kw && !brandId.value && !categoryId.value && !shopId.value && minPrice.value == null && maxPrice.value == null) {
+    products.value = []
+    total.value = 0
+    return
+  }
   loading.value = true
   try {
-    const pageData = await http.get('/search/products', {
-      params: {
-        keyword: keyword.value || undefined,
-        brandId: brandId.value || undefined,
-        categoryId: categoryId.value || undefined,
-        shopId: shopId.value || undefined,
-        minPrice: minPrice.value || undefined,
-        maxPrice: maxPrice.value || undefined,
-        sort: sort.value,
-        page: page.value,
-        size: size.value
-      }
-    })
+    const params = {
+      keyword: kw || undefined,
+      brandId: brandId.value || undefined,
+      categoryId: categoryId.value || undefined,
+      shopId: shopId.value || undefined,
+      minPrice: minPrice.value || undefined,
+      maxPrice: maxPrice.value || undefined,
+      sort: sort.value,
+      page: page.value,
+      size: size.value
+    }
+    let pageData
+    try {
+      pageData = await http.get('/search/products', { params })
+    } catch {
+      const sortMap = { 0: '', 1: '', 2: 'sales', 3: 'price_asc', 4: 'price_desc' }
+      pageData = await http.get('/products', {
+        params: {
+          page: page.value,
+          size: size.value,
+          keyword: kw || undefined,
+          brandId: brandId.value || undefined,
+          categoryId: categoryId.value || undefined,
+          shopId: shopId.value || undefined,
+          minPrice: minPrice.value || undefined,
+          maxPrice: maxPrice.value || undefined,
+          sort: sortMap[sort.value] || undefined
+        }
+      })
+    }
     total.value = pageData.total || 0
-    products.value = (pageData.records || []).map((row) => ({
-      id: row.productId ?? row.id,
-      name: row.name,
-      subtitle: row.subtitle,
-      coverUrl: row.coverUrl,
-      minPrice: row.minPrice,
-      salesCount: row.salesCount
-    }))
-    if (keyword.value && localStorage.getItem('token')) {
-      http.get('/products/search/history').catch(() => {})
+    products.value = (pageData.records || []).map(mapProductRow)
+    if (kw && localStorage.getItem('token')) {
+      http.get('/products', { params: { page: 1, size: 1, keyword: kw } }).catch(() => {})
     }
   } catch (e) {
-    ElMessage.error(e.message)
+    ElMessage.error(e.message || '搜索失败，请确认 search-service 已启动')
   } finally {
     loading.value = false
   }

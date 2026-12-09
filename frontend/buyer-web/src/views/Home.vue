@@ -286,17 +286,19 @@ async function loadProducts() {
   }
 }
 
-async function search() {
-  if (keyword.value?.trim()) {
-    router.push({ path: '/search', query: { q: keyword.value.trim() } })
+function search() {
+  const q = (keyword.value || '').trim()
+  if (!q) {
+    ElMessage.warning('请输入搜索关键词')
     return
   }
-  await loadProducts()
-  if (localStorage.getItem('token')) loadSearchHistory()
+  router.push({ path: '/search', query: { q } })
 }
 
 function searchKw(kw) {
-  router.push({ path: '/search', query: { q: kw } })
+  const q = (kw || '').trim()
+  if (!q) return
+  router.push({ path: '/search', query: { q } })
 }
 
 function goNav(path) {

@@ -1,10 +1,23 @@
 <template>
   <div>
-    <PageHeader title="购物车" subtitle="确认商品与优惠后一键结算" />
+    <PageHeader title="购物车" subtitle="勾选需要结算的商品，未勾选将保留在购物车" />
     <el-row :gutter="20">
       <el-col :xs="24" :lg="16">
         <el-card v-loading="loading" shadow="never">
-          <el-table :data="rows" stripe>
+          <div class="cart-toolbar">
+            <el-checkbox v-model="selectAllValid" :indeterminate="indeterminate" @change="toggleSelectAll">
+              全选有效商品
+            </el-checkbox>
+            <span class="picked-hint">已选 {{ selectedRows.length }} 件</span>
+          </div>
+          <el-table
+            ref="tableRef"
+            :data="rows"
+            row-key="skuId"
+            stripe
+            @selection-change="onSelectionChange"
+          >
+            <el-table-column type="selection" width="48" :selectable="(row) => row.valid" />
             <el-table-column prop="productName" label="商品" min-width="140" />
             <el-table-column prop="skuName" label="规格" width="120" />
             <el-table-column prop="price" label="单价" width="100">
@@ -28,7 +41,7 @@
       <el-col :xs="24" :lg="8">
         <el-card class="settle-card" shadow="never">
           <template #header>结算信息</template>
-          <div class="summary-row"><span>商品金额</span><span>¥{{ goodsAmount.toFixed(2) }}</span></div>
+          <div class="summary-row"><span>已选商品金额</span><span>¥{{ goodsAmount.toFixed(2) }}</span></div>
           <div v-if="couponPreview" class="summary-row discount">
             <span>优惠券</span><span>-¥{{ couponPreview.discountAmount }}</span>
           </div>
@@ -74,10 +87,10 @@
             type="primary"
             size="large"
             style="width:100%"
-            :disabled="!rows.length || rows.some((r) => !r.valid)"
+            :disabled="checkoutDisabled"
             @click="checkout"
           >
-            结算下单
+            结算已选商品
           </el-button>
         </el-card>
       </el-col>
@@ -86,7 +99,7 @@
 </template>
 
 <script setup>
-import { computed, onMounted, ref, watch } from 'vue'
+import { computed, nextTick, onMounted, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import http, { newIdempotentKey } from '../api'
@@ -106,13 +119,25 @@ const invoiceTaxNo = ref('')
 const myCoupons = ref([])
 const couponPreview = ref(null)
 const fullReductionRules = ref([])
+const tableRef = ref(null)
+const selectedRows = ref([])
+const selectAllValid = ref(false)
 
 const FREE_SHIP = 99
 
-const validRows = computed(() => rows.value.filter((r) => r.valid))
+const validRowsAll = computed(() => rows.value.filter((r) => r.valid))
 const goodsAmount = computed(() =>
-  validRows.value.reduce((sum, r) => sum + lineAmount(r), 0)
+  selectedRows.value.filter((r) => r.valid).reduce((sum, r) => sum + lineAmount(r), 0)
 )
+const indeterminate = computed(() => {
+  const n = selectedRows.value.length
+  const total = validRowsAll.value.length
+  return n > 0 && n < total
+})
+const checkoutDisabled = computed(() => {
+  if (!selectedRows.value.length) return true
+  return selectedRows.value.some((r) => !r.valid)
+})
 const shippingHint = computed(() =>
   goodsAmount.value >= FREE_SHIP ? '满99包邮 · ¥0' : `未满99 · 以订单为准`
 )
@@ -129,6 +154,14 @@ onMounted(async () => {
     router.push('/login')
     return
   }
+  await reloadCart()
+})
+
+watch(goodsAmount, () => {
+  if (coupon.value) previewCoupon()
+})
+
+async function reloadCart() {
   loading.value = true
   try {
     const [cart, addr, mine, rules] = await Promise.all([
@@ -144,16 +177,36 @@ onMounted(async () => {
     const def = addresses.value.find((a) => a.isDefault === 1)
     if (def) addressId.value = def.id
     else if (!addresses.value.length) ElMessage.warning('请先添加收货地址')
+    await nextTick()
+    selectDefaultRows()
   } catch (e) {
     ElMessage.error(e.message)
   } finally {
     loading.value = false
   }
-})
+}
 
-watch(goodsAmount, () => {
-  if (coupon.value) previewCoupon()
-})
+function selectDefaultRows() {
+  const table = tableRef.value
+  if (!table) return
+  table.clearSelection()
+  validRowsAll.value.forEach((row) => table.toggleRowSelection(row, true))
+}
+
+function onSelectionChange(val) {
+  selectedRows.value = val
+  const total = validRowsAll.value.length
+  selectAllValid.value = total > 0 && val.length === total
+}
+
+function toggleSelectAll(checked) {
+  const table = tableRef.value
+  if (!table) return
+  table.clearSelection()
+  if (checked) {
+    validRowsAll.value.forEach((row) => table.toggleRowSelection(row, true))
+  }
+}
 
 function lineAmount(row) {
   return Number(row.price || 0) * Number(row.quantity || 0)
@@ -181,6 +234,15 @@ async function previewCoupon() {
 }
 
 async function checkout() {
+  const skuIds = selectedRows.value.filter((r) => r.valid).map((r) => r.skuId)
+  if (!skuIds.length) {
+    ElMessage.warning('请勾选要结算的商品')
+    return
+  }
+  if (!addressId.value) {
+    ElMessage.warning('请选择收货地址')
+    return
+  }
   try {
     const body = {
       couponCode: coupon.value || null,
@@ -188,11 +250,12 @@ async function checkout() {
       remark: remark.value || null,
       pointsToUse: pointsToUse.value || null,
       invoiceTitle: invoiceTitle.value || null,
-      invoiceTaxNo: invoiceTaxNo.value || null
+      invoiceTaxNo: invoiceTaxNo.value || null,
+      skuIds
     }
     const idem = newIdempotentKey()
     const order = await http.post('/trade/orders', body, { headers: { 'X-Idempotent-Key': idem } })
-    ElMessage.success(`订单已创建：${order.order.orderNo}`)
+    ElMessage.success(`订单已创建：${order.order.orderNo}，未勾选商品仍保留在购物车`)
     router.push(`/orders/${order.order.id}`)
   } catch (e) {
     ElMessage.error(e.message)
@@ -201,6 +264,16 @@ async function checkout() {
 </script>
 
 <style scoped>
+.cart-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 12px;
+}
+.picked-hint {
+  font-size: 13px;
+  color: var(--hc-muted);
+}
 .settle-card {
   position: sticky;
   top: calc(var(--hc-header-h) + 12px);
