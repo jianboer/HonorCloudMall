@@ -1,44 +1,171 @@
 <template>
-  <el-container class="layout">
-    <el-header height="56px" class="header">
-      <div class="brand" @click="$router.push('/')">HonorCloudMall</div>
-      <el-menu mode="horizontal" :ellipsis="false" router background-color="transparent">
-        <el-menu-item index="/">首页</el-menu-item>
-        <el-menu-item index="/categories">分类</el-menu-item>
-        <el-menu-item index="/shops">店铺</el-menu-item>
-        <el-menu-item index="/cart">购物车</el-menu-item>
-        <el-menu-item index="/orders">我的订单</el-menu-item>
-        <el-menu-item index="/seckill">秒杀</el-menu-item>
-        <el-menu-item index="/coupons">领券中心</el-menu-item>
-        <el-menu-item index="/member">会员</el-menu-item>
-        <el-menu-item index="/invoices">发票</el-menu-item>
-        <el-menu-item index="/wallet">钱包</el-menu-item>
-        <el-menu-item index="/favorites">收藏</el-menu-item>
-        <el-menu-item index="/footprints">足迹</el-menu-item>
-        <el-menu-item index="/aftersales">售后</el-menu-item>
-        <el-menu-item index="/profile">个人中心</el-menu-item>
-        <el-menu-item index="/notifications">消息</el-menu-item>
-        <el-menu-item index="/addresses">地址</el-menu-item>
-        <el-menu-item index="/login">{{ token ? '已登录' : '登录' }}</el-menu-item>
-      </el-menu>
+  <router-view v-if="isLogin" />
+  <el-container v-else class="layout">
+    <el-header class="header">
+      <div class="header-inner">
+        <div class="brand" @click="$router.push('/')">
+          <span class="brand-mark">H</span>
+          <span class="brand-text">HonorCloudMall</span>
+        </div>
+        <el-menu
+          mode="horizontal"
+          :ellipsis="false"
+          router
+          class="nav-menu"
+          :default-active="activePath"
+          background-color="transparent"
+        >
+          <el-menu-item index="/">首页</el-menu-item>
+          <el-menu-item index="/categories">分类</el-menu-item>
+          <el-menu-item index="/shops">店铺</el-menu-item>
+          <el-menu-item index="/cart">购物车</el-menu-item>
+          <el-menu-item index="/orders">订单</el-menu-item>
+          <el-menu-item index="/seckill">秒杀</el-menu-item>
+          <el-menu-item index="/coupons">领券</el-menu-item>
+          <el-sub-menu index="more">
+            <template #title>更多</template>
+            <el-menu-item index="/member">会员</el-menu-item>
+            <el-menu-item index="/invoices">发票</el-menu-item>
+            <el-menu-item index="/wallet">钱包</el-menu-item>
+            <el-menu-item index="/favorites">收藏</el-menu-item>
+            <el-menu-item index="/footprints">足迹</el-menu-item>
+            <el-menu-item index="/aftersales">售后</el-menu-item>
+            <el-menu-item index="/profile">个人中心</el-menu-item>
+            <el-menu-item index="/notifications">消息</el-menu-item>
+            <el-menu-item index="/addresses">地址</el-menu-item>
+          </el-sub-menu>
+        </el-menu>
+        <div class="header-actions">
+          <el-button
+            v-if="token"
+            type="primary"
+            plain
+            round
+            size="small"
+            @click="$router.push('/profile')"
+          >
+            已登录
+          </el-button>
+          <el-button v-else type="primary" round size="small" @click="$router.push('/login')">
+            登录 / 注册
+          </el-button>
+        </div>
+      </div>
     </el-header>
-    <el-main><router-view /></el-main>
+    <el-main class="main">
+      <div class="page-wrap">
+        <router-view />
+      </div>
+    </el-main>
+    <el-footer class="footer" height="auto">
+      <span>HonorCloudMall · 微服务商城课设演示</span>
+    </el-footer>
   </el-container>
 </template>
 
 <script setup>
 import { computed } from 'vue'
+import { useRoute } from 'vue-router'
+
+const route = useRoute()
 const token = computed(() => localStorage.getItem('token'))
+const activePath = computed(() => route.path)
+const isLogin = computed(() => route.path === '/login')
 </script>
 
 <style scoped>
-.layout { min-height: 100vh; background: #f5f7fb; }
+.layout {
+  min-height: 100vh;
+  background: var(--hc-bg);
+}
+
 .header {
+  position: sticky;
+  top: 0;
+  z-index: 100;
+  height: var(--hc-header-h) !important;
+  padding: 0;
+  background: rgba(255, 255, 255, 0.88);
+  backdrop-filter: blur(12px);
+  border-bottom: 1px solid rgba(15, 23, 42, 0.06);
+  box-shadow: 0 4px 24px rgba(15, 23, 42, 0.04);
+}
+
+.header-inner {
+  max-width: 1320px;
+  margin: 0 auto;
+  height: 100%;
+  padding: 0 20px;
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  background: #fff;
-  border-bottom: 1px solid #ebeef5;
+  gap: 12px;
 }
-.brand { font-weight: 700; font-size: 18px; cursor: pointer; color: #303133; }
+
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  cursor: pointer;
+  flex-shrink: 0;
+  margin-right: 8px;
+}
+
+.brand-mark {
+  width: 36px;
+  height: 36px;
+  border-radius: 10px;
+  background: linear-gradient(135deg, #2563eb, #7c3aed);
+  color: #fff;
+  font-weight: 800;
+  font-size: 18px;
+  display: grid;
+  place-items: center;
+}
+
+.brand-text {
+  font-weight: 700;
+  font-size: 17px;
+  letter-spacing: -0.02em;
+  color: var(--hc-text);
+}
+
+.nav-menu {
+  flex: 1;
+  min-width: 0;
+  border-bottom: none !important;
+}
+
+.nav-menu :deep(.el-menu-item),
+.nav-menu :deep(.el-sub-menu__title) {
+  font-weight: 500;
+  color: #475569 !important;
+  border-bottom: 2px solid transparent !important;
+}
+
+.nav-menu :deep(.el-menu-item.is-active) {
+  color: var(--hc-primary) !important;
+  border-bottom-color: var(--hc-primary) !important;
+  background: transparent !important;
+}
+
+.header-actions {
+  flex-shrink: 0;
+}
+
+.main {
+  padding: 24px 20px 40px;
+}
+
+.page-wrap {
+  max-width: 1320px;
+  margin: 0 auto;
+}
+
+.footer {
+  text-align: center;
+  padding: 20px;
+  color: var(--hc-muted);
+  font-size: 13px;
+  background: transparent;
+}
 </style>

@@ -32,7 +32,7 @@ const router = createRouter({
     { path: '/outbox', component: Outbox },
     { path: '/broadcast', component: Broadcast },
     { path: '/invoices', component: Invoices },
-    { path: '/audit', component: Audit }
+    { path: '/audit-logs', component: Audit }
   ]
 })
 

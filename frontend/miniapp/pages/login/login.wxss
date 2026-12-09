@@ -1,1 +1,43 @@
-.wrap { padding: 24px; display: flex; flex-direction: column; gap: 12px; }
+.page {
+  min-height: 100vh;
+  padding: 80rpx 48rpx;
+  background: linear-gradient(160deg, #eff6ff 0%, #f4f6fb 50%, #ede9fe 100%);
+  box-sizing: border-box;
+}
+
+.brand {
+  text-align: center;
+  margin-bottom: 48rpx;
+}
+
+.brand-title {
+  display: block;
+  font-size: 44rpx;
+  font-weight: 800;
+  color: #1e3a8a;
+}
+
+.brand-sub {
+  display: block;
+  margin-top: 12rpx;
+  font-size: 24rpx;
+  color: #64748b;
+}
+
+.card {
+  background: #fff;
+  border-radius: 24rpx;
+  padding: 40rpx 32rpx;
+  box-shadow: 0 12rpx 40rpx rgba(37, 99, 235, 0.1);
+}
+
+.field {
+  background: #f8fafc;
+  border-radius: 12rpx;
+  padding: 20rpx 24rpx;
+  margin-bottom: 20rpx;
+}
+
+.btn {
+  margin-top: 16rpx;
+}

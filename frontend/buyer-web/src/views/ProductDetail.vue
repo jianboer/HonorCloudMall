@@ -1,33 +1,43 @@
 <template>
-  <el-card v-loading="loading" class="detail">
-    <img v-if="detail" :src="detail.coverUrl" class="cover" alt="" />
-    <h2 v-if="detail">{{ detail.name }}</h2>
-    <p v-if="detail">{{ detail.subtitle }} · 销量 {{ detail.salesCount ?? 0 }}</p>
-    <el-button v-if="detail" @click="toggleFavorite">收藏商品</el-button>
-    <h3 style="margin-top:16px">选择规格</h3>
-    <div v-if="detail?.skus?.length" class="sku-pick">
-      <span class="label">规格</span>
-      <el-radio-group v-model="pickedSkuId">
-        <el-radio-button v-for="s in detail.skus" :key="s.id" :value="s.id">
-          {{ s.skuName }} ¥{{ s.price }}
-          <span v-if="stocks[s.id] != null" class="stock">库存 {{ stocks[s.id] }}</span>
-        </el-radio-button>
-      </el-radio-group>
-      <el-input-number v-model="qty" :min="1" :max="99" style="margin-left:16px" />
-      <el-button type="primary" style="margin-left:12px" @click="addCartPicked">加入购物车</el-button>
-      <el-button type="warning" style="margin-left:8px" @click="openBuy">立即购买</el-button>
+  <el-card v-loading="loading" class="detail" shadow="never">
+    <div v-if="detail" class="detail-grid">
+      <div class="detail-media">
+        <img :src="detail.coverUrl" class="cover" alt="" />
+      </div>
+      <div class="detail-info">
+        <h1 class="title">{{ detail.name }}</h1>
+        <p class="sub">{{ detail.subtitle }}</p>
+        <p class="meta">销量 {{ detail.salesCount ?? 0 }}</p>
+        <el-button round @click="toggleFavorite">♥ 收藏商品</el-button>
+        <el-divider />
+        <h3 class="section">选择规格</h3>
+        <div v-if="detail.skus?.length" class="sku-pick">
+          <el-radio-group v-model="pickedSkuId" size="large">
+            <el-radio-button v-for="s in detail.skus" :key="s.id" :value="s.id">
+              {{ s.skuName }} ¥{{ s.price }}
+              <span v-if="stocks[s.id] != null" class="stock">库存 {{ stocks[s.id] }}</span>
+            </el-radio-button>
+          </el-radio-group>
+        </div>
+        <div class="buy-row">
+          <el-input-number v-model="qty" :min="1" :max="99" size="large" />
+          <el-button type="primary" size="large" @click="addCartPicked">加入购物车</el-button>
+          <el-button type="warning" size="large" plain @click="openBuy">立即购买</el-button>
+        </div>
+      </div>
     </div>
+
     <el-divider />
-    <h3>商品评价 <small class="hint">（须已购买）</small></h3>
-    <el-form v-if="detail" :model="review" inline @submit.prevent>
+    <h3 class="section">商品评价 <small class="hint">（须已购买）</small></h3>
+    <el-form v-if="detail" :model="review" class="review-form" @submit.prevent>
       <el-rate v-model="review.rating" />
       <el-input v-model="review.content" placeholder="写下评价" style="width:220px" />
       <el-input v-model="review.imageUrls" placeholder="晒图 URL，逗号分隔" style="width:240px" />
       <el-button type="primary" @click="submitReview">提交</el-button>
     </el-form>
-    <el-timeline style="margin-top:12px">
+    <el-timeline class="timeline">
       <el-timeline-item v-for="r in reviews" :key="r.id">
-        <div><b>{{ r.username }}</b> · {{ r.rating }}星 · {{ r.createdAt }}</div>
+        <div><b>{{ r.username }}</b> · {{ r.rating }} 星 · {{ r.createdAt }}</div>
         <div>{{ r.content }}</div>
         <div v-if="r.imageUrls" class="pics">
           <img v-for="(url, i) in splitUrls(r.imageUrls)" :key="i" :src="url.trim()" alt="" />
@@ -35,7 +45,8 @@
         <div v-if="r.merchantReply" class="reply">商家回复：{{ r.merchantReply }}</div>
       </el-timeline-item>
     </el-timeline>
-    <el-dialog v-model="buyVisible" title="确认购买" width="440px">
+
+    <el-dialog v-model="buyVisible" title="确认购买" width="440px" align-center>
       <el-select v-model="addressId" placeholder="收货地址" style="width:100%">
         <el-option v-for="a in addresses" :key="a.id" :label="`${a.receiverName} ${a.detail}`" :value="a.id" />
       </el-select>
@@ -152,13 +163,108 @@ async function submitReview() {
 </script>
 
 <style scoped>
-.detail { max-width: 900px; margin: 0 auto; }
-.cover { width: 100%; max-height: 320px; object-fit: cover; border-radius: 12px; }
-.sku-pick { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 8px; }
-.label { font-weight: 600; margin-right: 8px; }
-.stock { font-size: 12px; color: #67c23a; margin-left: 4px; }
-.pics { display: flex; gap: 8px; margin-top: 6px; flex-wrap: wrap; }
-.pics img { width: 72px; height: 72px; object-fit: cover; border-radius: 6px; }
-.reply { color: #909399; font-size: 13px; margin-top: 4px; }
-.hint { color: #909399; font-size: 13px; }
+.detail {
+  max-width: 1000px;
+  margin: 0 auto;
+}
+
+.detail-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 32px;
+}
+
+@media (max-width: 768px) {
+  .detail-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+.cover {
+  width: 100%;
+  max-height: 400px;
+  object-fit: cover;
+  border-radius: var(--hc-radius);
+  background: #f1f5f9;
+}
+
+.title {
+  margin: 0 0 8px;
+  font-size: 26px;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+}
+
+.sub {
+  margin: 0 0 8px;
+  color: var(--hc-muted);
+}
+
+.meta {
+  margin: 0 0 16px;
+  font-size: 13px;
+  color: var(--hc-muted);
+}
+
+.section {
+  margin: 0 0 12px;
+  font-size: 16px;
+}
+
+.sku-pick {
+  margin-bottom: 16px;
+}
+
+.stock {
+  font-size: 11px;
+  color: #10b981;
+  margin-left: 4px;
+}
+
+.buy-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  align-items: center;
+}
+
+.review-form {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  align-items: center;
+  margin-bottom: 16px;
+}
+
+.timeline {
+  margin-top: 8px;
+}
+
+.pics {
+  display: flex;
+  gap: 8px;
+  margin-top: 6px;
+  flex-wrap: wrap;
+}
+
+.pics img {
+  width: 72px;
+  height: 72px;
+  object-fit: cover;
+  border-radius: 8px;
+}
+
+.reply {
+  color: var(--hc-muted);
+  font-size: 13px;
+  margin-top: 4px;
+  padding: 8px 12px;
+  background: #f8fafc;
+  border-radius: 8px;
+}
+
+.hint {
+  color: var(--hc-muted);
+  font-size: 13px;
+}
 </style>

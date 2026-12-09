@@ -1,6 +1,7 @@
 <template>
-  <el-card v-loading="loading">
-    <template #header>我的订单</template>
+  <div>
+    <PageHeader title="我的订单" subtitle="查看进度、支付、售后与物流" />
+    <el-card v-loading="loading">
     <el-tabs v-model="statusTab" @tab-change="onTab">
       <el-tab-pane label="全部" name="" />
       <el-tab-pane label="待付款" name="CREATED" />
@@ -42,7 +43,8 @@
       style="margin-top:16px"
       @current-change="load"
     />
-  </el-card>
+    </el-card>
+  </div>
 </template>
 
 <script setup>
@@ -50,6 +52,7 @@ import { onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import http, { newIdempotentKey } from '../api'
+import PageHeader from '../components/PageHeader.vue'
 
 const router = useRouter()
 const loading = ref(false)

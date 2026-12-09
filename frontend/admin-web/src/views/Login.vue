@@ -1,12 +1,25 @@
 <template>
-  <el-card class="card">
-    <h2>管理端登录</h2>
-    <el-form :model="form">
-      <el-form-item label="用户名"><el-input v-model="form.username" /></el-form-item>
-      <el-form-item label="密码"><el-input v-model="form.password" type="password" show-password /></el-form-item>
-      <el-button type="primary" @click="login" :loading="loading">登录</el-button>
-    </el-form>
-  </el-card>
+  <div class="login-shell">
+    <div class="login-panel">
+      <p class="badge">平台管理</p>
+      <h1>Honor Admin</h1>
+      <p class="hint">微服务商城运营后台 · admin / 123456</p>
+    </div>
+    <el-card class="login-card">
+      <h2>管理员登录</h2>
+      <el-form :model="form" label-position="top">
+        <el-form-item label="用户名">
+          <el-input v-model="form.username" size="large" />
+        </el-form-item>
+        <el-form-item label="密码">
+          <el-input v-model="form.password" type="password" show-password size="large" />
+        </el-form-item>
+        <el-button type="primary" size="large" style="width:100%" @click="login" :loading="loading">
+          登录
+        </el-button>
+      </el-form>
+    </el-card>
+  </div>
 </template>
 
 <script setup>
@@ -37,5 +50,48 @@ async function login() {
 </script>
 
 <style scoped>
-.card { max-width: 420px; margin: 80px auto; }
+.login-shell {
+  min-height: 100vh;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 48px;
+  padding: 24px;
+  background: linear-gradient(135deg, #0f172a 0%, #1e3a5f 50%, #0f172a 100%);
+}
+
+.login-panel {
+  color: #fff;
+  max-width: 360px;
+}
+
+.login-panel h1 {
+  margin: 8px 0 12px;
+  font-size: 36px;
+  font-weight: 800;
+}
+
+.badge {
+  display: inline-block;
+  margin: 0;
+  padding: 6px 14px;
+  border-radius: 999px;
+  background: rgba(59, 130, 246, 0.25);
+  font-size: 13px;
+}
+
+.hint {
+  color: #94a3b8;
+  line-height: 1.6;
+}
+
+.login-card {
+  width: 100%;
+  max-width: 400px;
+  padding: 12px;
+}
+
+.login-card h2 {
+  margin: 0 0 20px;
+}
 </style>

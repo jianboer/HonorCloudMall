@@ -1,33 +1,76 @@
 <template>
   <div>
-    <el-row :gutter="16">
-      <el-col :span="6"><el-statistic title="订单总数" :value="stats.orderCount" /></el-col>
-      <el-col :span="6"><el-statistic title="待支付" :value="stats.createdCount" /></el-col>
-      <el-col :span="6"><el-statistic title="待发货" :value="stats.paidCount" /></el-col>
-      <el-col :span="6"><el-statistic title="运输中" :value="stats.shippedCount" /></el-col>
-      <el-col :span="6"><el-statistic title="已完成" :value="stats.completedCount" /></el-col>
-      <el-col :span="6">
-        <el-statistic title="低库存 SKU (<10)" :value="lowStockCount" />
-        <router-link to="/inventory?tab=low" style="font-size:12px">查看低库存明细 →</router-link>
+    <h2 class="page-title">运营概览</h2>
+    <p class="page-subtitle">订单与库存关键指标 · 网关健康与补偿任务</p>
+
+    <el-row :gutter="16" class="stat-grid">
+      <el-col :xs="12" :sm="8" :md="6">
+        <div class="stat-card">
+          <div class="stat-card__label">订单总数</div>
+          <div class="stat-card__value">{{ stats.orderCount }}</div>
+        </div>
       </el-col>
-      <el-col v-if="robustness" :span="6">
-        <el-statistic title="Outbox 死信" :value="robustness.outboxDead" />
-        <router-link to="/outbox" style="font-size:12px">运维补偿 →</router-link>
+      <el-col :xs="12" :sm="8" :md="6">
+        <div class="stat-card stat-card--warn">
+          <div class="stat-card__label">待支付</div>
+          <div class="stat-card__value">{{ stats.createdCount }}</div>
+        </div>
       </el-col>
-      <el-col v-if="robustness" :span="6">
-        <el-statistic title="支付补偿 DEAD" :value="robustness.payPostDead" />
+      <el-col :xs="12" :sm="8" :md="6">
+        <div class="stat-card">
+          <div class="stat-card__label">待发货</div>
+          <div class="stat-card__value">{{ stats.paidCount }}</div>
+        </div>
+      </el-col>
+      <el-col :xs="12" :sm="8" :md="6">
+        <div class="stat-card stat-card--ok">
+          <div class="stat-card__label">运输中</div>
+          <div class="stat-card__value">{{ stats.shippedCount }}</div>
+        </div>
+      </el-col>
+      <el-col :xs="12" :sm="8" :md="6">
+        <div class="stat-card stat-card--ok">
+          <div class="stat-card__label">已完成</div>
+          <div class="stat-card__value">{{ stats.completedCount }}</div>
+        </div>
+      </el-col>
+      <el-col :xs="12" :sm="8" :md="6">
+        <div class="stat-card stat-card--warn">
+          <div class="stat-card__label">低库存 SKU (&lt;10)</div>
+          <div class="stat-card__value">{{ lowStockCount }}</div>
+          <router-link class="stat-card__link" to="/inventory?tab=low">查看明细 →</router-link>
+        </div>
+      </el-col>
+      <el-col v-if="robustness" :xs="12" :sm="8" :md="6">
+        <div class="stat-card stat-card--danger">
+          <div class="stat-card__label">Outbox 死信</div>
+          <div class="stat-card__value">{{ robustness.outboxDead }}</div>
+          <router-link class="stat-card__link" to="/outbox">运维补偿 →</router-link>
+        </div>
+      </el-col>
+      <el-col v-if="robustness" :xs="12" :sm="8" :md="6">
+        <div class="stat-card stat-card--danger">
+          <div class="stat-card__label">支付补偿 DEAD</div>
+          <div class="stat-card__value">{{ robustness.payPostDead }}</div>
+        </div>
       </el-col>
     </el-row>
-    <el-card v-if="health" style="margin-top:16px">
+
+    <el-card v-if="health">
       <template #header>微服务健康（网关聚合）</template>
       <el-descriptions :column="3" border size="small">
         <el-descriptions-item v-for="(v, k) in health" :key="k" :label="k">{{ v }}</el-descriptions-item>
       </el-descriptions>
     </el-card>
-    <el-card style="margin-top:24px">
-      <h2>HonorCloudMall 管理后台</h2>
-      <p>微服务：身份 / 商品 / 库存 / 交易 / 营销 / 售后 + 网关 + Redis 幂等/限流/秒杀库存</p>
-      <p>库表增量：<code>migrate-v0.5.sql</code>；说明见仓库 <code>docs/ENGINEERING.md</code></p>
+
+    <el-card style="margin-top:20px">
+      <template #header>关于本后台</template>
+      <p style="margin:0 0 8px;line-height:1.7;color:var(--hc-muted)">
+        微服务：身份 / 商品 / 库存 / 交易 / 营销 / 售后 + 网关 + Redis 幂等与限流。
+      </p>
+      <p style="margin:0;line-height:1.7;color:var(--hc-muted)">
+        工程说明见仓库 <code>docs/ENGINEERING.md</code>（tyf 分支 v1.7）。
+      </p>
     </el-card>
   </div>
 </template>
