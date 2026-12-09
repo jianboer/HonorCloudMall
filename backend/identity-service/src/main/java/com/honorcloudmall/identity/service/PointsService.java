@@ -130,24 +130,24 @@ public class PointsService {
       throw new BusinessException(ErrorCodes.BAD_REQUEST, "会员等级无效");
     }
     MemberPoints mp = balance(userId);
-    if (mp.getTierLocked() != null && mp.getTierLocked() == 1) {
-      throw new BusinessException(ErrorCodes.CONFLICT, "您已购买付费会员，无需重复购买");
-    }
     if (tierRank(mp.getTier()) >= tierRank(plan.tier())) {
       throw new BusinessException(ErrorCodes.CONFLICT, "当前会员等级已不低于所选套餐");
     }
+    int pointsCost = effectivePointsCost(mp, plan);
+    BigDecimal walletCost = effectiveWalletCost(mp, plan);
     String pay = payType != null ? payType.toUpperCase() : "POINTS";
+    String reason = tierRank(mp.getTier()) > 0 ? "升级至" + plan.title() : "购买" + plan.title();
     if ("WALLET".equals(pay)) {
       var wallet = walletService.get(userId);
-      if (wallet.getBalance().compareTo(plan.walletCost()) < 0) {
+      if (wallet.getBalance().compareTo(walletCost) < 0) {
         throw new BusinessException(ErrorCodes.CONFLICT, "余额不足，无法购买该会员");
       }
-      walletService.pay(userId, plan.walletCost(), "TIER-" + t);
+      walletService.pay(userId, walletCost, "TIER-" + t);
     } else {
-      if (mp.getBalance() < plan.pointsCost()) {
+      if (mp.getBalance() < pointsCost) {
         throw new BusinessException(ErrorCodes.CONFLICT, "积分不足，无法升级该会员");
       }
-      spend(userId, plan.pointsCost(), "购买" + plan.title(), "TIER-" + t);
+      spend(userId, pointsCost, reason, "TIER-" + t);
     }
     mp = balance(userId);
     mp.setTier(plan.tier());
@@ -166,6 +166,37 @@ public class PointsService {
       case "SILVER" -> 1;
       default -> 0;
     };
+  }
+
+  private int effectivePointsCost(MemberPoints mp, TierPlanDto target) {
+    if (isPaidSilverToGold(mp, target)) {
+      TierPlanDto silver = planByTier("SILVER");
+      return Math.max(0, target.pointsCost() - silver.pointsCost());
+    }
+    return target.pointsCost();
+  }
+
+  private BigDecimal effectiveWalletCost(MemberPoints mp, TierPlanDto target) {
+    if (isPaidSilverToGold(mp, target)) {
+      TierPlanDto silver = planByTier("SILVER");
+      BigDecimal diff = target.walletCost().subtract(silver.walletCost());
+      return diff.signum() < 0 ? BigDecimal.ZERO : diff;
+    }
+    return target.walletCost();
+  }
+
+  private boolean isPaidSilverToGold(MemberPoints mp, TierPlanDto target) {
+    return mp.getTierLocked() != null
+        && mp.getTierLocked() == 1
+        && "SILVER".equalsIgnoreCase(mp.getTier())
+        && "GOLD".equalsIgnoreCase(target.tier());
+  }
+
+  private TierPlanDto planByTier(String tier) {
+    return tierPlans().stream()
+        .filter(p -> p.tier().equalsIgnoreCase(tier))
+        .findFirst()
+        .orElseThrow(() -> new BusinessException(ErrorCodes.INTERNAL, "会员套餐配置缺失"));
   }
 
   private void refreshTier(MemberPoints mp) {

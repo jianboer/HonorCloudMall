@@ -42,7 +42,7 @@
 | GET | `/api/users/points` | 积分余额 |
 | GET | `/api/users/points/ledger` | 积分流水 |
 | GET | `/api/users/points/tier-plans` | 会员套餐（公开） |
-| POST | `/api/users/points/upgrade-tier` | 升级 body `{ tier, payType: POINTS\|WALLET }` |
+| POST | `/api/users/points/upgrade-tier` | 升级 body `{ tier, payType: POINTS\|WALLET }`；须 `X-Idempotent-Key`；银卡付费后可**补差价**升金卡 |
 | GET | `/api/users/notifications` | 消息列表 |
 | POST | `/api/users/notifications/{id}/read` | 标为已读 |
 | POST | `/api/users/notifications/internal` | 服务间写入通知（免 JWT） |
