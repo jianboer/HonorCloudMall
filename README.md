@@ -1,8 +1,10 @@
 # HonorCloudMall
 
-拔尖 · 微服务 · 商城 · v4.1
+**拔尖 · 微服务 · B2B2C 商城 · tyf / v1.7**
 
-HonorCloudMall 是一套 **B2B2C 微服务电商**参考实现：平台 / 商家 / 买家三端能力，配套网关、注册发现、分库 MySQL、Redis、RabbitMQ，以及买家 Web、平台管理端、商家端与微信小程序骨架。功能设计对照 `docs/网上商城系统/` 中的需求规格与概要设计（详见 [docs/SRS_COVERAGE.md](docs/SRS_COVERAGE.md)，HTTP 路径可与说明书不一致）。
+HonorCloudMall 是一套面向课程与实践的 **B2B2C 微服务电商**参考实现：平台管理员、入驻商家、买家三端协作，配套 API 网关、Nacos 注册发现、分库 MySQL、Redis、RabbitMQ，以及买家 Web、平台管理端、商家端与微信小程序。业务设计对照 `docs/网上商城系统/` 中的需求规格与概要设计（功能覆盖见 [docs/SRS_COVERAGE.md](docs/SRS_COVERAGE.md)；HTTP 路径可与纸质说明书不一致，以 [docs/API.md](docs/API.md) 为准）。
+
+> **说明**：本仓库 **功能最全的开发分支为 `tyf`**（本文档按 `tyf` 能力编写）。`dev` / `main` 可能滞后；答辩或演示请优先 `git checkout tyf`。
 
 ---
 
@@ -10,14 +12,14 @@ HonorCloudMall 是一套 **B2B2C 微服务电商**参考实现：平台 / 商家
 
 | 分支 | 说明 |
 |------|------|
+| **tyf** | 持续迭代分支（**推荐克隆与演示**）：v1.4 运营工具 → v1.7 鲁棒性全集 |
+| **dev** | 集成分支，便于多人联调（与 `tyf` 合并节奏以远程为准） |
 | **main** | 上游模板 / 基线 |
-| **dev** | 集成分支，便于多人联调 |
-| **tyf** | 功能开发分支（与 `dev` 同步维护核心实现） |
-
-克隆后常用：
 
 ```bash
-git checkout dev    # 或 tyf，二者功能实现一致时可任选
+git clone git@github.com:jianboer/HonorCloudMall.git
+cd HonorCloudMall
+git checkout tyf
 ```
 
 ---
@@ -25,52 +27,89 @@ git checkout dev    # 或 tyf，二者功能实现一致时可任选
 ## 系统概览
 
 ```text
-                    ┌─────────────┐
-  买家/商家/管理端  │  Gateway    │ :8080  JWT + 路由
-                    └──────┬──────┘
-           ┌───────────────┼───────────────┐
-           ▼               ▼               ▼
-   identity-service  product-service  trade-service  …
-        :8081            :8082           :8084
-           │               │               │
-           └───────────────┴───────────────┘
-                           │
-              MySQL / Redis / RabbitMQ / Nacos
+  买家 Web / 管理端 / 商家端 / 小程序
+                    │
+                    ▼
+            ┌───────────────┐
+            │    Gateway     │  :8080
+            │  JWT / 限流    │
+            │  TraceId / 审计 │
+            └───────┬───────┘
+                    │  (Nacos 发现)
+    ┌───────────────┼───────────────┬───────────────┐
+    ▼               ▼               ▼               ▼
+ identity      product        trade         promotion
+  :8081         :8082          :8084          :8085
+    │               │               │               │
+    │          inventory      aftersale            │
+    │            :8083          :8086               │
+    └───────────────┴───────┬───────┴───────────────┘
+                            ▼
+              MySQL（多库）  Redis  RabbitMQ
 ```
+
+- **统一入口**：所有前端与小程序请求经 **`http://localhost:8080`**，路径前缀一般为 `/api/...`。
+- **服务间调用**：OpenFeign +（`tyf`）Resilience4j 熔断与 Fallback，避免下游宕机时长时间挂起。
+- **异步与补偿**：订单支付后通过 **Outbox** 发 MQ；销量/积分/券核销/发票等失败写入 **`pay_post_tasks`** 定时重试。
 
 ### 后端服务
 
-| 服务 | 端口 | 职责 |
-|------|------|------|
-| **gateway** | 8080 | Spring Cloud Gateway、JWT 鉴权、跨域 |
-| **identity-service** | 8081 | 注册登录、资料、地址、收藏、积分/会员、钱包 |
-| **product-service** | 8082 | 类目树、商品/SKU、店铺/品牌、首页导航与热搜、评价、轮播 |
-| **inventory-service** | 8083 | SKU 库存查询、扣减、管理端调整 |
-| **trade-service** | 8084 | 购物车、下单、余额/Mock 支付、发票、物流轨迹 |
-| **promotion-service** | 8085 | 优惠券、满减、秒杀 |
-| **aftersale-service** | 8086 | 售后申请、审核、退款登记（含部分退款） |
+| 服务 | 端口 | 典型职责 |
+|------|------|----------|
+| **gateway** | 8080 | 路由、JWT 鉴权、登录/秒杀/下单限流、管理写操作审计、聚合健康检查 |
+| **identity-service** | 8081 | 注册登录、Refresh Token、资料/改密、地址、收藏足迹、积分/会员、钱包、通知 |
+| **product-service** | 8082 | 类目树、商品/SKU、店铺/品牌、搜索与热搜、评价、轮播、图片上传 |
+| **inventory-service** | 8083 | 库存查询/扣减/回库、乐观锁重试、低库存预警 |
+| **trade-service** | 8084 | 购物车、下单/支付、发票、物流 Mock、多店履约、Outbox、支付后补偿任务 |
+| **promotion-service** | 8085 | 优惠券、满减、秒杀、积分商城兑换 |
+| **aftersale-service** | 8086 | 售后申请/审核、退款驱动交易回滚、状态时间轴 |
 
-中间件定义见 [deploy/docker-compose.yml](deploy/docker-compose.yml)。
+### 共享模块（`backend/common`）
+
+| 模块 | 作用 |
+|------|------|
+| **common-core** | 统一响应、异常码、订单状态常量、雪花订单号 |
+| **common-security** | JWT 签发与解析 |
+| **common-web** | TraceId、`@RequireRole`、全局异常（含 Feign 友好文案） |
+| **common-redis** | 分布式锁、幂等键、限流计数 |
+| **common-mq** | MQ 主题常量等 |
+
+### MySQL 分库（`deploy/mysql/init.sql`）
+
+| 库名 | 服务 |
+|------|------|
+| `honor_identity` | identity-service |
+| `honor_product` | product-service |
+| `honor_inventory` | inventory-service |
+| `honor_trade` | trade-service |
+| `honor_promotion` | promotion-service |
+| `honor_aftersale` | aftersale-service |
+
+已有旧库时按 [deploy/README.md](deploy/README.md) 顺序执行 `migrate-v0.3.sql` … `migrate-v1.0.sql`；全新环境只需 `init.sql`。
 
 ### 前端应用
 
-| 目录 | 端口 | 访问角色 | 说明 |
-|------|------|----------|------|
-| [frontend/buyer-web](frontend/buyer-web) | 5173 | 买家 | 首页/店铺/购物车/订单/领券/钱包/会员/发票/物流地图/售后 |
-| [frontend/admin-web](frontend/admin-web) | 5174 | 平台管理员 | 商品/库存/订单/用户/营销/售后、平台目录（品牌/店铺/属性） |
-| [frontend/merchant-web](frontend/merchant-web) | 5175 | 商家 | 数据中心、商品/订单/轮播/热搜、评价回复 |
-| [frontend/miniapp](frontend/miniapp) | — | 买家 | 微信小程序骨架（需开发者工具） |
+| 目录 | 开发端口 | 角色 | 主要能力（tyf） |
+|------|----------|------|------------------|
+| [frontend/buyer-web](frontend/buyer-web) | 5173 | 买家 | 首页/店铺/购物车/优惠券/秒杀/钱包/会员/积分商城/订单/发票/物流/售后/401 自动 Refresh |
+| [frontend/admin-web](frontend/admin-web) | 5174 | 平台 | 看板与健康聚合、商品/库存/低库存明细、订单 CSV、发货、营销/秒杀、售后、Outbox 与补偿运维、审计日志 |
+| [frontend/merchant-web](frontend/merchant-web) | 5175 | 商家 | 数据中心、商品/轮播/热搜、**本店发货**、订单 CSV、低库存 |
+| [frontend/miniapp](frontend/miniapp) | — | 买家 | 购物车结算、支付、消息、发票、Refresh（微信开发者工具） |
 
-所有 Web 前端开发时通过 Vite 代理访问 **`http://localhost:8080/api`**（网关）。
+开发时 Vite 将 **`/api` 代理到 `http://localhost:8080`**。
 
 ---
 
 ## 环境要求
 
-- **JDK 17**、**Maven 3.9+**
-- **Node.js 18+**、npm（前端）
-- **Docker** 与 Docker Compose（MySQL / Redis / RabbitMQ / Nacos）
-- （可选）微信开发者工具（小程序）
+| 类别 | 要求 |
+|------|------|
+| 后端 | **JDK 17**、**Maven 3.9+** |
+| 前端 | **Node.js 18+**、npm |
+| 基础设施 | **Docker** + Docker Compose（MySQL、Redis、RabbitMQ、Nacos） |
+| 可选 | 微信开发者工具（小程序）、[k6](https://k6.io/)（`deploy/scripts/k6-smoke.js`） |
+
+占用端口参考：网关 **8080**、业务 **8081–8086**、Nacos **8848**、前端 **5173–5175**、统一门户 **8088**（见部署文档）。
 
 ---
 
@@ -84,7 +123,7 @@ chmod +x scripts/start-infra.sh scripts/start-backend.sh
 ./scripts/start-infra.sh
 ```
 
-首次启动会执行 [deploy/mysql/init.sql](deploy/mysql/init.sql) 初始化多库表结构。若你曾在旧版本上建过库，可额外执行 [deploy/mysql/migrate-v0.3.sql](deploy/mysql/migrate-v0.3.sql) 做增量字段/表补齐。
+首次会执行 [deploy/mysql/init.sql](deploy/mysql/init.sql) 初始化多库与种子数据。
 
 ### 2. 编译并启动后端
 
@@ -93,38 +132,50 @@ cd backend
 mvn -DskipTests package
 ```
 
-在 **Nacos、MySQL、Redis、RabbitMQ 已就绪** 的前提下，启动 7 个 Spring Boot 应用（网关 + 6 个业务服务）。可用 IDE 多实例运行，或参考 [deploy/README.md](deploy/README.md) 中的 `mvn -pl <module> spring-boot:run` 命令；也可使用 `deploy/scripts/start-backend.sh` 一键拉起。
+在 Nacos、MySQL、Redis、RabbitMQ 就绪后启动 **7** 个 Spring Boot 应用（6 业务 + 网关）。方式任选：
 
-启动后注册中心应能看到各 `*-service`；对外统一入口：**`http://localhost:8080`**。
+- IDE 运行各模块 `*Application`
+- `deploy/scripts/start-backend.sh` 一键后台拉起
+- 单模块：`mvn -pl trade-service spring-boot:run`（详见 [deploy/README.md](deploy/README.md)）
+
+验证：浏览器访问 `http://localhost:8080/api/products?page=1&size=1` 应返回分页 JSON；Nacos 控制台应能看到各 `*-service`。
 
 ### 3. 启动前端
 
 ```bash
-# 买家端
-cd frontend/buyer-web && npm install && npm run dev
-
-# 平台管理端
-cd frontend/admin-web && npm install && npm run dev
-
-# 商家端
-cd frontend/merchant-web && npm install && npm run dev
+cd frontend/buyer-web && npm install && npm run dev    # :5173
+cd frontend/admin-web && npm install && npm run dev    # :5174
+cd frontend/merchant-web && npm install && npm run dev  # :5175
 ```
 
-小程序：使用微信开发者工具打开 `frontend/miniapp`，将请求基址指向网关（见 `utils/request.js`）。
+或使用 `deploy/scripts/start-frontends.sh`（需各目录已 `npm install`）。
 
-更细的部署说明见 [deploy/README.md](deploy/README.md)。
+### 4. 一键门户 / Docker 前端（可选）
+
+- **单端口三端**：`docker compose -f docker-compose.yml -f docker-compose.portal.yml up -d --build portal` → `http://localhost:8088/`、`/admin/`、`/merchant/`
+- **分端口静态构建**：见 [deploy/README.md](deploy/README.md) § Docker 静态前端
+
+更完整的部署、联调顺序与排障见 **[deploy/README.md](deploy/README.md)**。
 
 ---
 
-## 默认账号
+## 默认账号与 Token
 
-首次启动 **identity-service** 时会写入以下账号（密码均为 **`123456`**）：
+`identity-service` **首次启动**写入以下用户（密码均为 **`123456`**）：
 
-| 用户名 | 角色 | 适用端 |
+| 用户名 | 角色 | 登录端 |
 |--------|------|--------|
 | **admin** | 平台管理员 | admin-web |
 | **buyer1** | 买家 | buyer-web / miniapp |
-| **merchant1** | 商家 | merchant-web（绑定种子店铺「荣耀官方旗舰店」） |
+| **merchant1** | 商家 | merchant-web（种子店铺「荣耀官方旗舰店」） |
+
+| 端 | Access Token（localStorage） | Refresh Token |
+|----|------------------------------|---------------|
+| buyer-web | `token` | `refresh_token` |
+| admin-web | `admin_token` | `admin_refresh_token` |
+| merchant-web | `merchant_token` | `merchant_refresh_token` |
+
+登录接口：`POST /api/auth/login`；续期：`POST /api/auth/refresh`（各 Web 端与小程序在 **401** 时自动重试）。
 
 ---
 
@@ -132,28 +183,77 @@ cd frontend/merchant-web && npm install && npm run dev
 
 ### 买家
 
-浏览首页（轮播 / 导航 / 热搜）→ 分类或店铺筛选商品 → 详情 / 评价 / 收藏 → 加购 → 选择地址与优惠券 → 下单 → **Mock 支付**（扣库存、赠送积分）→ 查看物流 → 确认收货 → 售后（支持全额/部分退款申请）。
+浏览首页（轮播 / 导航 / 热搜）→ 分类或店铺筛选 → 商品详情（SKU、库存、评价）→ 加购 / 立即购买 → 选择地址、优惠券、积分抵扣 → **下单**（须 `X-Idempotent-Key`）→ **Mock / 钱包支付** → 查看物流轨迹 → 确认收货 → 售后（全额/部分）→ 积分商城兑换 / 发票申请。
 
 ### 商家
 
-登录商家端 → 查看本店信息 → 发布商品（SKU）→ 维护店铺热搜词；（订单发货目前在平台 **admin-web** 订单管理中操作，课设级简化。）
+登录商家端 → 数据中心与本店商品 → 发布 SKU、轮播与热搜 → **本店订单发货**（快递公司 + 单号，幂等键）→ 评价回复 → 导出订单 CSV、查看低库存。
 
 ### 平台
 
-管理品牌 / 店铺审核 / 平台热搜与规格属性 → 商品与库存 → 订单发货 → 用户管理 → 优惠券与秒杀 → 售后审核与退款标记。
+品牌/店铺/类目运营 → 商品与库存（含低库存明细）→ 订单管理、CSV 导出、发货 → 用户与审计 → 优惠券/满减/秒杀/积分商城配置 → 售后审核 → **Outbox / 支付后补偿** 运维（死信统计与批量重试）。
 
 ---
 
-## 功能清单（摘要）
+## 功能清单（tyf 摘要）
 
-- **用户**：注册登录、资料、改密、收货地址、商品收藏、**积分余额与流水**（支付按实付金额赠送）
-- **商品**：三级分类树、品牌/店铺、多维列表筛选与排序、轮播、评价
-- **交易**：购物车、优惠券抵扣、订单状态（含已支付取消 → **退款中**）、状态流水
-- **营销**：优惠券 CRUD、秒杀活动
-- **售后**：申请、审核、退款金额与类型（FULL / PARTIAL）
-- **权限**：JWT + `@RequireRole`（ADMIN / MERCHANT / BUYER），网关对 `/admin/` 路径校验管理员
+### 交易与营销
 
-完整需求对照见 [docs/SRS_COVERAGE.md](docs/SRS_COVERAGE.md)；接口列表见 [docs/API.md](docs/API.md)；工程化能力见 [docs/ENGINEERING.md](docs/ENGINEERING.md)。
+- 购物车（失效行提示、合并离线车、单 SKU ≤ 99）、运费（满 99 包邮）、满减叠加、优惠券领取与核销
+- 订单状态机、30 分钟未支付超时、多店铺 **履约单**、状态流水、Mock 物流经纬度
+- 余额钱包充值/支付/退款、支付按实付赠送积分、积分抵扣（上限 50%）
+- 秒杀（Redis 库存 + 网关限流）、积分商城兑换券
+
+### 售后与发票
+
+- 售后资格校验、进行中单不可重复申请、审核与时间轴
+- 退款 Feign 调交易：回库存、退积分、扣回赠送积分、部分/全额
+- 支付时发票抬头 → 待开票；买家补开、管理端开具
+
+### 工程化（详见 [docs/ENGINEERING.md](docs/ENGINEERING.md)）
+
+| 主题 | 要点 |
+|------|------|
+| **幂等** | 下单、支付、支付回调、发货、售后申请、领券、充值、积分兑换等须或建议 `X-Idempotent-Key` |
+| **限流** | 网关：全 API IP 400/min；登录用户 JWT 800/min；登录/秒杀/下单额外规则 |
+| **熔断** | 主要 Feign 客户端 Fallback + Resilience4j |
+| **补偿** | Outbox（MQ 死信重发）；`pay_post_tasks`（销量、积分、券核销、发票登记） |
+| **并发** | 下单按 `userId` Redis 锁，避免并发双单 |
+| **可观测** | TraceId、Prometheus 端点、管理端 `GET /api/admin/health` |
+| **压测 / 混沌** | `deploy/scripts/k6-smoke.js`、`deploy/scripts/chaos-demo.md` |
+
+**版本演进**：v1.4 订单 CSV / 券过期 / 低库存 → v1.5 支付后补偿表 → v1.6 Refresh/审计/积分商城 → v1.6.1 前端自动续期与小程序发票 → **v1.7 鲁棒性全集**。
+
+---
+
+## 幂等键用法（前后端）
+
+请求头：**`X-Idempotent-Key`**，值为客户端生成的唯一字符串（Web 端可用 `crypto.randomUUID()`）。
+
+示例（买家下单）：
+
+```bash
+curl -X POST http://localhost:8080/api/trade/orders \
+  -H "Authorization: Bearer <token>" \
+  -H "X-User-Id: 2" \
+  -H "X-Idempotent-Key: $(uuidgen)" \
+  -H "Content-Type: application/json" \
+  -d '{"addressId":1}'
+```
+
+重复提交**相同键**时，交易服务返回已创建订单详情而非重复落单。
+
+---
+
+## 管理端运维入口（v1.7）
+
+| 能力 | API / 页面 |
+|------|------------|
+| 死信统计 | `GET /api/trade/admin/robustness-stats`、看板展示 |
+| Outbox 列表/重发 | `GET/POST /api/trade/admin/outbox/**`、admin **Outbox** 菜单 |
+| 支付后补偿 | `GET/POST /api/trade/admin/pay-post-tasks/**` |
+| 批量重试 DEAD | `POST .../outbox/retry-dead`、`POST .../pay-post-tasks/retry-dead` |
+| 服务健康 | `GET /api/admin/health`（需 ADMIN） |
 
 ---
 
@@ -161,7 +261,7 @@ cd frontend/merchant-web && npm install && npm run dev
 
 ```text
 HonorCloudMall/
-├── backend/                 # Maven 多模块微服务
+├── backend/
 │   ├── gateway/
 │   ├── identity-service/
 │   ├── product-service/
@@ -169,14 +269,25 @@ HonorCloudMall/
 │   ├── trade-service/
 │   ├── promotion-service/
 │   ├── aftersale-service/
-│   └── common/              # core / web / security / redis / mq
+│   ├── common/                 # core, web, security, redis, mq
+│   ├── pom.xml
+│   └── Dockerfile              # 多阶段镜像（可选）
 ├── frontend/
 │   ├── buyer-web/
 │   ├── admin-web/
 │   ├── merchant-web/
 │   └── miniapp/
-├── deploy/                  # docker-compose、MySQL 脚本、启停脚本
-└── docs/                    # API、SRS 对照、需求/设计 PDF
+├── deploy/
+│   ├── docker-compose.yml
+│   ├── mysql/                  # init.sql + migrate-v*.sql
+│   └── scripts/                # 启停、k6、chaos-demo.md
+├── docs/
+│   ├── API.md
+│   ├── ENGINEERING.md
+│   ├── SRS_COVERAGE.md
+│   └── 网上商城系统/
+├── .github/workflows/ci.yml    # 后端 package + 买家端 build
+└── README.md
 ```
 
 ---
@@ -185,11 +296,11 @@ HonorCloudMall/
 
 | 层次 | 技术 |
 |------|------|
-| 后端 | Java 17、Spring Boot 3.2、Spring Cloud 2023、Spring Cloud Alibaba（Nacos）、MyBatis-Plus、OpenFeign |
-| 安全 | JWT（common-security） |
-| 数据 | MySQL（多库）、Redis、RabbitMQ |
+| 后端 | Java 17、Spring Boot 3.2、Spring Cloud 2023、Spring Cloud Alibaba（Nacos）、MyBatis-Plus、OpenFeign、Resilience4j |
+| 安全 | JWT + 角色注解（BUYER / MERCHANT / ADMIN） |
+| 数据 | MySQL 分库、Redis、RabbitMQ；HikariCP 连接池（v1.7 各服务已配置） |
 | 前端 | Vue 3、Vue Router、Element Plus、Vite |
-| 部署 | Docker Compose、后端多阶段 [backend/Dockerfile](backend/Dockerfile) |
+| 部署 | Docker Compose、Nginx 静态站点 / 统一门户 |
 
 ---
 
@@ -197,33 +308,51 @@ HonorCloudMall/
 
 | 项 | 说明 |
 |----|------|
-| 分布式事务 | 未接入 Seata，跨服务以本地事务 + Feign 为主 |
-| 搜索 | Elasticsearch 未接入，商品搜索为 MySQL 模糊查询 |
-| 支付 | 无真实微信/支付宝，支付接口为 Mock |
-| 短信 / 物流 | 物流单号字段 + 管理端录入，无第三方对接 |
-| RBAC | 平台角色/菜单表已预留，完整菜单权限 UI 为简化版 |
+| 分布式事务 | 未接入 Seata；跨服务以本地事务 + Feign + 补偿任务为主 |
+| 搜索 | 未接入 Elasticsearch；关键词搜索为 MySQL |
+| 支付 / 物流 / 短信 | Mock 或字段录入；短信演示码 `888888` |
+| RBAC 菜单 | 角色表与注解已有，完整动态菜单权限 UI 为简化版 |
 
 ---
 
 ## 常见问题
 
-**Q：前端请求 401？**  
-先登录对应端并确认 `localStorage` 中有 token（买家 `token`，管理端 `admin_token`，商家 `merchant_token`），且网关与 identity 服务已启动。
+**Q：应拉哪个分支？**  
+演示与作业验收请用 **`tyf`**；本文档描述的能力以 `tyf` 为准。
 
-**Q：服务启动报连不上 Nacos / MySQL？**  
-先确认 `deploy` 下基础设施已健康，各服务 `application.yml` 中 Nacos 地址为 `127.0.0.1:8848`。
+**Q：前端 401？**  
+先登录对应端；确认 gateway、identity 已启动。若 Refresh 失败，重新登录。注意各端 token 键名不同（见上表）。
 
-**Q：merchant1 提示未绑定店铺？**  
-需使用全新数据库或确保 `product-service` 种子数据已写入店铺且 `owner_user_id` 与商家用户 ID 一致（默认商家为第 3 个种子用户）。
+**Q：服务连不上 Nacos / MySQL？**  
+先 `docker compose ps` 确认基础设施健康；各服务 `application.yml` 中 Nacos 一般为 `127.0.0.1:8848`。
+
+**Q：merchant1 未绑定店铺？**  
+使用全新库或完整执行 `init.sql`，并确保 identity、product 至少各成功启动一次以写入种子。
+
+**Q：下单提示「营销/库存服务不可用」？**  
+检查对应微服务是否在 Nacos 注册；`tyf` 在下游停机时应快速失败，恢复后重试即可。故意停服务做实验见 `deploy/scripts/chaos-demo.md`。
+
+**Q：Maven 编译失败？**  
+在 `backend` 目录执行；父 POM 为 `backend/pom.xml`。CI 命令：`mvn -DskipTests package`。
 
 ---
 
 ## 文档索引
 
-- [deploy/README.md](deploy/README.md) — 部署与启动命令
-- [docs/API.md](docs/API.md) — HTTP 接口摘要
-- [docs/SRS_COVERAGE.md](docs/SRS_COVERAGE.md) — 与需求说明书功能对照
-- `docs/网上商城系统/*.pdf` — 软件需求规格说明书、概要设计说明书
+| 文档 | 内容 |
+|------|------|
+| [deploy/README.md](deploy/README.md) | 基础设施、启停命令、门户与 Docker 前端 |
+| [docs/API.md](docs/API.md) | HTTP 接口摘要 |
+| [docs/ENGINEERING.md](docs/ENGINEERING.md) | 幂等/限流/Outbox/补偿/版本变更说明 |
+| [docs/SRS_COVERAGE.md](docs/SRS_COVERAGE.md) | 与需求说明书功能对照 |
+| [deploy/scripts/chaos-demo.md](deploy/scripts/chaos-demo.md) | 停服与补偿演练步骤 |
+| `docs/网上商城系统/*.pdf` | 软件需求规格说明书、概要设计说明书 |
+
+---
+
+## CI
+
+GitHub Actions（`.github/workflows/ci.yml`）：后端 `mvn -DskipTests package`，买家端 `npm ci && npm run build`。推送至 `tyf` 时建议保持 CI 绿色。
 
 ---
 
