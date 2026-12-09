@@ -116,8 +116,10 @@ public class MallCatalogService {
     if (maxPrice != null) {
       qw.le(Product::getMinPrice, maxPrice);
     }
-  if ("sales".equalsIgnoreCase(sort)) {
+    if ("sales".equalsIgnoreCase(sort)) {
       qw.orderByDesc(Product::getSalesCount);
+    } else if ("new".equalsIgnoreCase(sort)) {
+      qw.orderByDesc(Product::getCreatedAt).orderByDesc(Product::getId);
     } else if ("price_asc".equalsIgnoreCase(sort)) {
       qw.orderByAsc(Product::getMinPrice);
     } else if ("price_desc".equalsIgnoreCase(sort)) {

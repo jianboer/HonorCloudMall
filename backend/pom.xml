@@ -23,6 +23,7 @@
     <module>trade-service</module>
     <module>promotion-service</module>
     <module>aftersale-service</module>
+    <module>search-service</module>
   </modules>
 
   <properties>

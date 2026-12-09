@@ -86,9 +86,73 @@
       </div>
     </el-card>
 
+    <div v-if="recommendBrands.length" class="section-head">
+      <h2 class="page-title">推荐品牌</h2>
+      <p class="page-subtitle">逛品牌馆，发现同款好价</p>
+    </div>
+    <div v-if="recommendBrands.length" class="brand-strip">
+      <div
+        v-for="b in recommendBrands"
+        :key="b.id"
+        class="brand-chip"
+        @click="$router.push(`/brands/${b.id}`)"
+      >
+        <img :src="b.logoUrl || 'https://placehold.co/48?text=B'" alt="" />
+        <span>{{ b.name }}</span>
+      </div>
+    </div>
+
+    <div v-if="subjects.length" class="section-head">
+      <h2 class="page-title">精选专题</h2>
+    </div>
+    <el-row v-if="subjects.length" :gutter="16" class="subject-row">
+      <el-col v-for="s in subjects" :key="s.id" :xs="24" :sm="12">
+        <div class="subject-card" @click="$router.push(`/subjects/${s.id}`)">
+          <img :src="s.coverUrl" :alt="s.title" />
+          <div class="subject-card__text">
+            <el-tag size="small" round>{{ s.categoryLabel }}</el-tag>
+            <h3>{{ s.title }}</h3>
+            <p>{{ s.subtitle }}</p>
+          </div>
+        </div>
+      </el-col>
+    </el-row>
+
+    <div v-if="hotProducts.length" class="section-head">
+      <h2 class="page-title">人气推荐</h2>
+    </div>
+    <el-row v-if="hotProducts.length" :gutter="16" class="mini-grid">
+      <el-col v-for="p in hotProducts" :key="'h' + p.id" :xs="12" :sm="8" :md="6">
+        <ProductCard
+          :cover-url="p.coverUrl"
+          :name="p.name"
+          :subtitle="p.subtitle"
+          :price="p.minPrice"
+          :sales="p.salesCount"
+          @click="$router.push(`/products/${p.id}`)"
+        />
+      </el-col>
+    </el-row>
+
+    <div v-if="newProducts.length" class="section-head">
+      <h2 class="page-title">新品上市</h2>
+    </div>
+    <el-row v-if="newProducts.length" :gutter="16" class="mini-grid">
+      <el-col v-for="p in newProducts" :key="'n' + p.id" :xs="12" :sm="8" :md="6">
+        <ProductCard
+          :cover-url="p.coverUrl"
+          :name="p.name"
+          :subtitle="p.subtitle"
+          :price="p.minPrice"
+          :sales="p.salesCount"
+          @click="$router.push(`/products/${p.id}`)"
+        />
+      </el-col>
+    </el-row>
+
     <div class="section-head">
       <h2 class="page-title">精选商品</h2>
-      <p class="page-subtitle">为你推荐当前在售好物</p>
+      <p class="page-subtitle">编辑精选 · 为你推荐当前在售好物</p>
     </div>
 
     <el-row :gutter="20" v-loading="loading">
@@ -123,11 +187,31 @@ const hotKeywords = ref([])
 const keyword = ref('')
 const searchHistory = ref([])
 const fullReductionRules = ref([])
+const recommendBrands = ref([])
+const hotProducts = ref([])
+const newProducts = ref([])
+const subjects = ref([])
 
 onMounted(async () => {
-  await Promise.all([loadProducts(), loadBanners(), loadNav(), loadHot(), loadPromos()])
+  await Promise.all([loadHomeContent(), loadProducts(), loadNav(), loadHot(), loadPromos()])
   if (localStorage.getItem('token')) loadSearchHistory()
 })
+
+async function loadHomeContent() {
+  try {
+    const content = await http.get('/home/content')
+    if (content?.banners?.length) banners.value = content.banners
+    recommendBrands.value = content?.recommendBrands || []
+    hotProducts.value = content?.hotProducts || []
+    newProducts.value = content?.newProducts || []
+    subjects.value = content?.subjects || []
+    if (content?.recommendProducts?.length && !products.value.length) {
+      products.value = content.recommendProducts
+    }
+  } catch {
+    await loadBanners()
+  }
+}
 
 async function loadSearchHistory() {
   try {
@@ -162,8 +246,11 @@ async function loadHot() {
 async function loadProducts() {
   loading.value = true
   try {
-    const page = await http.get('/products', { params: { page: 1, size: 12, keyword: keyword.value || undefined } })
-    products.value = page.records || []
+    const ep = keyword.value ? '/search/products' : '/products'
+    const page = await http.get(ep, {
+      params: { page: 1, size: 12, keyword: keyword.value || undefined, sort: keyword.value ? 0 : undefined }
+    })
+    products.value = (page.records || []).map(mapSearchRow)
   } catch (e) {
     ElMessage.error(e.message)
   } finally {
@@ -185,11 +272,96 @@ function goNav(path) {
   if (!path || path === '/') router.push('/')
   else router.push(path)
 }
+
+function mapSearchRow(row) {
+  if (row.productId != null) {
+    return {
+      id: row.productId,
+      name: row.name,
+      subtitle: row.subtitle,
+      coverUrl: row.coverUrl,
+      minPrice: row.minPrice,
+      salesCount: row.salesCount
+    }
+  }
+  return row
+}
 </script>
 
 <style scoped>
 .home {
   padding-bottom: 24px;
+}
+
+.brand-strip {
+  display: flex;
+  gap: 12px;
+  overflow-x: auto;
+  padding-bottom: 8px;
+  margin-bottom: 20px;
+}
+
+.brand-chip {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 14px;
+  border-radius: 999px;
+  background: var(--hc-surface, #fff);
+  border: 1px solid var(--hc-border, #e2e8f0);
+  cursor: pointer;
+}
+
+.brand-chip img {
+  width: 32px;
+  height: 32px;
+  border-radius: 8px;
+  object-fit: cover;
+}
+
+.subject-card {
+  position: relative;
+  border-radius: 16px;
+  overflow: hidden;
+  margin-bottom: 16px;
+  cursor: pointer;
+  min-height: 140px;
+}
+
+.subject-card img {
+  width: 100%;
+  height: 140px;
+  object-fit: cover;
+}
+
+.subject-card__text {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  padding: 12px 16px;
+  color: #fff;
+  background: linear-gradient(180deg, transparent, rgba(15, 23, 42, 0.85));
+}
+
+.subject-card__text h3 {
+  margin: 6px 0 4px;
+  font-size: 1.1rem;
+}
+
+.subject-card__text p {
+  margin: 0;
+  font-size: 0.85rem;
+  opacity: 0.9;
+}
+
+.section-head {
+  margin-top: 8px;
+}
+
+.mini-grid {
+  margin-bottom: 8px;
 }
 
 .home-hero {

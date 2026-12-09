@@ -117,7 +117,11 @@ async function confirm(id) {
 
 async function afterSale(row) {
   try {
-    const { value: reason } = await ElMessageBox.prompt('请输入售后原因', '售后申请')
+    const reasons = await http.get('/aftersale/return-reasons').catch(() => ['其他'])
+    const hint = Array.isArray(reasons) ? reasons.join(' / ') : '请输入原因'
+    const { value: reason } = await ElMessageBox.prompt(`可选：${hint}`, '售后原因', {
+      inputValue: reasons?.[0] || ''
+    })
     const { value: type } = await ElMessageBox.prompt('退款类型 FULL 或 PARTIAL', '退款类型', { inputValue: 'FULL' })
     let refundAmount
     if (type === 'PARTIAL') {

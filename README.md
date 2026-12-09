@@ -41,8 +41,8 @@ git checkout tyf
  identity      product        trade         promotion
   :8081         :8082          :8084          :8085
     │               │               │               │
-    │          inventory      aftersale            │
-    │            :8083          :8086               │
+    │          inventory      aftersale      search │
+    │            :8083          :8086        :8087 │
     └───────────────┴───────┬───────┴───────────────┘
                             ▼
               MySQL（多库）  Redis  RabbitMQ
@@ -63,6 +63,7 @@ git checkout tyf
 | **trade-service** | 8084 | 购物车、下单/支付、发票、物流 Mock、多店履约、Outbox、支付后补偿任务 |
 | **promotion-service** | 8085 | 优惠券、满减、秒杀、积分商城兑换 |
 | **aftersale-service** | 8086 | 售后申请/审核、退款驱动交易回滚、状态时间轴 |
+| **search-service** | 8087 | 商品搜索索引（对标 mall-search；MySQL 索引，可演进 ES） |
 
 ### 共享模块（`backend/common`）
 
@@ -84,8 +85,11 @@ git checkout tyf
 | `honor_trade` | trade-service |
 | `honor_promotion` | promotion-service |
 | `honor_aftersale` | aftersale-service |
+| `honor_search` | search-service |
 
-已有旧库时按 [deploy/README.md](deploy/README.md) 顺序执行 `migrate-v0.3.sql` … `migrate-v1.0.sql`；全新环境只需 `init.sql`。
+架构与 [macrozheng/mall](https://github.com/macrozheng/mall) 模块对照见 [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)。买家 API 除直连 `/api/**` 外，网关提供 **`/api/portal/**`** 门面（与 mall-portal 同角色）。
+
+已有旧库时按 [deploy/README.md](deploy/README.md) 顺序执行增量脚本（含 `migrate-v1.2.sql` 首页运营、`migrate-v1.3.sql` 搜索库）；全新环境只需 `init.sql`。
 
 ### 前端应用
 

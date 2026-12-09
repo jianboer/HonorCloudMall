@@ -9,7 +9,7 @@
 - Docker、Docker Compose 可用
 - JDK **17**、Maven **3.9+**
 - Node.js **18+**（前端）
-- 本机 **8080–8086**、**5173–5175**、**8848**（Nacos）等端口未被占用
+- 本机 **8080–8087**、**5173–5175**、**8848**（Nacos）等端口未被占用
 
 ---
 
@@ -33,7 +33,7 @@ chmod +x scripts/start-infra.sh scripts/start-backend.sh
 
 **已有旧库时**：按版本顺序执行增量脚本（仅需执行你当前库尚未包含的版本）：
 
-`migrate-v0.3.sql` → `migrate-v0.4.sql` → … → [migrate-v0.8.sql](mysql/migrate-v0.8.sql)（发票、`tier_locked`、券分类等）→ [migrate-v0.9.sql](mysql/migrate-v0.9.sql)（支付后补偿任务 `pay_post_tasks`）→ [migrate-v1.0.sql](mysql/migrate-v1.0.sql)（审计、售后轨迹、积分商城）。
+`migrate-v0.3.sql` → … → [migrate-v1.0.sql](mysql/migrate-v1.0.sql) → [migrate-v1.1.sql](mysql/migrate-v1.1.sql) → [migrate-v1.2.sql](mysql/migrate-v1.2.sql)（专题/首页位）→ [migrate-v1.3.sql](mysql/migrate-v1.3.sql)（`honor_search`）。
 
 全新环境只需 `init.sql`，已合并至 v0.8 结构。
 
@@ -46,7 +46,7 @@ cd ../backend
 mvn -DskipTests package
 ```
 
-确认 Nacos 中基础设施与配置正常后，启动 **7** 个应用（**先业务服务亦可，但网关需最后或同时对外**）：
+确认 Nacos 中基础设施与配置正常后，启动 **8** 个应用（**先业务服务亦可，但网关需最后或同时对外**）：
 
 ```bash
 mvn -pl identity-service spring-boot:run
@@ -55,6 +55,7 @@ mvn -pl inventory-service spring-boot:run
 mvn -pl promotion-service spring-boot:run
 mvn -pl trade-service spring-boot:run
 mvn -pl aftersale-service spring-boot:run
+mvn -pl search-service spring-boot:run
 mvn -pl gateway spring-boot:run
 ```
 
@@ -76,6 +77,7 @@ cd ../deploy
 | trade-service | 8084 |
 | promotion-service | 8085 |
 | aftersale-service | 8086 |
+| search-service | 8087 |
 
 **对外 API 基址**（前端代理目标）：`http://localhost:8080`
 

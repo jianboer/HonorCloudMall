@@ -3,6 +3,16 @@
 网关：`http://localhost:8080`  
 统一响应：`{ "code": 0, "message": "success", "data": ... }`
 
+**Portal 门面**：买家接口可改用 `/api/portal/...`（网关重写为 `/api/...`，与 [macrozheng/mall-portal](https://github.com/macrozheng/mall) 同角色）。例：`/api/portal/products` ≡ `/api/products`。
+
+## 搜索（search-service，对标 mall-search）
+
+| 方法 | 路径 | 说明 |
+|------|------|------|
+| GET | `/api/search/products` | 综合搜索；`sort` 0相关 1新品 2销量 3价升 4价降 |
+| GET | `/api/search/products/simple` | 简单关键词搜索 |
+| POST | `/api/search/admin/import-all` | 全量重建索引（ADMIN） |
+
 ## 请求头（工程化）
 
 | 头 | 说明 |
@@ -38,11 +48,28 @@
 | GET | `/api/users/wallet` | 余额 |
 | POST | `/api/users/wallet/recharge` | Mock 充值 body `{ amount }` |
 
+## 首页与品牌（参考 mall-portal）
+
+| 方法 | 路径 | 说明 |
+|------|------|------|
+| GET | `/api/home/content` | 首页聚合：轮播、推荐品牌、人气/新品/精选商品、专题 |
+| GET | `/api/home/hot-products` | 人气推荐商品 |
+| GET | `/api/home/new-products` | 新品推荐 |
+| GET | `/api/home/recommend-products` | 编辑推荐 |
+| GET | `/api/home/subjects` | 专题列表 |
+| GET | `/api/home/subjects/{id}` | 专题详情含商品 |
+| GET | `/api/brands/recommend` | 首页推荐品牌 |
+| GET | `/api/brands/{id}` | 品牌详情 |
+| GET | `/api/brands/{id}/products` | 品牌下商品分页 |
+| GET | `/api/brands/followed` | 我关注的品牌（登录） |
+| POST/DELETE | `/api/brands/{id}/follow` | 关注 / 取消关注 |
+| GET | `/api/aftersale/return-reasons` | 售后原因字典（公开） |
+
 ## 商品
 
 | 方法 | 路径 | 说明 |
 |------|------|------|
-| GET | `/api/products` | 分页列表 |
+| GET | `/api/products` | 分页列表（`sort` 支持 `sales` / `new` / `price_asc` / `price_desc`） |
 | GET | `/api/products/{id}` | 详情（含 SKU 列表） |
 | GET | `/api/products/skus/{skuId}` | SKU 信息 |
 | GET | `/api/products/banners` | 平台轮播 |

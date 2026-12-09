@@ -19,6 +19,49 @@ spring:
             allowedHeaders: "*"
             allowCredentials: true
       routes:
+        # mall-portal 门面：/api/portal/** → 各业务 /api/**
+        - id: portal-product
+          uri: lb://product-service
+          predicates:
+            - Path=/api/portal/products/**,/api/portal/home/**,/api/portal/brands/**,/api/portal/shops/**
+          filters:
+            - RewritePath=/api/portal/(?<segment>.*), /api/${segment}
+        - id: portal-identity
+          uri: lb://identity-service
+          predicates:
+            - Path=/api/portal/auth/**,/api/portal/users/**
+          filters:
+            - RewritePath=/api/portal/(?<segment>.*), /api/${segment}
+        - id: portal-trade
+          uri: lb://trade-service
+          predicates:
+            - Path=/api/portal/trade/**
+          filters:
+            - RewritePath=/api/portal/(?<segment>.*), /api/${segment}
+        - id: portal-promotion
+          uri: lb://promotion-service
+          predicates:
+            - Path=/api/portal/promotions/**
+          filters:
+            - RewritePath=/api/portal/(?<segment>.*), /api/${segment}
+        - id: portal-aftersale
+          uri: lb://aftersale-service
+          predicates:
+            - Path=/api/portal/aftersale/**
+          filters:
+            - RewritePath=/api/portal/(?<segment>.*), /api/${segment}
+        - id: portal-inventory
+          uri: lb://inventory-service
+          predicates:
+            - Path=/api/portal/inventory/**
+          filters:
+            - RewritePath=/api/portal/(?<segment>.*), /api/${segment}
+        - id: portal-search
+          uri: lb://search-service
+          predicates:
+            - Path=/api/portal/search/**
+          filters:
+            - RewritePath=/api/portal/(?<segment>.*), /api/${segment}
         - id: identity
           uri: lb://identity-service
           predicates:
@@ -27,10 +70,14 @@ spring:
           uri: lb://trade-service
           predicates:
             - Path=/api/merchant/orders/**
+        - id: search
+          uri: lb://search-service
+          predicates:
+            - Path=/api/search/**
         - id: product
           uri: lb://product-service
           predicates:
-            - Path=/api/products/**,/api/home/**,/api/merchant/**,/api/shops/**
+            - Path=/api/products/**,/api/home/**,/api/merchant/**,/api/shops/**,/api/brands/**
         - id: inventory
           uri: lb://inventory-service
           predicates:

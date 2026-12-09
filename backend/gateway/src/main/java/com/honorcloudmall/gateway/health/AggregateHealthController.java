@@ -27,7 +27,8 @@ public class AggregateHealthController {
       "inventory-service",
       "trade-service",
       "promotion-service",
-      "aftersale-service");
+      "aftersale-service",
+      "search-service");
 
   private final WebClient webClient;
   private final DiscoveryClient discoveryClient;

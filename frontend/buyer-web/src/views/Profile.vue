@@ -74,6 +74,7 @@ const links = [
   { path: '/points-mall', label: '积分商城', icon: '礼' },
   { path: '/invoices', label: '发票', icon: '票' },
   { path: '/wallet', label: '钱包', icon: '￥' },
+  { path: '/brand-follows', label: '品牌关注', icon: '牌' },
   { path: '/notifications', label: '消息', icon: '✉' }
 ]
 

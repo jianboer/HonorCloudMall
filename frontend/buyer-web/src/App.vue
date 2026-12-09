@@ -28,6 +28,7 @@
             <el-menu-item index="/invoices">发票</el-menu-item>
             <el-menu-item index="/wallet">钱包</el-menu-item>
             <el-menu-item index="/favorites">收藏</el-menu-item>
+            <el-menu-item index="/brand-follows">品牌</el-menu-item>
             <el-menu-item index="/footprints">足迹</el-menu-item>
             <el-menu-item index="/aftersales">售后</el-menu-item>
             <el-menu-item index="/profile">个人中心</el-menu-item>

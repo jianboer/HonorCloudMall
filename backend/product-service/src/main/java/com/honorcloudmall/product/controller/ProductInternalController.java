@@ -1,6 +1,8 @@
 package com.honorcloudmall.product.controller;
 
 import com.honorcloudmall.common.core.result.ApiResponse;
+import com.honorcloudmall.common.core.result.PageResult;
+import com.honorcloudmall.product.domain.Product;
 import com.honorcloudmall.product.domain.Shop;
 import com.honorcloudmall.product.service.MallCatalogService;
 import com.honorcloudmall.product.service.ProductCatalogService;
@@ -36,5 +38,13 @@ public class ProductInternalController {
   @GetMapping("/shops/{shopId}/sku-ids")
   public ApiResponse<java.util.List<Long>> skuIdsByShop(@PathVariable Long shopId) {
     return ApiResponse.ok(catalogService.listSkuIdsByShop(shopId));
+  }
+
+  /** 供 search-service 全量导入索引（对标 mall-search importAll） */
+  @GetMapping("/catalog/page")
+  public ApiResponse<PageResult<Product>> catalogPage(
+      @RequestParam(defaultValue = "1") int page,
+      @RequestParam(defaultValue = "50") int size) {
+    return ApiResponse.ok(mallCatalogService.searchProducts(page, size, null, null, null, null, null, null, null, true));
   }
 }

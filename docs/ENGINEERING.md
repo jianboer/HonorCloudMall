@@ -63,7 +63,13 @@
 - **买家/管理/商家** `api.js`：401 时用 `refresh_token` 自动 `POST /api/auth/refresh` 并重试请求。
 - **小程序**：`utils/request.js` 同样逻辑；**我的发票**页（列表 + 申请）；登录保存 `refresh_token`。
 
-未纳入（仍作文档演进）：Seata、Elasticsearch、真实支付/物流。
+未纳入（仍作文档演进）：Seata、Elasticsearch 生产集群、真实支付/物流。
+
+## v1.8 mall 架构对齐
+
+- **search-service (:8087)**：`honor_search.search_products` 索引库；`GET /api/search/products`；`POST /api/search/admin/import-all`（对标 mall-search）。
+- **Portal 门面**：网关 `/api/portal/**` → 各服务 `/api/**`；JWT 规则与直连一致。
+- 模块对照见 [ARCHITECTURE.md](ARCHITECTURE.md)。
 
 ## v1.5 运营与补偿
 

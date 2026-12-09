@@ -40,6 +40,10 @@
           <el-button type="primary" @click="addCategory">新增分类</el-button>
         </el-form>
       </el-tab-pane>
+      <el-tab-pane label="搜索索引">
+        <p style="margin:0 0 12px;color:var(--hc-muted)">对标 mall-search：从商品库全量导入至 search-service（ADMIN）。</p>
+        <el-button type="primary" @click="rebuildSearch">重建搜索索引</el-button>
+      </el-tab-pane>
       <el-tab-pane label="平台热搜">
         <el-input v-model="hotKw" placeholder="关键词" style="width:200px" />
         <el-button type="primary" @click="addHot">添加</el-button>
@@ -90,6 +94,11 @@ async function loadAll() {
   } finally {
     loading.value = false
   }
+}
+
+async function rebuildSearch() {
+  const n = await http.post('/search/admin/import-all')
+  ElMessage.success(`已导入 ${n} 条商品索引`)
 }
 
 async function addBrand() {

@@ -4,6 +4,7 @@ CREATE DATABASE IF NOT EXISTS honor_inventory DEFAULT CHARACTER SET utf8mb4;
 CREATE DATABASE IF NOT EXISTS honor_trade DEFAULT CHARACTER SET utf8mb4;
 CREATE DATABASE IF NOT EXISTS honor_promotion DEFAULT CHARACTER SET utf8mb4;
 CREATE DATABASE IF NOT EXISTS honor_aftersale DEFAULT CHARACTER SET utf8mb4;
+CREATE DATABASE IF NOT EXISTS honor_search DEFAULT CHARACTER SET utf8mb4;
 
 USE honor_identity;
 CREATE TABLE IF NOT EXISTS users (
@@ -202,6 +203,41 @@ CREATE TABLE IF NOT EXISTS banners (
   link_url VARCHAR(512) DEFAULT '',
   sort_order INT NOT NULL DEFAULT 0,
   status TINYINT NOT NULL DEFAULT 1
+);
+CREATE TABLE IF NOT EXISTS subjects (
+  id BIGINT PRIMARY KEY AUTO_INCREMENT,
+  title VARCHAR(128) NOT NULL,
+  subtitle VARCHAR(256) DEFAULT '',
+  cover_url VARCHAR(512) DEFAULT '',
+  category_label VARCHAR(64) DEFAULT '',
+  sort_order INT NOT NULL DEFAULT 0,
+  status TINYINT NOT NULL DEFAULT 1
+);
+CREATE TABLE IF NOT EXISTS subject_products (
+  id BIGINT PRIMARY KEY AUTO_INCREMENT,
+  subject_id BIGINT NOT NULL,
+  product_id BIGINT NOT NULL,
+  UNIQUE KEY uk_subject_product (subject_id, product_id)
+);
+CREATE TABLE IF NOT EXISTS home_product_picks (
+  id BIGINT PRIMARY KEY AUTO_INCREMENT,
+  product_id BIGINT NOT NULL,
+  pick_type VARCHAR(16) NOT NULL,
+  sort_order INT NOT NULL DEFAULT 0,
+  UNIQUE KEY uk_pick_product (pick_type, product_id)
+);
+CREATE TABLE IF NOT EXISTS home_brand_picks (
+  id BIGINT PRIMARY KEY AUTO_INCREMENT,
+  brand_id BIGINT NOT NULL,
+  sort_order INT NOT NULL DEFAULT 0,
+  UNIQUE KEY uk_brand_pick (brand_id)
+);
+CREATE TABLE IF NOT EXISTS brand_follows (
+  id BIGINT PRIMARY KEY AUTO_INCREMENT,
+  user_id BIGINT NOT NULL,
+  brand_id BIGINT NOT NULL,
+  created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  UNIQUE KEY uk_user_brand (user_id, brand_id)
 );
 INSERT INTO categories (id, parent_id, name, sort_order) VALUES
   (1, 0, '数码', 1),
@@ -457,4 +493,21 @@ CREATE TABLE IF NOT EXISTS seckill_activities (
   start_time DATETIME NOT NULL,
   end_time DATETIME NOT NULL,
   status TINYINT NOT NULL DEFAULT 1
+);
+
+USE honor_search;
+CREATE TABLE IF NOT EXISTS search_products (
+  product_id BIGINT PRIMARY KEY,
+  name VARCHAR(128) NOT NULL,
+  subtitle VARCHAR(256) DEFAULT '',
+  brand_id BIGINT DEFAULT NULL,
+  category_id BIGINT DEFAULT NULL,
+  shop_id BIGINT DEFAULT NULL,
+  min_price DECIMAL(12,2) NOT NULL DEFAULT 0,
+  sales_count INT NOT NULL DEFAULT 0,
+  cover_url VARCHAR(512) DEFAULT '',
+  indexed_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  KEY idx_brand (brand_id),
+  KEY idx_category (category_id),
+  KEY idx_sales (sales_count)
 );

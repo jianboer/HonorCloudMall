@@ -24,7 +24,7 @@ public class JwtAuthGlobalFilter implements GlobalFilter, Ordered {
 
   @Override
   public Mono<Void> filter(ServerWebExchange exchange, GatewayFilterChain chain) {
-    String path = exchange.getRequest().getURI().getPath();
+    String path = normalizePortalPath(exchange.getRequest().getURI().getPath());
     String method = exchange.getRequest().getMethod() == null
         ? "GET"
         : exchange.getRequest().getMethod().name();
@@ -93,6 +93,15 @@ public class JwtAuthGlobalFilter implements GlobalFilter, Ordered {
     if (path.startsWith("/api/home/")) {
       return true;
     }
+    if (path.startsWith("/api/search/") && !path.startsWith("/api/search/admin/")) {
+      return true;
+    }
+    if (path.startsWith("/api/brands")) {
+      return !requiresBrandAuth(path);
+    }
+    if (path.equals("/api/aftersale/return-reasons")) {
+      return true;
+    }
     if (path.startsWith("/api/promotions/seckill/ongoing")) {
       return true;
     }
@@ -109,6 +118,18 @@ public class JwtAuthGlobalFilter implements GlobalFilter, Ordered {
     return path.startsWith("/api/products/search/history")
         || path.startsWith("/api/products/footprints")
         || path.contains("/admin/");
+  }
+
+  private static boolean requiresBrandAuth(String path) {
+    return path.startsWith("/api/brands/followed") || path.contains("/follow");
+  }
+
+  /** mall-portal 路径与直连 /api 共用同一套鉴权规则 */
+  private static String normalizePortalPath(String path) {
+    if (path.startsWith("/api/portal/")) {
+      return "/api/" + path.substring("/api/portal/".length());
+    }
+    return path;
   }
 
   private static Long toLong(Object value) {
