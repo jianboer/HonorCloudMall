@@ -53,34 +53,78 @@ public class ProductDataInitializer implements CommandLineRunner {
   public void run(String... args) {
     seedCategories();
     seedMallMeta();
-    if (productMapper.selectCount(null) > 0) {
-      return;
-    }
+    seedDemoProducts();
+  }
+
+  private void seedDemoProducts() {
     Brand honor = brandMapper.selectOne(new LambdaQueryWrapper<Brand>().eq(Brand::getName, "荣耀"));
     Brand daily = brandMapper.selectOne(new LambdaQueryWrapper<Brand>().eq(Brand::getName, "日用百选"));
+    Brand audio = brandMapper.selectOne(new LambdaQueryWrapper<Brand>().eq(Brand::getName, "声动科技"));
     Shop shop = shopMapper.selectOne(new LambdaQueryWrapper<Shop>().eq(Shop::getName, "荣耀官方旗舰店"));
     long shopId = shop != null ? shop.getId() : 1L;
 
     Category tablet = categoryMapper.selectOne(new LambdaQueryWrapper<Category>().eq(Category::getName, "平板"));
-    Product p1 = product("荣耀平板", "学习娱乐平板", tablet.getId(), shopId, honor.getId(), "1999.00");
-    insertSku(p1.getId(), "8G+128G 灰", "1999.00");
-    insertSku(p1.getId(), "8G+256G 蓝", "2299.00");
-
+    Category phone = categoryMapper.selectOne(new LambdaQueryWrapper<Category>().eq(Category::getName, "手机"));
     Category kitchen = categoryMapper.selectOne(new LambdaQueryWrapper<Category>().eq(Category::getName, "厨具"));
-    Product p2 = product("保温杯", "500ml 不锈钢", kitchen.getId(), shopId, daily.getId(), "89.00");
-    insertSku(p2.getId(), "白色 500ml", "89.00");
+    Category home = categoryMapper.selectOne(new LambdaQueryWrapper<Category>().eq(Category::getName, "家居"));
+
+    if (tablet != null && honor != null) {
+      Product p1 = ensureProduct("荣耀平板", "11 英寸 2.5K 护眼屏 · 学习办公", tablet.getId(), shopId, honor.getId(), "1999.00", 1280);
+      ensureSku(p1.getId(), "8G+128G 星空灰", "1999.00");
+      ensureSku(p1.getId(), "8G+256G 海洋蓝", "2299.00");
+    }
+    if (kitchen != null && daily != null) {
+      Product p2 = ensureProduct("保温杯", "316 不锈钢 · 24h 保温", kitchen.getId(), shopId, daily.getId(), "89.00", 5620);
+      ensureSku(p2.getId(), "珍珠白 500ml", "89.00");
+      ensureSku(p2.getId(), "曜石黑 500ml", "99.00");
+    }
+    if (phone != null && honor != null) {
+      Product p3 = ensureProduct("荣耀 Magic 手机", "旗舰影像 · 100W 快充", phone.getId(), shopId, honor.getId(), "3999.00", 890);
+      ensureSku(p3.getId(), "12G+256G 冰岛白", "3999.00");
+      ensureSku(p3.getId(), "12G+512G 墨玉黑", "4499.00");
+    }
+    if (phone != null && audio != null) {
+      Product p4 = ensureProduct("荣耀 Buds 无线耳机", "主动降噪 · 36h 续航", phone.getId(), shopId, audio.getId(), "499.00", 3210);
+      ensureSku(p4.getId(), "陶瓷白", "499.00");
+      ensureSku(p4.getId(), "钛空灰", "529.00");
+    }
+    if (home != null && daily != null) {
+      Product p5 = ensureProduct("人体工学办公椅", "透气网面 · 腰托可调节", home.getId(), shopId, daily.getId(), "699.00", 430);
+      ensureSku(p5.getId(), "黑色 标准版", "699.00");
+      ensureSku(p5.getId(), "灰色 脚踏款", "799.00");
+    }
+    if (home != null && daily != null) {
+      Product p6 = ensureProduct("全棉四件套", "60 支长绒棉 · 简约纯色", home.getId(), shopId, daily.getId(), "259.00", 2100);
+      ensureSku(p6.getId(), "1.5m 床 · 晴空蓝", "259.00");
+      ensureSku(p6.getId(), "1.8m 床 · 米杏色", "299.00");
+    }
+    if (tablet != null && honor != null) {
+      Product p7 = ensureProduct("荣耀蓝牙键盘", "超薄静音 · 多设备切换", tablet.getId(), shopId, honor.getId(), "299.00", 1560);
+      ensureSku(p7.getId(), "深空灰", "299.00");
+    }
+    if (kitchen != null && daily != null) {
+      Product p8 = ensureProduct("智能电饭煲", "4L 容量 · APP 预约", kitchen.getId(), shopId, daily.getId(), "399.00", 980);
+      ensureSku(p8.getId(), "白色", "399.00");
+    }
   }
 
   private void seedCategories() {
-    if (categoryMapper.selectCount(null) > 0) {
-      return;
+    Category digital = ensureCategory("数码", 0L, 1);
+    Category life = ensureCategory("生活", 0L, 2);
+    ensureCategory("手机", digital.getId(), 1);
+    ensureCategory("平板", digital.getId(), 2);
+    ensureCategory("家居", life.getId(), 1);
+    ensureCategory("厨具", life.getId(), 2);
+  }
+
+  private Category ensureCategory(String name, Long parentId, int sort) {
+    Category existing = categoryMapper.selectOne(new LambdaQueryWrapper<Category>()
+        .eq(Category::getName, name)
+        .eq(Category::getParentId, parentId));
+    if (existing != null) {
+      return existing;
     }
-    Category digital = cat("数码", 0L, 1);
-    Category life = cat("生活", 0L, 2);
-    cat("手机", digital.getId(), 1);
-    cat("平板", digital.getId(), 2);
-    cat("家居", life.getId(), 1);
-    cat("厨具", life.getId(), 2);
+    return cat(name, parentId, sort);
   }
 
   private void seedMallMeta() {
@@ -97,6 +141,9 @@ public class ProductDataInitializer implements CommandLineRunner {
     if (brandMapper.selectCount(null) == 0) {
       brand("荣耀", "https://placehold.co/64?text=H");
       brand("日用百选", "https://placehold.co/64?text=D");
+      brand("声动科技", "https://placehold.co/64?text=A");
+    } else if (brandMapper.selectCount(new LambdaQueryWrapper<Brand>().eq(Brand::getName, "声动科技")) == 0) {
+      brand("声动科技", "https://placehold.co/64?text=A");
     }
     if (navEntryMapper.selectCount(null) == 0) {
       String[][] nav = {
@@ -114,14 +161,49 @@ public class ProductDataInitializer implements CommandLineRunner {
       }
     }
     if (hotKeywordMapper.selectCount(null) == 0) {
-      for (String kw : new String[] {"平板", "保温杯", "荣耀", "数码", "秒杀"}) {
+      for (String kw : new String[] {"平板", "耳机", "手机", "荣耀", "秒杀", "四件套", "电饭煲"}) {
         HotKeyword hk = new HotKeyword();
         hk.setKeyword(kw);
         hk.setShopId(0L);
         hk.setStatus(1);
         hotKeywordMapper.insert(hk);
       }
+    } else {
+      for (String kw : new String[] {"耳机", "四件套", "电饭煲"}) {
+        if (hotKeywordMapper.selectCount(new LambdaQueryWrapper<HotKeyword>().eq(HotKeyword::getKeyword, kw)) == 0) {
+          HotKeyword hk = new HotKeyword();
+          hk.setKeyword(kw);
+          hk.setShopId(0L);
+          hk.setStatus(1);
+          hotKeywordMapper.insert(hk);
+        }
+      }
     }
+  }
+
+  private Product ensureProduct(
+      String name,
+      String subtitle,
+      Long categoryId,
+      Long shopId,
+      Long brandId,
+      String minPrice,
+      int salesCount) {
+    Product existing = productMapper.selectOne(new LambdaQueryWrapper<Product>().eq(Product::getName, name));
+    if (existing != null) {
+      return existing;
+    }
+    return product(name, subtitle, categoryId, shopId, brandId, minPrice, salesCount);
+  }
+
+  private void ensureSku(Long productId, String skuName, String price) {
+    Long exists = skuMapper.selectCount(new LambdaQueryWrapper<Sku>()
+        .eq(Sku::getProductId, productId)
+        .eq(Sku::getSkuName, skuName));
+    if (exists != null && exists > 0) {
+      return;
+    }
+    insertSku(productId, skuName, price);
   }
 
   private Category cat(String name, Long parentId, int sort) {
@@ -140,20 +222,30 @@ public class ProductDataInitializer implements CommandLineRunner {
     brandMapper.insert(b);
   }
 
-  private Product product(String name, String subtitle, Long categoryId, Long shopId, Long brandId, String minPrice) {
+  private Product product(
+      String name, String subtitle, Long categoryId, Long shopId, Long brandId, String minPrice, int salesCount) {
     Product p = new Product();
     p.setCategoryId(categoryId);
     p.setShopId(shopId);
     p.setBrandId(brandId);
     p.setName(name);
     p.setSubtitle(subtitle);
-    p.setCoverUrl("https://placehold.co/400x400?text=" + name.substring(0, Math.min(4, name.length())));
+    p.setCoverUrl("https://placehold.co/600x600/2563eb/ffffff?text=" + encodeCoverLabel(name));
     p.setStatus(1);
     p.setAuditStatus("APPROVED");
-    p.setSalesCount(0);
+    p.setSalesCount(salesCount);
     p.setMinPrice(new BigDecimal(minPrice));
     productMapper.insert(p);
     return p;
+  }
+
+  private static String encodeCoverLabel(String name) {
+    String label = name.length() > 6 ? name.substring(0, 6) : name;
+    try {
+      return java.net.URLEncoder.encode(label, java.nio.charset.StandardCharsets.UTF_8);
+    } catch (Exception ex) {
+      return "Product";
+    }
   }
 
   private void insertSku(Long productId, String name, String price) {

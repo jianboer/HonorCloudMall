@@ -203,15 +203,47 @@ CREATE TABLE IF NOT EXISTS banners (
   sort_order INT NOT NULL DEFAULT 0,
   status TINYINT NOT NULL DEFAULT 1
 );
-INSERT INTO categories (id, name) VALUES (1, '数码'), (2, '生活') ON DUPLICATE KEY UPDATE name = VALUES(name);
-INSERT INTO products (id, category_id, name, subtitle, cover_url) VALUES
-  (1, 1, '荣耀平板', '学习娱乐平板', 'https://placehold.co/400x400?text=Tablet'),
-  (2, 2, '保温杯', '500ml 不锈钢', 'https://placehold.co/400x400?text=Mug')
+INSERT INTO categories (id, parent_id, name, sort_order) VALUES
+  (1, 0, '数码', 1),
+  (2, 0, '生活', 2),
+  (3, 1, '手机', 1),
+  (4, 1, '平板', 2),
+  (5, 2, '家居', 1),
+  (6, 2, '厨具', 2)
+ON DUPLICATE KEY UPDATE name = VALUES(name);
+INSERT INTO shops (id, name, logo_url, owner_user_id, self_operated, status, intro) VALUES
+  (1, '荣耀官方旗舰店', 'https://placehold.co/80x80?text=Shop', 3, 0, 1, '官方授权数码与生活好物')
+ON DUPLICATE KEY UPDATE name = VALUES(name);
+INSERT INTO brands (id, name, logo_url) VALUES
+  (1, '荣耀', 'https://placehold.co/64?text=H'),
+  (2, '日用百选', 'https://placehold.co/64?text=D'),
+  (3, '声动科技', 'https://placehold.co/64?text=A')
+ON DUPLICATE KEY UPDATE name = VALUES(name);
+INSERT INTO products (id, category_id, shop_id, brand_id, name, subtitle, cover_url, sales_count, min_price, status, audit_status) VALUES
+  (1, 4, 1, 1, '荣耀平板', '11 英寸 2.5K 护眼屏 · 学习办公', 'https://placehold.co/600x600/2563eb/ffffff?text=Tablet', 1280, 1999.00, 1, 'APPROVED'),
+  (2, 6, 1, 2, '保温杯', '316 不锈钢 · 24h 保温', 'https://placehold.co/600x600/0d9488/ffffff?text=Mug', 5620, 89.00, 1, 'APPROVED'),
+  (3, 3, 1, 1, '荣耀 Magic 手机', '旗舰影像 · 100W 快充', 'https://placehold.co/600x600/7c3aed/ffffff?text=Phone', 890, 3999.00, 1, 'APPROVED'),
+  (4, 3, 1, 3, '荣耀 Buds 无线耳机', '主动降噪 · 36h 续航', 'https://placehold.co/600x600/ea580c/ffffff?text=Buds', 3210, 499.00, 1, 'APPROVED'),
+  (5, 5, 1, 2, '人体工学办公椅', '透气网面 · 腰托可调节', 'https://placehold.co/600x600/475569/ffffff?text=Chair', 430, 699.00, 1, 'APPROVED'),
+  (6, 5, 1, 2, '全棉四件套', '60 支长绒棉 · 简约纯色', 'https://placehold.co/600x600/db2777/ffffff?text=Bedding', 2100, 259.00, 1, 'APPROVED'),
+  (7, 4, 1, 1, '荣耀蓝牙键盘', '超薄静音 · 多设备切换', 'https://placehold.co/600x600/2563eb/ffffff?text=Keyboard', 1560, 299.00, 1, 'APPROVED'),
+  (8, 6, 1, 2, '智能电饭煲', '4L 容量 · APP 预约', 'https://placehold.co/600x600/0d9488/ffffff?text=Rice', 980, 399.00, 1, 'APPROVED')
 ON DUPLICATE KEY UPDATE name = VALUES(name);
 INSERT INTO skus (id, product_id, sku_name, price, attrs_json) VALUES
-  (101, 1, '8G+128G 灰', 1999.00, '{"color":"灰"}'),
-  (102, 1, '8G+256G 蓝', 2299.00, '{"color":"蓝"}'),
-  (201, 2, '白色 500ml', 89.00, '{"color":"白"}')
+  (101, 1, '8G+128G 星空灰', 1999.00, '{"color":"灰"}'),
+  (102, 1, '8G+256G 海洋蓝', 2299.00, '{"color":"蓝"}'),
+  (201, 2, '珍珠白 500ml', 89.00, '{"color":"白"}'),
+  (202, 2, '曜石黑 500ml', 99.00, '{"color":"黑"}'),
+  (301, 3, '12G+256G 冰岛白', 3999.00, '{"storage":"256G"}'),
+  (302, 3, '12G+512G 墨玉黑', 4499.00, '{"storage":"512G"}'),
+  (401, 4, '陶瓷白', 499.00, '{}'),
+  (402, 4, '钛空灰', 529.00, '{}'),
+  (501, 5, '黑色 标准版', 699.00, '{}'),
+  (502, 5, '灰色 脚踏款', 799.00, '{}'),
+  (601, 6, '1.5m 床 · 晴空蓝', 259.00, '{}'),
+  (602, 6, '1.8m 床 · 米杏色', 299.00, '{}'),
+  (701, 7, '深空灰', 299.00, '{}'),
+  (801, 8, '白色', 399.00, '{}')
 ON DUPLICATE KEY UPDATE sku_name = VALUES(sku_name);
 
 USE honor_inventory;
@@ -222,7 +254,11 @@ CREATE TABLE IF NOT EXISTS sku_stock (
   version INT NOT NULL DEFAULT 0,
   updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
 );
-INSERT INTO sku_stock (sku_id, available) VALUES (101, 100), (102, 50), (201, 200)
+INSERT INTO sku_stock (sku_id, available) VALUES
+  (101, 120), (102, 80), (201, 500), (202, 300),
+  (301, 60), (302, 40), (401, 200), (402, 150),
+  (501, 80), (502, 50), (601, 120), (602, 100),
+  (701, 90), (801, 70)
 ON DUPLICATE KEY UPDATE sku_id = VALUES(sku_id);
 
 USE honor_promotion;

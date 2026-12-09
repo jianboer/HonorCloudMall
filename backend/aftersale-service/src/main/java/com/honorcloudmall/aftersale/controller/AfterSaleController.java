@@ -15,7 +15,6 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
-import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 @RestController
@@ -45,11 +44,5 @@ public class AfterSaleController {
   @GetMapping("/requests")
   public ApiResponse<List<AfterSaleRequest>> list(@RequestHeader(ServiceConstants.HEADER_USER_ID) Long userId) {
     return ApiResponse.ok(afterSaleService.listByUser(userId));
-  }
-
-  @PostMapping("/admin/{id}/approve")
-  public ApiResponse<Void> approve(@PathVariable Long id, @RequestParam boolean pass) {
-    afterSaleService.approve(id, pass);
-    return ApiResponse.ok();
   }
 }
