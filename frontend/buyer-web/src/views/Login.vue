@@ -79,12 +79,17 @@ async function register() {
 
 <style scoped>
 .login-page {
-  min-height: calc(100vh - var(--hc-header-h) - 120px);
+  min-height: 100vh;
+  padding: 48px 24px;
+  box-sizing: border-box;
+  background:
+    radial-gradient(ellipse 80% 50% at 20% 20%, rgba(37, 99, 235, 0.15), transparent),
+    radial-gradient(ellipse 60% 40% at 90% 80%, rgba(124, 58, 237, 0.12), transparent),
+    var(--hc-bg);
   display: grid;
   grid-template-columns: 1fr 1fr;
   gap: 40px;
   align-items: center;
-  padding: 24px 0;
 }
 
 @media (max-width: 900px) {

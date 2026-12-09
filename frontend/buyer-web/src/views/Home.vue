@@ -1,5 +1,17 @@
 <template>
   <div class="home">
+    <section class="home-hero">
+      <div class="home-hero__text">
+        <p class="home-hero__eyebrow">B2B2C · 微服务云商城</p>
+        <h1 class="home-hero__title">发现值得买的好物</h1>
+        <p class="home-hero__desc">正品保障 · 满减包邮 · 限时秒杀</p>
+      </div>
+      <div class="home-hero__actions">
+        <el-button type="primary" size="large" round @click="$router.push('/seckill')">去秒杀</el-button>
+        <el-button size="large" round @click="$router.push('/coupons')">领券中心</el-button>
+      </div>
+    </section>
+
     <el-carousel v-if="banners.length" height="280px" class="banner" indicator-position="outside">
       <el-carousel-item v-for="b in banners" :key="b.id">
         <div class="banner-slide">
@@ -81,14 +93,14 @@
 
     <el-row :gutter="20" v-loading="loading">
       <el-col v-for="p in products" :key="p.id" :xs="12" :sm="8" :md="6">
-        <el-card shadow="hover" class="product" @click="$router.push(`/products/${p.id}`)">
-          <div class="product-cover">
-            <img :src="p.coverUrl" alt="" loading="lazy" />
-          </div>
-          <h3 class="product-name">{{ p.name }}</h3>
-          <p class="product-sub">{{ p.subtitle }}</p>
-          <p class="price">¥{{ p.minPrice }}</p>
-        </el-card>
+        <ProductCard
+          :cover-url="p.coverUrl"
+          :name="p.name"
+          :subtitle="p.subtitle"
+          :price="p.minPrice"
+          :sales="p.salesCount"
+          @click="$router.push(`/products/${p.id}`)"
+        />
       </el-col>
     </el-row>
     <el-empty v-if="!loading && !products.length" description="暂无商品，试试其他关键词" />
@@ -100,6 +112,7 @@ import { onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import http from '../api'
+import ProductCard from '../components/ProductCard.vue'
 
 const router = useRouter()
 const loading = ref(false)
@@ -177,6 +190,51 @@ function goNav(path) {
 <style scoped>
 .home {
   padding-bottom: 24px;
+}
+
+.home-hero {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 20px;
+  flex-wrap: wrap;
+  margin-bottom: 24px;
+  padding: 28px 32px;
+  border-radius: var(--hc-radius);
+  background: var(--hc-gradient-brand);
+  color: #fff;
+  box-shadow: 0 12px 40px rgba(37, 99, 235, 0.25);
+}
+
+.home-hero__eyebrow {
+  margin: 0 0 8px;
+  font-size: 13px;
+  opacity: 0.9;
+  letter-spacing: 0.04em;
+}
+
+.home-hero__title {
+  margin: 0 0 8px;
+  font-size: 28px;
+  font-weight: 800;
+  letter-spacing: -0.03em;
+}
+
+.home-hero__desc {
+  margin: 0;
+  opacity: 0.92;
+  font-size: 14px;
+}
+
+.home-hero__actions {
+  display: flex;
+  gap: 12px;
+  flex-shrink: 0;
+}
+
+.home-hero__actions .el-button--default {
+  background: rgba(255, 255, 255, 0.95);
+  border: none;
 }
 
 .banner {
@@ -279,56 +337,5 @@ function goNav(path) {
 
 .section-head {
   margin-bottom: 8px;
-}
-
-.product {
-  cursor: pointer;
-  margin-bottom: 20px;
-  transition: transform 0.15s ease;
-}
-
-.product:hover {
-  transform: translateY(-4px);
-}
-
-.product-cover {
-  border-radius: 10px;
-  overflow: hidden;
-  margin-bottom: 12px;
-  background: #f1f5f9;
-}
-
-.product img {
-  width: 100%;
-  height: 180px;
-  object-fit: cover;
-  display: block;
-}
-
-.product-name {
-  margin: 0 0 6px;
-  font-size: 15px;
-  font-weight: 600;
-  line-height: 1.35;
-  display: -webkit-box;
-  -webkit-line-clamp: 2;
-  -webkit-box-orient: vertical;
-  overflow: hidden;
-}
-
-.product-sub {
-  margin: 0 0 8px;
-  font-size: 12px;
-  color: var(--hc-muted);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-.price {
-  margin: 0;
-  color: var(--hc-accent);
-  font-weight: 700;
-  font-size: 18px;
 }
 </style>

@@ -149,5 +149,9 @@ function logout() {
 
 .main {
   padding: 24px;
+  background:
+    radial-gradient(ellipse 70% 50% at 100% 0%, rgba(59, 130, 246, 0.06), transparent),
+    var(--hc-bg);
+  min-height: calc(100vh - 56px);
 }
 </style>

@@ -76,7 +76,10 @@ const isLogin = computed(() => route.path === '/login')
 <style scoped>
 .layout {
   min-height: 100vh;
-  background: var(--hc-bg);
+  background:
+    radial-gradient(ellipse 90% 60% at 50% -10%, rgba(37, 99, 235, 0.09), transparent),
+    radial-gradient(ellipse 60% 40% at 100% 0%, rgba(124, 58, 237, 0.06), transparent),
+    var(--hc-bg);
 }
 
 .header {
