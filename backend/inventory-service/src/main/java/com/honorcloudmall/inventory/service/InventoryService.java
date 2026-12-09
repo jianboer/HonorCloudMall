@@ -27,6 +27,10 @@ public class InventoryService {
       stock.setVersion(0);
       skuStockMapper.insert(stock);
     }
+    if (stock.getVersion() == null) {
+      stock.setVersion(0);
+      skuStockMapper.updateById(stock);
+    }
     return stock;
   }
 

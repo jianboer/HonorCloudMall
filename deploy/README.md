@@ -33,7 +33,7 @@ chmod +x scripts/start-infra.sh scripts/start-backend.sh
 
 **已有旧库时**：按版本顺序执行增量脚本（仅需执行你当前库尚未包含的版本）：
 
-`migrate-v0.3.sql` → … → [migrate-v1.3.sql](mysql/migrate-v1.3.sql)（`honor_search`）→ [migrate-v1.4.sql](mysql/migrate-v1.4.sql)（RBAC 菜单补齐与默认授权）。
+`migrate-v0.3.sql` → … → [migrate-v1.4.sql](mysql/migrate-v1.4.sql)（RBAC）→ [migrate-v1.5.sql](mysql/migrate-v1.5.sql)（`sku_stock.version` 乐观锁字段）。
 
 全新环境只需 `init.sql`，已合并至 v0.8 结构。
 
@@ -170,6 +170,7 @@ Mac 正常、Windows 乱码时，通常是 **GBK 控制台 / JDBC / SQL 导入�
 | 跨域 | 经网关与 Vite 代理访问，勿绕过网关直连接口服务端口 |
 | Maven 模块找不到 | 在 `backend` 目录执行，父 POM 为 `backend/pom.xml` |
 | 支付提示库存服务不可用 | **不是卖家问题**。支付时 `trade-service` 必须 Feign 调通 `inventory-service` 扣 SKU 库存。检查：① `inventory-service`(8083) 已启动；② Nacos 有 `inventory-service` 实例（可跑 `deploy/scripts/check-services.sh`）；③ MySQL 库 `honor_inventory` 存在；④ 基础设施含 MySQL/Redis/Nacos（RabbitMQ 未起时可设 `honor.inventory.order-paid-listener=false`）。管理端登录后可看聚合健康 `GET /api/admin/health`。 |
+| 支付失败且 inventory 日志有扣库存/更新 0 行 | 多为 **`sku_stock.version` 乐观锁**：`inventory-service` 需注册 `OptimisticLockerInnerInterceptor`（`tyf` 已补）；旧库执行 `migrate-v1.5.sql` 后**重启 inventory-service**。 |
 
 ---
 
