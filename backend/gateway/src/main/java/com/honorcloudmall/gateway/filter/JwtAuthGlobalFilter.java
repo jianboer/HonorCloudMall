@@ -25,18 +25,22 @@ public class JwtAuthGlobalFilter implements GlobalFilter, Ordered {
   @Override
   public Mono<Void> filter(ServerWebExchange exchange, GatewayFilterChain chain) {
     String path = exchange.getRequest().getURI().getPath();
-    if (isPublic(path, exchange.getRequest().getMethod().name())) {
-      return chain.filter(exchange);
-    }
+    String method = exchange.getRequest().getMethod() == null
+        ? "GET"
+        : exchange.getRequest().getMethod().name();
+    boolean publicPath = isPublic(path, method);
     String auth = exchange.getRequest().getHeaders().getFirst(HttpHeaders.AUTHORIZATION);
     if (auth == null || !auth.startsWith(ServiceConstants.BEARER_PREFIX)) {
+      if (publicPath) {
+        return chain.filter(exchange);
+      }
       exchange.getResponse().setStatusCode(HttpStatus.UNAUTHORIZED);
       return exchange.getResponse().setComplete();
     }
     try {
       String token = auth.substring(ServiceConstants.BEARER_PREFIX.length());
       Claims claims = JwtUtils.parse(jwtProperties, token);
-      Long userId = claims.get("uid", Long.class);
+      Long userId = toLong(claims.get("uid"));
       String role = claims.get("role", String.class);
       if (path.startsWith("/api/admin/") && !ServiceConstants.ROLE_ADMIN.equals(role)) {
         exchange.getResponse().setStatusCode(HttpStatus.FORBIDDEN);
@@ -47,13 +51,21 @@ public class JwtAuthGlobalFilter implements GlobalFilter, Ordered {
         exchange.getResponse().setStatusCode(HttpStatus.FORBIDDEN);
         return exchange.getResponse().setComplete();
       }
-      ServerHttpRequest mutated = exchange.getRequest().mutate()
-          .header(ServiceConstants.HEADER_USER_ID, String.valueOf(userId))
-          .header(ServiceConstants.HEADER_USER_ROLE, role)
-          .header("X-Username", claims.getSubject())
-          .build();
-      return chain.filter(exchange.mutate().request(mutated).build());
+      ServerHttpRequest.Builder builder = exchange.getRequest().mutate();
+      if (userId != null) {
+        builder.header(ServiceConstants.HEADER_USER_ID, String.valueOf(userId));
+      }
+      if (role != null) {
+        builder.header(ServiceConstants.HEADER_USER_ROLE, role);
+      }
+      if (claims.getSubject() != null) {
+        builder.header("X-Username", claims.getSubject());
+      }
+      return chain.filter(exchange.mutate().request(builder.build()).build());
     } catch (Exception ex) {
+      if (publicPath) {
+        return chain.filter(exchange);
+      }
       exchange.getResponse().setStatusCode(HttpStatus.UNAUTHORIZED);
       return exchange.getResponse().setComplete();
     }
@@ -63,49 +75,54 @@ public class JwtAuthGlobalFilter implements GlobalFilter, Ordered {
     if (path.startsWith("/api/auth/")) {
       return true;
     }
-    if (path.startsWith("/api/products") && "GET".equalsIgnoreCase(method)) {
-      return true;
-    }
-    if (path.startsWith("/api/promotions/coupons") && "GET".equalsIgnoreCase(method)) {
-      return true;
-    }
-    if (path.startsWith("/api/home/") && "GET".equalsIgnoreCase(method)) {
-      return true;
-    }
-    if (path.startsWith("/api/products/banners") && "GET".equalsIgnoreCase(method)) {
-      return true;
-    }
-    if (path.startsWith("/api/products/shops") && "GET".equalsIgnoreCase(method)) {
-      return true;
-    }
-    if (path.startsWith("/api/products/brands") && "GET".equalsIgnoreCase(method)) {
-      return true;
-    }
-    if (path.equals("/api/products/categories/tree") && "GET".equalsIgnoreCase(method)) {
-      return true;
-    }
-    if (path.matches("/api/products/\\d+/reviews") && "GET".equalsIgnoreCase(method)) {
-      return true;
-    }
-    if (path.startsWith("/api/promotions/seckill/ongoing") && "GET".equalsIgnoreCase(method)) {
-      return true;
-    }
-    if (path.startsWith("/api/promotions/full-reduction/rules") && "GET".equalsIgnoreCase(method)) {
-      return true;
-    }
-    if (path.startsWith("/api/users/points/tier-plans") && "GET".equalsIgnoreCase(method)) {
-      return true;
-    }
-    if (path.matches("/api/inventory/\\d+") && "GET".equalsIgnoreCase(method)) {
+    if (path.contains("/internal/")) {
       return true;
     }
     if (path.startsWith("/api/trade/payments/mock/")) {
       return true;
     }
-    if (path.contains("/internal/")) {
+    if (!"GET".equalsIgnoreCase(method)) {
+      return false;
+    }
+    if (path.startsWith("/api/products")) {
+      return !requiresProductAuth(path);
+    }
+    if (path.startsWith("/api/promotions/coupons")) {
+      return !path.startsWith("/api/promotions/coupons/mine");
+    }
+    if (path.startsWith("/api/home/")) {
       return true;
     }
-    return false;
+    if (path.startsWith("/api/promotions/seckill/ongoing")) {
+      return true;
+    }
+    if (path.startsWith("/api/promotions/full-reduction/rules")) {
+      return true;
+    }
+    if (path.startsWith("/api/users/points/tier-plans")) {
+      return true;
+    }
+    return path.matches("/api/inventory/\\d+");
+  }
+
+  private static boolean requiresProductAuth(String path) {
+    return path.startsWith("/api/products/search/history")
+        || path.startsWith("/api/products/footprints")
+        || path.contains("/admin/");
+  }
+
+  private static Long toLong(Object value) {
+    if (value instanceof Number number) {
+      return number.longValue();
+    }
+    if (value instanceof String text && !text.isBlank()) {
+      try {
+        return Long.parseLong(text);
+      } catch (NumberFormatException ignored) {
+        return null;
+      }
+    }
+    return null;
   }
 
   @Override

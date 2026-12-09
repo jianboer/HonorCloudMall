@@ -8,7 +8,7 @@ import org.springframework.stereotype.Component;
 @Component
 public class TradeOrderClientFallback implements TradeOrderClient {
   @Override
-  public ApiResponse<Eligibility> eligibility(Map<String, Object> body) {
+  public ApiResponse<TradeOrderClient.Eligibility> eligibility(Map<String, Object> body) {
     return ApiResponse.fail(ErrorCodes.INTERNAL, "交易服务暂不可用");
   }
 }

@@ -130,7 +130,7 @@ async function openAftersale() {
       reason,
       refundType: type,
       refundAmount
-    })
+    }, { headers: { 'X-Idempotent-Key': newIdempotentKey() } })
     ElMessage.success('售后申请已提交')
   } catch (e) {
     if (e !== 'cancel') ElMessage.error(e.message || '提交失败')

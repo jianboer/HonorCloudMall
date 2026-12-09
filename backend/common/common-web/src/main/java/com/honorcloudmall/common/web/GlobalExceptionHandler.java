@@ -10,6 +10,8 @@ import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpStatus;
 import org.springframework.validation.FieldError;
 import org.springframework.web.bind.MethodArgumentNotValidException;
+import org.springframework.web.bind.MissingRequestHeaderException;
+import org.springframework.web.bind.MissingServletRequestParameterException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
@@ -31,6 +33,18 @@ public class GlobalExceptionHandler {
     FieldError fieldError = ex.getBindingResult().getFieldError();
     String msg = fieldError != null ? fieldError.getDefaultMessage() : "参数校验失败";
     return ApiResponse.fail(ErrorCodes.BAD_REQUEST, msg);
+  }
+
+  @ExceptionHandler(MissingRequestHeaderException.class)
+  @ResponseStatus(HttpStatus.BAD_REQUEST)
+  public ApiResponse<Void> handleMissingHeader(MissingRequestHeaderException ex) {
+    return ApiResponse.fail(ErrorCodes.BAD_REQUEST, "缺少请求头 " + ex.getHeaderName());
+  }
+
+  @ExceptionHandler(MissingServletRequestParameterException.class)
+  @ResponseStatus(HttpStatus.BAD_REQUEST)
+  public ApiResponse<Void> handleMissingParam(MissingServletRequestParameterException ex) {
+    return ApiResponse.fail(ErrorCodes.BAD_REQUEST, "缺少参数 " + ex.getParameterName());
   }
 
   @ExceptionHandler(RetryableException.class)
