@@ -1,0 +1,8 @@
+<view class="page">
+  <view class="card" wx:for="{{list}}" wx:key="id">
+    <text class="title">{{item.title}}</text>
+    <text class="price">¥{{item.seckillPrice}}</text>
+    <button size="mini" type="warn" data-id="{{item.id}}" bindtap="claim">抢购下单</button>
+  </view>
+  <view wx:if="{{!list.length}}" class="empty">暂无秒杀活动</view>
+</view>

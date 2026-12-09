@@ -23,6 +23,7 @@ import com.honorcloudmall.trade.client.dto.RemoteAddress;
 import com.honorcloudmall.trade.client.dto.RemoteProductDetail;
 import com.honorcloudmall.trade.client.dto.RemoteSku;
 import com.honorcloudmall.trade.client.dto.RemoteStock;
+import com.honorcloudmall.trade.client.dto.SeckillOrderContext;
 import com.honorcloudmall.trade.domain.CartItem;
 import com.honorcloudmall.trade.domain.Order;
 import com.honorcloudmall.trade.domain.OrderFulfillment;
@@ -40,9 +41,11 @@ import com.honorcloudmall.trade.dto.LogisticsNodeDto;
 import com.honorcloudmall.trade.dto.LogisticsTraceDto;
 import com.honorcloudmall.trade.dto.MerchantStatsDto;
 import com.honorcloudmall.trade.dto.OrderDetailDto;
+import com.honorcloudmall.trade.dto.SeckillOrderRequest;
 import com.honorcloudmall.trade.dto.ShipOrderRequest;
 import com.honorcloudmall.trade.dto.RobustnessStatsDto;
 import com.honorcloudmall.trade.dto.TradeStatsDto;
+import com.honorcloudmall.trade.support.LogisticsGeoResolver;
 import com.honorcloudmall.trade.mapper.CartItemMapper;
 import com.honorcloudmall.trade.mapper.OrderFulfillmentMapper;
 import com.honorcloudmall.trade.mapper.OrderItemMapper;
@@ -376,6 +379,79 @@ public class TradeOrderService {
         request.couponCode(), request.addressId(), request.remark(), request.pointsToUse(),
         request.invoiceTitle(), request.invoiceTaxNo());
     return createFromCart(userId, body, idempotentKey);
+  }
+
+  @Transactional
+  public OrderDetailDto createSeckillOrder(Long userId, SeckillOrderRequest request, String idempotentKey) {
+    requireIdempotentKey(idempotentKey, "秒杀下单");
+    if (request == null || request.seckillActivityId() == null) {
+      throw new BusinessException(ErrorCodes.BAD_REQUEST, "秒杀活动无效");
+    }
+    String idemScope = "trade:seckill:" + userId;
+    Duration idemTtl = Duration.ofHours(24);
+    if (!idempotentService.accept(idemScope, idempotentKey, idemTtl)) {
+      String cached = idempotentService.getStoredResult(idemScope, idempotentKey);
+      if (cached != null) {
+        Order order = orderMapper.selectById(Long.valueOf(cached));
+        if (order != null) {
+          return new OrderDetailDto(order, orderItems(order.getId()));
+        }
+      }
+      throw new BusinessException(ErrorCodes.CONFLICT, "请勿重复提交秒杀订单");
+    }
+    Map<String, Object> consumeBody = new HashMap<>();
+    consumeBody.put("userId", userId);
+    consumeBody.put("activityId", request.seckillActivityId());
+    SeckillOrderContext ctx =
+        unwrap(promotionClient.consumeSeckill(consumeBody), "秒杀资格无效或已过期");
+    RemoteSku sku = unwrap(productClient.getSku(ctx.getSkuId()), "商品服务不可用");
+    RemoteStock stock = unwrap(inventoryClient.getStock(ctx.getSkuId()), "库存服务不可用");
+    if (stock.getAvailable() < 1) {
+      throw new BusinessException(ErrorCodes.CONFLICT, "商品库存不足");
+    }
+    RemoteProductDetail product = unwrap(productClient.getProduct(sku.getProductId()), "商品信息不可用");
+    BigDecimal linePrice = ctx.getSeckillPrice();
+    BigDecimal pay = linePrice;
+    BigDecimal shippingFee = pay.compareTo(FREE_SHIPPING_THRESHOLD) >= 0
+        ? BigDecimal.ZERO
+        : SHIPPING_PER_SHOP;
+
+    Order order = new Order();
+    order.setOrderNo(SnowflakeIdGenerator.nextOrderNo());
+    order.setUserId(userId);
+    order.setTotalAmount(linePrice);
+    order.setDiscountAmount(BigDecimal.ZERO);
+    order.setPayAmount(pay.add(shippingFee));
+    order.setShippingFee(shippingFee);
+    order.setPointsUsed(0);
+    order.setStatus(OrderStatus.CREATED);
+    order.setRemark(request.remark() != null ? request.remark() : "SECKILL:" + ctx.getActivityId());
+    order.setExpireAt(LocalDateTime.now().plusMinutes(ORDER_EXPIRE_MINUTES));
+    applyAddress(order, userId, request.addressId());
+    orderMapper.insert(order);
+    logStatus(order.getId(), null, OrderStatus.CREATED, "buyer", "创建秒杀订单");
+
+    OrderItem item = new OrderItem();
+    item.setOrderId(order.getId());
+    item.setSkuId(ctx.getSkuId());
+    item.setProductName(product.getName());
+    item.setSkuName(sku.getSkuName() != null ? sku.getSkuName() : ctx.getTitle());
+    item.setPrice(linePrice);
+    item.setQuantity(1);
+    item.setShopId(product.getShopId());
+    orderItemMapper.insert(item);
+
+    if (product.getShopId() != null) {
+      OrderFulfillment ff = new OrderFulfillment();
+      ff.setOrderId(order.getId());
+      ff.setShopId(product.getShopId());
+      ff.setStatus("WAIT_SHIP");
+      fulfillmentMapper.insert(ff);
+    }
+    OrderDetailDto result = new OrderDetailDto(order, List.of(item));
+    idempotentService.storeResult(idemScope, idempotentKey, String.valueOf(order.getId()), idemTtl);
+    notifyUser(userId, "秒杀订单已创建", "订单 " + order.getOrderNo() + " 请在 30 分钟内完成支付");
+    return result;
   }
 
   @Transactional
@@ -738,16 +814,22 @@ public class TradeOrderService {
     }
     String company = order.getShippingCompany() != null ? order.getShippingCompany() : "顺丰";
     LocalDateTime base = order.getShippedAt() != null ? order.getShippedAt() : LocalDateTime.now();
-    double originLat = 39.9042;
-    double originLng = 116.4074;
-    double hubLat = 34.7466;
-    double hubLng = 113.6253;
-    double destLat = 31.2304;
-    double destLng = 121.4737;
+    double[] origin = LogisticsGeoResolver.origin();
+    double[] dest = LogisticsGeoResolver.destination(order.getReceiverAddress());
+    double[] hub = LogisticsGeoResolver.hub(origin, dest);
+    double originLat = origin[0];
+    double originLng = origin[1];
+    double hubLat = hub[0];
+    double hubLng = hub[1];
+    double destLat = dest[0];
+    double destLng = dest[1];
+    String destLabel = order.getReceiverAddress() != null && order.getReceiverAddress().length() > 8
+        ? order.getReceiverAddress().substring(0, 8) + "…"
+        : "目的地派送站";
     List<LogisticsNodeDto> nodes = List.of(
-        new LogisticsNodeDto(base.toString(), "北京发货仓", "【" + company + "】已揽收", originLat, originLng),
-        new LogisticsNodeDto(base.plusHours(4).toString(), "郑州中转", "快件到达中转中心", hubLat, hubLng),
-        new LogisticsNodeDto(base.plusHours(12).toString(), "上海派送站", "快件正在派送中", destLat, destLng));
+        new LogisticsNodeDto(base.toString(), "发货仓", "【" + company + "】已揽收", originLat, originLng),
+        new LogisticsNodeDto(base.plusHours(4).toString(), "区域中转", "快件到达中转中心", hubLat, hubLng),
+        new LogisticsNodeDto(base.plusHours(12).toString(), destLabel, "快件正在派送中", destLat, destLng));
     return new LogisticsTraceDto(company, order.getTrackingNo(), nodes, destLat, destLng, hubLat, hubLng);
   }
 

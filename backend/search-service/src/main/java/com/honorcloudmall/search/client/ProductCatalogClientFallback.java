@@ -13,4 +13,9 @@ public class ProductCatalogClientFallback implements ProductCatalogClient {
   public ApiResponse<PageResult<RemoteCatalogProduct>> catalogPage(int page, int size) {
     return ApiResponse.fail(ErrorCodes.INTERNAL, "商品服务暂不可用，无法重建索引");
   }
+
+  @Override
+  public ApiResponse<RemoteCatalogProduct> catalogProduct(Long productId) {
+    return ApiResponse.fail(ErrorCodes.INTERNAL, "商品服务暂不可用");
+  }
 }

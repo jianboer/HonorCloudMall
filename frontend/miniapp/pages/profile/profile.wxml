@@ -8,4 +8,6 @@
   <navigator url="/pages/coupons/coupons" class="link">领券中心</navigator>
   <navigator url="/pages/password/password" class="link">修改密码</navigator>
   <navigator url="/pages/invoices/invoices" class="link">我的发票</navigator>
+  <navigator url="/pages/addresses/addresses" class="link">收货地址</navigator>
+  <navigator url="/pages/seckill/seckill" class="link">限时秒杀</navigator>
 </view>

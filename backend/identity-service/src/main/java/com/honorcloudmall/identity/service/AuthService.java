@@ -85,12 +85,21 @@ public class AuthService {
   }
 
   public void resetPassword(ResetPasswordRequest request) {
-    if (request.phone() != null && !request.phone().isBlank()) {
-      smsMockService.verify(request.phone(), request.smsCode());
-    }
     User user = userMapper.selectOne(new LambdaQueryWrapper<User>().eq(User::getUsername, request.username()));
     if (user == null) {
       throw new BusinessException(ErrorCodes.NOT_FOUND, "用户不存在");
+    }
+    String boundPhone = user.getPhone();
+    if (boundPhone != null && !boundPhone.isBlank()) {
+      if (request.phone() == null || request.phone().isBlank()) {
+        throw new BusinessException(ErrorCodes.BAD_REQUEST, "该账号已绑定手机，请填写手机号并获取验证码");
+      }
+      if (!boundPhone.trim().equals(request.phone().trim())) {
+        throw new BusinessException(ErrorCodes.BAD_REQUEST, "手机号与账号不匹配");
+      }
+      smsMockService.verify(request.phone(), request.smsCode());
+    } else if (request.phone() != null && !request.phone().isBlank()) {
+      smsMockService.verify(request.phone(), request.smsCode());
     }
     user.setPasswordHash(passwordEncoder.encode(request.newPassword()));
     userMapper.updateById(user);

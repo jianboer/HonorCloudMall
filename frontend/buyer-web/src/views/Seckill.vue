@@ -1,6 +1,6 @@
 <template>
   <div>
-    <PageHeader title="限时秒杀" subtitle="先到先得，抢购成功后请尽快下单" />
+    <PageHeader title="限时秒杀" subtitle="抢购成功后将按秒杀价生成待支付订单" />
     <div v-loading="loading" class="seckill-grid">
       <el-card
         v-for="row in list"
@@ -15,21 +15,43 @@
           <span class="label">秒杀价</span>
           <span class="amount">¥{{ row.seckillPrice }}</span>
         </p>
-        <el-button type="danger" round class="seckill-btn" @click="claim(row.id)">立即抢购</el-button>
+        <el-button type="danger" round class="seckill-btn" @click="claimAndOrder(row)">抢购并下单</el-button>
       </el-card>
       <el-empty v-if="!loading && !list.length" description="当前没有进行中的秒杀活动" class="seckill-empty" />
     </div>
+
+    <el-dialog v-model="dialogVisible" title="确认收货地址" width="420px">
+      <el-select v-model="addressId" placeholder="选择地址" style="width:100%">
+        <el-option
+          v-for="a in addresses"
+          :key="a.id"
+          :label="`${a.receiverName} ${a.receiverPhone}`"
+          :value="a.id"
+        />
+      </el-select>
+      <template #footer>
+        <el-button @click="dialogVisible = false">取消</el-button>
+        <el-button type="primary" :loading="submitting" @click="submitSeckillOrder">生成秒杀订单</el-button>
+      </template>
+    </el-dialog>
   </div>
 </template>
 
 <script setup>
 import { onMounted, ref } from 'vue'
+import { useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import http, { newIdempotentKey } from '../api'
 import PageHeader from '../components/PageHeader.vue'
 
+const router = useRouter()
 const loading = ref(false)
 const list = ref([])
+const dialogVisible = ref(false)
+const submitting = ref(false)
+const addresses = ref([])
+const addressId = ref(null)
+const pendingActivityId = ref(null)
 
 onMounted(async () => {
   loading.value = true
@@ -40,12 +62,46 @@ onMounted(async () => {
   }
 })
 
-async function claim(id) {
+async function claimAndOrder(row) {
+  if (!localStorage.getItem('token')) {
+    ElMessage.warning('请先登录')
+    router.push('/login')
+    return
+  }
   try {
-    await http.post(`/promotions/seckill/${id}/claim`, null, { headers: { 'X-Idempotent-Key': newIdempotentKey() } })
-    ElMessage.success('抢购成功，请尽快下单')
+    await http.post(`/promotions/seckill/${row.id}/claim`, null, {
+      headers: { 'X-Idempotent-Key': newIdempotentKey() }
+    })
+    pendingActivityId.value = row.id
+    addresses.value = await http.get('/users/addresses')
+    if (!addresses.value.length) {
+      ElMessage.warning('请先添加收货地址')
+      router.push('/addresses')
+      return
+    }
+    addressId.value = addresses.value.find((a) => a.isDefault)?.id || addresses.value[0].id
+    dialogVisible.value = true
   } catch (e) {
     ElMessage.error(e.message)
+  }
+}
+
+async function submitSeckillOrder() {
+  if (!pendingActivityId.value || !addressId.value) return
+  submitting.value = true
+  try {
+    const detail = await http.post(
+      '/trade/orders/seckill',
+      { seckillActivityId: pendingActivityId.value, addressId: addressId.value },
+      { headers: { 'X-Idempotent-Key': newIdempotentKey() } }
+    )
+    dialogVisible.value = false
+    ElMessage.success('秒杀订单已创建，请尽快支付')
+    router.push(`/orders/${detail.order.id}`)
+  } catch (e) {
+    ElMessage.error(e.message)
+  } finally {
+    submitting.value = false
   }
 }
 </script>

@@ -58,7 +58,7 @@
         <el-descriptions-item label="已支付及后续">{{ stats.paidCount }}</el-descriptions-item>
         <el-descriptions-item label="已完成">{{ stats.completedCount }}</el-descriptions-item>
       </el-descriptions>
-      <p class="foot-hint">数据按本店商品参与的订单汇总，用于经营分析（课设 Mock）。</p>
+      <p class="foot-hint">数据按本店商品参与的订单实时汇总。</p>
     </el-card>
   </div>
 </template>

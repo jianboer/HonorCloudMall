@@ -36,6 +36,7 @@
 | GET | `/api/users/me` | 个人资料 |
 | PUT | `/api/users/me` | 更新资料 |
 | PUT | `/api/users/me/password` | 修改密码 |
+| GET | `/api/users/me/menus?scope=PLATFORM\|MERCHANT` | 当前角色可见菜单（动态侧边栏） |
 | CRUD | `/api/users/addresses` | 收货地址 |
 | GET/POST/DELETE | `/api/users/favorites/{productId}` | 收藏 |
 | GET | `/api/users/points` | 积分余额 |
@@ -97,7 +98,8 @@
 | POST | `/api/promotions/coupons/apply` | 试算优惠（body: code, orderAmount） |
 | POST | `/api/promotions/coupons/admin/save` | 管理端新建券（可选 `startTime`/`endTime`） |
 | GET | `/api/promotions/seckill/ongoing` | 进行中秒杀（公开） |
-| POST | `/api/promotions/seckill/{id}/claim` | 抢购名额（Redis 库存 + 幂等） |
+| POST | `/api/promotions/seckill/{id}/claim` | 抢购名额（须登录；Redis 库存 + 幂等） |
+| POST | `/api/trade/orders/seckill` | 核销资格并创建秒杀价订单 body `{ seckillActivityId, addressId? }` |
 | POST | `/api/promotions/seckill/admin/save` | 管理端发布秒杀 |
 | GET | `/api/promotions/full-reduction/rules` | 满减规则（公开） |
 | POST | `/api/promotions/full-reduction/admin/save` | 管理端新增满减 |

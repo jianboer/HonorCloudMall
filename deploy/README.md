@@ -33,7 +33,7 @@ chmod +x scripts/start-infra.sh scripts/start-backend.sh
 
 **已有旧库时**：按版本顺序执行增量脚本（仅需执行你当前库尚未包含的版本）：
 
-`migrate-v0.3.sql` → … → [migrate-v1.0.sql](mysql/migrate-v1.0.sql) → [migrate-v1.1.sql](mysql/migrate-v1.1.sql) → [migrate-v1.2.sql](mysql/migrate-v1.2.sql)（专题/首页位）→ [migrate-v1.3.sql](mysql/migrate-v1.3.sql)（`honor_search`）。
+`migrate-v0.3.sql` → … → [migrate-v1.3.sql](mysql/migrate-v1.3.sql)（`honor_search`）→ [migrate-v1.4.sql](mysql/migrate-v1.4.sql)（RBAC 菜单补齐与默认授权）。
 
 全新环境只需 `init.sql`，已合并至 v0.8 结构。
 

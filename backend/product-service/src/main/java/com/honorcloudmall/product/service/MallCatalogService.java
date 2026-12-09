@@ -5,6 +5,7 @@ import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.honorcloudmall.common.core.exception.BusinessException;
 import com.honorcloudmall.common.core.exception.ErrorCodes;
 import com.honorcloudmall.common.core.result.PageResult;
+import com.honorcloudmall.product.client.dto.RemoteCatalogProduct;
 import com.honorcloudmall.product.domain.Brand;
 import com.honorcloudmall.product.domain.Category;
 import com.honorcloudmall.product.domain.HotKeyword;
@@ -39,6 +40,7 @@ public class MallCatalogService {
   private final NavEntryMapper navEntryMapper;
   private final SpecAttrMapper specAttrMapper;
   private final SpecAttrValueMapper specAttrValueMapper;
+  private final SearchIndexNotifyService searchIndexNotifyService;
 
   public MallCatalogService(
       CategoryMapper categoryMapper,
@@ -48,7 +50,8 @@ public class MallCatalogService {
       HotKeywordMapper hotKeywordMapper,
       NavEntryMapper navEntryMapper,
       SpecAttrMapper specAttrMapper,
-      SpecAttrValueMapper specAttrValueMapper) {
+      SpecAttrValueMapper specAttrValueMapper,
+      SearchIndexNotifyService searchIndexNotifyService) {
     this.categoryMapper = categoryMapper;
     this.productMapper = productMapper;
     this.shopMapper = shopMapper;
@@ -57,6 +60,7 @@ public class MallCatalogService {
     this.navEntryMapper = navEntryMapper;
     this.specAttrMapper = specAttrMapper;
     this.specAttrValueMapper = specAttrValueMapper;
+    this.searchIndexNotifyService = searchIndexNotifyService;
   }
 
   public List<CategoryTreeNode> categoryTree() {
@@ -258,6 +262,34 @@ public class MallCatalogService {
       p.setStatus(0);
     }
     productMapper.updateById(p);
+    if (pass && p.getStatus() != null && p.getStatus() == 1) {
+      searchIndexNotifyService.syncProduct(productId);
+    } else {
+      searchIndexNotifyService.removeProduct(productId);
+    }
+  }
+
+  public RemoteCatalogProduct catalogProductForSearch(Long productId) {
+    Product p = productMapper.selectById(productId);
+    if (p == null || p.getStatus() == null || p.getStatus() != 1) {
+      return null;
+    }
+    String audit = p.getAuditStatus();
+    if (audit != null && !audit.isBlank() && !"APPROVED".equals(audit)) {
+      return null;
+    }
+    RemoteCatalogProduct doc = new RemoteCatalogProduct();
+    doc.setId(p.getId());
+    doc.setShopId(p.getShopId());
+    doc.setBrandId(p.getBrandId());
+    doc.setCategoryId(p.getCategoryId());
+    doc.setName(p.getName());
+    doc.setSubtitle(p.getSubtitle());
+    doc.setCoverUrl(p.getCoverUrl());
+    doc.setSalesCount(p.getSalesCount());
+    doc.setMinPrice(p.getMinPrice());
+    doc.setCreatedAt(p.getCreatedAt());
+    return doc;
   }
 
   public void bumpSales(Long productId, int quantity) {

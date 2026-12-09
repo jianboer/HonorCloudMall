@@ -13,12 +13,7 @@
         text-color="#99f6e4"
         active-text-color="#ffffff"
       >
-        <el-menu-item index="/">我的店铺</el-menu-item>
-        <el-menu-item index="/products">本店商品</el-menu-item>
-        <el-menu-item index="/orders">本店订单</el-menu-item>
-        <el-menu-item index="/banners">店铺轮播</el-menu-item>
-        <el-menu-item index="/hot">店铺热搜</el-menu-item>
-        <el-menu-item index="/reviews">评价回复</el-menu-item>
+        <el-menu-item v-for="m in navMenus" :key="m.path" :index="m.path">{{ m.title }}</el-menu-item>
       </el-menu>
     </el-aside>
     <el-container class="content-col">
@@ -35,28 +30,37 @@
 </template>
 
 <script setup>
-import { computed } from 'vue'
+import { computed, onMounted, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
+import http from './api'
 
 const route = useRoute()
 const router = useRouter()
 const sidebarW = 220
 const showShell = computed(() => route.path !== '/login')
+const navMenus = ref([])
 
-const titles = {
-  '/': '店铺概览',
-  '/products': '本店商品',
-  '/orders': '本店订单',
-  '/banners': '店铺轮播',
-  '/hot': '店铺热搜',
-  '/reviews': '评价回复'
+const pageTitle = computed(() => {
+  const m = navMenus.value.find((x) => x.path === route.path)
+  return m?.title || '商家中心'
+})
+
+onMounted(loadMenus)
+
+async function loadMenus() {
+  if (!localStorage.getItem('merchant_token')) return
+  try {
+    navMenus.value = await http.get('/users/me/menus', { params: { scope: 'MERCHANT' } })
+    localStorage.setItem('merchant_menu_paths', JSON.stringify(navMenus.value.map((m) => m.path)))
+  } catch {
+    navMenus.value = []
+  }
 }
-
-const pageTitle = computed(() => titles[route.path] || '商家中心')
 
 function logout() {
   localStorage.removeItem('merchant_token')
   localStorage.removeItem('merchant_refresh_token')
+  localStorage.removeItem('merchant_menu_paths')
   router.push('/login')
 }
 </script>

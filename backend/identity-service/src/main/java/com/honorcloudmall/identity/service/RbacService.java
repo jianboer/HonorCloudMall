@@ -6,9 +6,11 @@ import com.honorcloudmall.common.core.exception.ErrorCodes;
 import com.honorcloudmall.identity.domain.SysMenu;
 import com.honorcloudmall.identity.domain.SysRole;
 import com.honorcloudmall.identity.domain.SysRoleMenu;
+import com.honorcloudmall.identity.domain.User;
 import com.honorcloudmall.identity.mapper.SysMenuMapper;
 import com.honorcloudmall.identity.mapper.SysRoleMapper;
 import com.honorcloudmall.identity.mapper.SysRoleMenuMapper;
+import com.honorcloudmall.identity.mapper.UserMapper;
 import java.util.List;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -18,11 +20,17 @@ public class RbacService {
   private final SysRoleMapper roleMapper;
   private final SysMenuMapper menuMapper;
   private final SysRoleMenuMapper roleMenuMapper;
+  private final UserMapper userMapper;
 
-  public RbacService(SysRoleMapper roleMapper, SysMenuMapper menuMapper, SysRoleMenuMapper roleMenuMapper) {
+  public RbacService(
+      SysRoleMapper roleMapper,
+      SysMenuMapper menuMapper,
+      SysRoleMenuMapper roleMenuMapper,
+      UserMapper userMapper) {
     this.roleMapper = roleMapper;
     this.menuMapper = menuMapper;
     this.roleMenuMapper = roleMenuMapper;
+    this.userMapper = userMapper;
   }
 
   public List<SysRole> roles() {
@@ -53,6 +61,26 @@ public class RbacService {
   public List<Long> roleMenuIds(Long roleId) {
     return roleMenuMapper.selectList(new LambdaQueryWrapper<SysRoleMenu>().eq(SysRoleMenu::getRoleId, roleId))
         .stream().map(SysRoleMenu::getMenuId).toList();
+  }
+
+  public List<SysMenu> menusForUser(Long userId, String scope) {
+    if (userId == null) {
+      return List.of();
+    }
+    User user = userMapper.selectById(userId);
+    if (user == null || user.getRole() == null) {
+      return List.of();
+    }
+    SysRole role = roleMapper.selectOne(new LambdaQueryWrapper<SysRole>().eq(SysRole::getCode, user.getRole()));
+    if (role == null) {
+      return menus(scope);
+    }
+    List<Long> menuIds = roleMenuIds(role.getId());
+    if (menuIds.isEmpty()) {
+      return menus(scope);
+    }
+    List<SysMenu> all = menus(scope);
+    return all.stream().filter(m -> menuIds.contains(m.getId())).toList();
   }
 
   @Transactional

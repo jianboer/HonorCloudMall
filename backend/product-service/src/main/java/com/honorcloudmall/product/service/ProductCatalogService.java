@@ -28,6 +28,7 @@ public class ProductCatalogService {
   private final SkuMapper skuMapper;
   private final CategoryMapper categoryMapper;
   private final StringRedisTemplate redisTemplate;
+  private final SearchIndexNotifyService searchIndexNotifyService;
 
   public List<Long> listSkuIdsByShop(Long shopId) {
     List<Long> productIds = productMapper.selectList(new LambdaQueryWrapper<Product>()
@@ -44,11 +45,13 @@ public class ProductCatalogService {
       ProductMapper productMapper,
       SkuMapper skuMapper,
       CategoryMapper categoryMapper,
-      StringRedisTemplate redisTemplate) {
+      StringRedisTemplate redisTemplate,
+      SearchIndexNotifyService searchIndexNotifyService) {
     this.productMapper = productMapper;
     this.skuMapper = skuMapper;
     this.categoryMapper = categoryMapper;
     this.redisTemplate = redisTemplate;
+    this.searchIndexNotifyService = searchIndexNotifyService;
   }
 
   public List<Category> categories() {
@@ -163,6 +166,7 @@ public class ProductCatalogService {
     }
     p.setSalesCount((p.getSalesCount() != null ? p.getSalesCount() : 0) + quantity);
     productMapper.updateById(p);
+    searchIndexNotifyService.syncProduct(p.getId());
   }
 
   public void updateStatus(Long productId, int status) {
@@ -173,5 +177,10 @@ public class ProductCatalogService {
     product.setStatus(status);
     productMapper.updateById(product);
     redisTemplate.delete("product:detail:" + productId);
+    if (status == 1) {
+      searchIndexNotifyService.syncProduct(productId);
+    } else {
+      searchIndexNotifyService.removeProduct(productId);
+    }
   }
 }

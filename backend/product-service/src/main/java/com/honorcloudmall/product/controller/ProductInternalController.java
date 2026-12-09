@@ -1,7 +1,9 @@
 package com.honorcloudmall.product.controller;
 
+import com.honorcloudmall.common.core.exception.ErrorCodes;
 import com.honorcloudmall.common.core.result.ApiResponse;
 import com.honorcloudmall.common.core.result.PageResult;
+import com.honorcloudmall.product.client.dto.RemoteCatalogProduct;
 import com.honorcloudmall.product.domain.Product;
 import com.honorcloudmall.product.domain.Shop;
 import com.honorcloudmall.product.service.MallCatalogService;
@@ -46,5 +48,14 @@ public class ProductInternalController {
       @RequestParam(defaultValue = "1") int page,
       @RequestParam(defaultValue = "50") int size) {
     return ApiResponse.ok(mallCatalogService.searchProducts(page, size, null, null, null, null, null, null, null, true));
+  }
+
+  @GetMapping("/catalog/{productId}")
+  public ApiResponse<RemoteCatalogProduct> catalogProduct(@PathVariable Long productId) {
+    RemoteCatalogProduct doc = mallCatalogService.catalogProductForSearch(productId);
+    if (doc == null) {
+      return ApiResponse.fail(ErrorCodes.NOT_FOUND, "商品不可索引");
+    }
+    return ApiResponse.ok(doc);
   }
 }

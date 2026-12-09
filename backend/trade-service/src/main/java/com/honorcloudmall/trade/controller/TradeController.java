@@ -16,6 +16,7 @@ import com.honorcloudmall.trade.dto.CartLineDto;
 import com.honorcloudmall.trade.dto.CartUpdateRequest;
 import com.honorcloudmall.trade.dto.CreateOrderRequest;
 import com.honorcloudmall.trade.dto.DirectOrderRequest;
+import com.honorcloudmall.trade.dto.SeckillOrderRequest;
 import com.honorcloudmall.trade.dto.LogisticsTraceDto;
 import com.honorcloudmall.trade.dto.OrderDetailDto;
 import com.honorcloudmall.trade.service.TradeOrderService;
@@ -96,6 +97,14 @@ public class TradeController {
       @RequestHeader(value = HEADER_IDEMPOTENT_KEY, required = false) String idempotentKey,
       @RequestBody DirectOrderRequest request) {
     return ApiResponse.ok(tradeOrderService.createDirect(userId, request, idempotentKey));
+  }
+
+  @PostMapping("/orders/seckill")
+  public ApiResponse<OrderDetailDto> seckillOrder(
+      @RequestHeader(ServiceConstants.HEADER_USER_ID) Long userId,
+      @RequestHeader(value = HEADER_IDEMPOTENT_KEY, required = false) String idempotentKey,
+      @Valid @RequestBody SeckillOrderRequest request) {
+    return ApiResponse.ok(tradeOrderService.createSeckillOrder(userId, request, idempotentKey));
   }
 
   @PostMapping("/orders")

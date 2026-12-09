@@ -52,6 +52,9 @@ public class SeckillController {
     if (!idempotentService.accept(scope, idempotentKey, Duration.ofMinutes(10))) {
       throw new BusinessException(ErrorCodes.CONFLICT, "请勿重复抢购");
     }
-    return ApiResponse.ok(seckillService.claimSlot(id));
+    if (userId == null) {
+      throw new BusinessException(ErrorCodes.UNAUTHORIZED, "请先登录再抢购");
+    }
+    return ApiResponse.ok(seckillService.claimSlot(userId, id));
   }
 }

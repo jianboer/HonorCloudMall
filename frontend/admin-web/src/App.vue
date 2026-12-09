@@ -13,20 +13,7 @@
         text-color="#94a3b8"
         active-text-color="#ffffff"
       >
-        <el-menu-item index="/">概览</el-menu-item>
-        <el-menu-item index="/products">商品管理</el-menu-item>
-        <el-menu-item index="/catalog">平台目录</el-menu-item>
-        <el-menu-item index="/audit">商品审核</el-menu-item>
-        <el-menu-item index="/rbac">权限管理</el-menu-item>
-        <el-menu-item index="/inventory">库存管理</el-menu-item>
-        <el-menu-item index="/orders">订单发货</el-menu-item>
-        <el-menu-item index="/invoices">发票</el-menu-item>
-        <el-menu-item index="/users">用户管理</el-menu-item>
-        <el-menu-item index="/promotions">营销</el-menu-item>
-        <el-menu-item index="/aftersale">售后</el-menu-item>
-        <el-menu-item index="/outbox">Outbox</el-menu-item>
-        <el-menu-item index="/broadcast">全员通知</el-menu-item>
-        <el-menu-item index="/audit-logs">操作审计</el-menu-item>
+        <el-menu-item v-for="m in navMenus" :key="m.path" :index="m.path">{{ m.title }}</el-menu-item>
       </el-menu>
     </el-aside>
     <el-container class="content-col">
@@ -43,36 +30,37 @@
 </template>
 
 <script setup>
-import { computed } from 'vue'
+import { computed, onMounted, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
+import http from './api'
 
 const route = useRoute()
 const router = useRouter()
 const sidebarW = 220
 const showShell = computed(() => route.path !== '/login')
+const navMenus = ref([])
 
-const titles = {
-  '/': '运营概览',
-  '/products': '商品管理',
-  '/catalog': '平台目录',
-  '/audit': '商品审核',
-  '/rbac': '权限管理',
-  '/inventory': '库存管理',
-  '/orders': '订单发货',
-  '/invoices': '发票管理',
-  '/users': '用户管理',
-  '/promotions': '营销活动',
-  '/aftersale': '售后处理',
-  '/outbox': '消息与补偿',
-  '/broadcast': '全员通知',
-  '/audit-logs': '操作审计'
+const pageTitle = computed(() => {
+  const m = navMenus.value.find((x) => x.path === route.path)
+  return m?.title || '管理后台'
+})
+
+onMounted(loadMenus)
+
+async function loadMenus() {
+  if (!localStorage.getItem('admin_token')) return
+  try {
+    navMenus.value = await http.get('/users/me/menus', { params: { scope: 'PLATFORM' } })
+    localStorage.setItem('admin_menu_paths', JSON.stringify(navMenus.value.map((m) => m.path)))
+  } catch {
+    navMenus.value = []
+  }
 }
-
-const pageTitle = computed(() => titles[route.path] || '管理后台')
 
 function logout() {
   localStorage.removeItem('admin_token')
   localStorage.removeItem('admin_refresh_token')
+  localStorage.removeItem('admin_menu_paths')
   router.push('/login')
 }
 </script>

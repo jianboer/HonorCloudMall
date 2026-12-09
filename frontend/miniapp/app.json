@@ -14,7 +14,9 @@
     "pages/logistics/logistics",
     "pages/coupons/coupons",
     "pages/password/password",
-    "pages/invoices/invoices"
+    "pages/invoices/invoices",
+    "pages/addresses/addresses",
+    "pages/seckill/seckill"
   ],
   "window": {
     "navigationBarTitleText": "HonorCloudMall",

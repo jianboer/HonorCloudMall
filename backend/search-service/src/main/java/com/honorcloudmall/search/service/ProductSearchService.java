@@ -83,8 +83,30 @@ public class ProductSearchService {
     return new PageResult<>(p.getTotal(), p.getRecords());
   }
 
+  public void syncProductById(Long productId) {
+    if (productId == null) {
+      return;
+    }
+    ApiResponse<RemoteCatalogProduct> res = productCatalogClient.catalogProduct(productId);
+    if (res == null || res.code() != 0 || res.data() == null) {
+      removeProduct(productId);
+      return;
+    }
+    upsertFromRemote(res.data());
+  }
+
+  public void removeProduct(Long productId) {
+    if (productId != null) {
+      indexMapper.deleteById(productId);
+    }
+  }
+
   private void upsertFromRemote(RemoteCatalogProduct p) {
-    SearchProductIndex doc = new SearchProductIndex();
+    if (p == null || p.getId() == null) {
+      return;
+    }
+    SearchProductIndex existing = indexMapper.selectById(p.getId());
+    SearchProductIndex doc = existing != null ? existing : new SearchProductIndex();
     doc.setProductId(p.getId());
     doc.setName(p.getName());
     doc.setSubtitle(p.getSubtitle());
@@ -95,6 +117,10 @@ public class ProductSearchService {
     doc.setSalesCount(p.getSalesCount() != null ? p.getSalesCount() : 0);
     doc.setCoverUrl(p.getCoverUrl());
     doc.setIndexedAt(LocalDateTime.now());
-    indexMapper.insert(doc);
+    if (existing == null) {
+      indexMapper.insert(doc);
+    } else {
+      indexMapper.updateById(doc);
+    }
   }
 }

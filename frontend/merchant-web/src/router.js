@@ -21,8 +21,24 @@ const router = createRouter({
 })
 
 router.beforeEach((to, from, next) => {
-  if (to.path !== '/login' && !localStorage.getItem('merchant_token')) next('/login')
-  else next()
+  if (to.path !== '/login' && !localStorage.getItem('merchant_token')) {
+    next('/login')
+    return
+  }
+  if (to.path === '/login') {
+    next()
+    return
+  }
+  try {
+    const allowed = JSON.parse(localStorage.getItem('merchant_menu_paths') || '[]')
+    if (allowed.length && !allowed.includes(to.path)) {
+      next(allowed[0] || '/')
+      return
+    }
+  } catch {
+    /* ignore */
+  }
+  next()
 })
 
 export default router
