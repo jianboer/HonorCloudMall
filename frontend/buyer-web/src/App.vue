@@ -37,16 +37,10 @@
           </el-sub-menu>
         </el-menu>
         <div class="header-actions">
-          <el-button
-            v-if="token"
-            type="primary"
-            plain
-            round
-            size="small"
-            @click="$router.push('/profile')"
-          >
-            已登录
-          </el-button>
+          <template v-if="token">
+            <el-button type="primary" plain round size="small" @click="goProfile">个人中心</el-button>
+            <el-button type="danger" plain round size="small" @click="logout">退出登录</el-button>
+          </template>
           <el-button v-else type="primary" round size="small" @click="$router.push('/login')">
             登录 / 注册
           </el-button>
@@ -66,12 +60,23 @@
 
 <script setup>
 import { computed } from 'vue'
-import { useRoute } from 'vue-router'
+import { useRoute, useRouter } from 'vue-router'
 
 const route = useRoute()
+const router = useRouter()
 const token = computed(() => localStorage.getItem('token'))
 const activePath = computed(() => route.path)
 const isLogin = computed(() => route.path === '/login')
+
+function goProfile() {
+  router.push('/profile')
+}
+
+function logout() {
+  localStorage.removeItem('token')
+  localStorage.removeItem('refresh_token')
+  router.push('/login')
+}
 </script>
 
 <style scoped>
@@ -154,6 +159,9 @@ const isLogin = computed(() => route.path === '/login')
 
 .header-actions {
   flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  gap: 8px;
 }
 
 .main {

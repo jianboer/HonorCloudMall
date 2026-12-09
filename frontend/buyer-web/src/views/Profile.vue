@@ -41,6 +41,11 @@
           </el-form>
         </el-card>
         <el-card style="margin-top:20px">
+          <template #header>账户</template>
+          <p class="logout-hint">退出后需重新登录才能下单、查看订单等。</p>
+          <el-button type="danger" plain @click="logout">退出登录</el-button>
+        </el-card>
+        <el-card style="margin-top:20px">
           <template #header>积分流水</template>
           <el-table :data="ledger" size="small" stripe>
             <el-table-column prop="delta" label="变动" width="80" />
@@ -128,6 +133,12 @@ async function changePwd() {
   pwd.oldPassword = ''
   pwd.newPassword = ''
 }
+
+function logout() {
+  localStorage.removeItem('token')
+  localStorage.removeItem('refresh_token')
+  router.push('/login')
+}
 </script>
 
 <style scoped>
@@ -208,5 +219,11 @@ async function changePwd() {
 .link-icon {
   font-size: 18px;
   line-height: 1;
+}
+
+.logout-hint {
+  margin: 0 0 12px;
+  font-size: 13px;
+  color: var(--hc-muted);
 }
 </style>

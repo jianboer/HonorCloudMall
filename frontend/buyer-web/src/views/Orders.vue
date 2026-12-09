@@ -44,15 +44,17 @@
       @current-change="load"
     />
     </el-card>
+    <AftersaleApplyDialog ref="aftersaleDialog" />
   </div>
 </template>
 
 <script setup>
 import { onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
-import { ElMessage, ElMessageBox } from 'element-plus'
-import http, { newIdempotentKey } from '../api'
+import { ElMessage } from 'element-plus'
+import http from '../api'
 import PageHeader from '../components/PageHeader.vue'
+import AftersaleApplyDialog from '../components/AftersaleApplyDialog.vue'
 
 const router = useRouter()
 const loading = ref(false)
@@ -62,6 +64,7 @@ const keyword = ref('')
 const page = ref(1)
 const size = ref(10)
 const total = ref(0)
+const aftersaleDialog = ref(null)
 
 function canAftersale(row) {
   return ['PAID', 'SHIPPED', 'COMPLETED', 'REFUNDING'].includes(row.status)
@@ -117,23 +120,7 @@ async function confirm(id) {
 
 async function afterSale(row) {
   try {
-    const reasons = await http.get('/aftersale/return-reasons').catch(() => ['其他'])
-    const hint = Array.isArray(reasons) ? reasons.join(' / ') : '请输入原因'
-    const { value: reason } = await ElMessageBox.prompt(`可选：${hint}`, '售后原因', {
-      inputValue: reasons?.[0] || ''
-    })
-    const { value: type } = await ElMessageBox.prompt('退款类型 FULL 或 PARTIAL', '退款类型', { inputValue: 'FULL' })
-    let refundAmount
-    if (type === 'PARTIAL') {
-      const { value: amt } = await ElMessageBox.prompt('部分退款金额', '金额')
-      refundAmount = Number(amt)
-    }
-    await http.post('/aftersale/requests', {
-      orderNo: row.orderNo,
-      reason,
-      refundType: type,
-      refundAmount
-    }, { headers: { 'X-Idempotent-Key': newIdempotentKey() } })
+    await aftersaleDialog.value.open(row.orderNo)
     ElMessage.success('售后申请已提交')
   } catch (e) {
     if (e !== 'cancel') ElMessage.error(e.message || '提交失败')

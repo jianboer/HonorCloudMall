@@ -48,14 +48,16 @@
         <el-button type="primary" @click="applyInvoice">提交</el-button>
       </template>
     </el-dialog>
+    <AftersaleApplyDialog ref="aftersaleDialog" />
   </el-card>
 </template>
 
 <script setup>
 import { computed, onMounted, reactive, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { ElMessage, ElMessageBox } from 'element-plus'
-import http, { newIdempotentKey } from '../api'
+import { ElMessage } from 'element-plus'
+import http from '../api'
+import AftersaleApplyDialog from '../components/AftersaleApplyDialog.vue'
 
 const route = useRoute()
 const router = useRouter()
@@ -66,6 +68,7 @@ const payChannel = ref('MOCK')
 const paying = ref(false)
 const showInvoice = ref(false)
 const invoiceForm = reactive({ title: '', taxNo: '' })
+const aftersaleDialog = ref(null)
 
 const canInvoice = computed(() => {
   const s = detail.value?.order?.status
@@ -132,23 +135,7 @@ function goLogistics() {
 
 async function openAftersale() {
   try {
-    const reasons = await http.get('/aftersale/return-reasons').catch(() => ['其他'])
-    const hint = Array.isArray(reasons) ? reasons.join(' / ') : '请输入原因'
-    const { value: reason } = await ElMessageBox.prompt(`可选：${hint}`, '售后原因', {
-      inputValue: reasons?.[0] || ''
-    })
-    const { value: type } = await ElMessageBox.prompt('退款类型 FULL 或 PARTIAL', '退款类型', { inputValue: 'FULL' })
-    let refundAmount
-    if (type === 'PARTIAL') {
-      const { value: amt } = await ElMessageBox.prompt('部分退款金额', '金额')
-      refundAmount = Number(amt)
-    }
-    await http.post('/aftersale/requests', {
-      orderNo: detail.value.order.orderNo,
-      reason,
-      refundType: type,
-      refundAmount
-    }, { headers: { 'X-Idempotent-Key': newIdempotentKey() } })
+    await aftersaleDialog.value.open(detail.value.order.orderNo)
     ElMessage.success('售后申请已提交')
   } catch (e) {
     if (e !== 'cancel') ElMessage.error(e.message || '提交失败')
