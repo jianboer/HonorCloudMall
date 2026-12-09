@@ -1,5 +1,7 @@
 package com.honorcloudmall.aftersale.controller;
 
+import static com.honorcloudmall.common.core.constants.ServiceConstants.HEADER_IDEMPOTENT_KEY;
+import com.honorcloudmall.aftersale.dto.AfterSaleTimelineItem;
 import com.honorcloudmall.common.core.constants.ServiceConstants;
 import com.honorcloudmall.common.core.result.ApiResponse;
 import com.honorcloudmall.aftersale.domain.AfterSaleRequest;
@@ -28,8 +30,16 @@ public class AfterSaleController {
   @PostMapping("/requests")
   public ApiResponse<Long> create(
       @RequestHeader(ServiceConstants.HEADER_USER_ID) Long userId,
+      @RequestHeader(value = HEADER_IDEMPOTENT_KEY, required = false) String idempotentKey,
       @Valid @RequestBody CreateAfterSaleRequest request) {
-    return ApiResponse.ok(afterSaleService.create(userId, request));
+    return ApiResponse.ok(afterSaleService.create(userId, request, idempotentKey));
+  }
+
+  @GetMapping("/requests/{id}/timeline")
+  public ApiResponse<List<AfterSaleTimelineItem>> timeline(
+      @RequestHeader(ServiceConstants.HEADER_USER_ID) Long userId,
+      @PathVariable Long id) {
+    return ApiResponse.ok(afterSaleService.timeline(userId, id));
   }
 
   @GetMapping("/requests")

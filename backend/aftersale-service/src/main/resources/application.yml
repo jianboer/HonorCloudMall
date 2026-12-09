@@ -17,6 +17,10 @@ spring:
           default:
             connectTimeout: 3000
             readTimeout: 8000
+  data:
+    redis:
+      host: 127.0.0.1
+      port: 6379
 mybatis-plus:
   configuration:
     map-underscore-to-camel-case: true

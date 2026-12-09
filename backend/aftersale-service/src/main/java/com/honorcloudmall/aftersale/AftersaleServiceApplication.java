@@ -6,7 +6,7 @@ import org.springframework.boot.autoconfigure.SpringBootApplication;
 import org.springframework.cloud.client.discovery.EnableDiscoveryClient;
 import org.springframework.cloud.openfeign.EnableFeignClients;
 
-@SpringBootApplication(scanBasePackages = {"com.honorcloudmall.aftersale", "com.honorcloudmall.common.web"})
+@SpringBootApplication(scanBasePackages = {"com.honorcloudmall.aftersale", "com.honorcloudmall.common.web", "com.honorcloudmall.common.redis"})
 @EnableDiscoveryClient
 @EnableFeignClients(basePackages = "com.honorcloudmall.aftersale.client")
 @MapperScan("com.honorcloudmall.aftersale.mapper")

@@ -14,7 +14,11 @@ import com.honorcloudmall.trade.dto.MerchantStatsDto;
 import com.honorcloudmall.trade.dto.ShipOrderRequest;
 import com.honorcloudmall.trade.service.TradeOrderService;
 import jakarta.validation.Valid;
+import java.nio.charset.StandardCharsets;
 import java.util.List;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.MediaType;
+import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -40,6 +44,24 @@ public class MerchantTradeController {
   public ApiResponse<MerchantStatsDto> stats(@RequestHeader(ServiceConstants.HEADER_USER_ID) Long userId) {
     Long shopId = requireShopId(userId);
     return ApiResponse.ok(tradeOrderService.merchantStats(shopId));
+  }
+
+  @GetMapping(value = "/export", produces = "text/csv;charset=UTF-8")
+  public ResponseEntity<byte[]> export(
+      @RequestHeader(ServiceConstants.HEADER_USER_ID) Long userId,
+      @RequestParam(required = false) String status,
+      @RequestParam(defaultValue = "2000") int limit) {
+    Long shopId = requireShopId(userId);
+    String csv = tradeOrderService.merchantOrdersCsv(shopId, status, limit);
+    byte[] bom = new byte[] {(byte) 0xEF, (byte) 0xBB, (byte) 0xBF};
+    byte[] payload = csv.getBytes(StandardCharsets.UTF_8);
+    byte[] body = new byte[bom.length + payload.length];
+    System.arraycopy(bom, 0, body, 0, bom.length);
+    System.arraycopy(payload, 0, body, bom.length, payload.length);
+    return ResponseEntity.ok()
+        .header(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=\"merchant-orders.csv\"")
+        .contentType(new MediaType("text", "csv", StandardCharsets.UTF_8))
+        .body(body);
   }
 
   @GetMapping

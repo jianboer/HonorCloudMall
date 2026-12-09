@@ -5,4 +5,6 @@
   <navigator url="/pages/wallet/wallet" class="link">我的钱包</navigator>
   <navigator url="/pages/aftersale/aftersale" class="link">售后服务</navigator>
   <navigator url="/pages/member/member" class="link">会员中心</navigator>
+  <navigator url="/pages/coupons/coupons" class="link">领券中心</navigator>
+  <navigator url="/pages/password/password" class="link">修改密码</navigator>
 </view>

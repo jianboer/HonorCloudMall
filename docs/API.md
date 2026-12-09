@@ -108,6 +108,18 @@
 | GET | `/api/merchant/reviews` | 本店相关评价 |
 | POST | `/api/merchant/reviews/{reviewId}/reply` | 商家回复评价 |
 
+## 认证扩展（v1.6）
+
+| 方法 | 路径 | 说明 |
+|------|------|------|
+| POST | `/api/auth/refresh` | 使用 `refreshToken` 换取新 JWT |
+| POST | `/api/auth/sms/send` | 发送短信验证码 Mock（返回 `mockCode`） |
+| GET | `/api/admin/health` | 网关聚合各服务健康（ADMIN） |
+| GET | `/api/users/admin/audit-logs` | 管理操作审计 |
+| POST | `/api/trade/cart/merge` | 登录后合并离线购物车 |
+| GET | `/api/promotions/points-mall/items` | 积分商城列表 |
+| POST | `/api/promotions/points-mall/items/{id}/redeem` | 积分兑换券 |
+
 ## 管理端（ADMIN）
 
 | 方法 | 路径 | 说明 |

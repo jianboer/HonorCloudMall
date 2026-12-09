@@ -23,16 +23,22 @@ public class AuthService {
   private final PasswordEncoder passwordEncoder;
   private final JwtProperties jwtProperties;
   private final RateLimitService rateLimitService;
+  private final RefreshTokenService refreshTokenService;
+  private final SmsMockService smsMockService;
 
   public AuthService(
       UserMapper userMapper,
       PasswordEncoder passwordEncoder,
       JwtProperties jwtProperties,
-      RateLimitService rateLimitService) {
+      RateLimitService rateLimitService,
+      RefreshTokenService refreshTokenService,
+      SmsMockService smsMockService) {
     this.userMapper = userMapper;
     this.passwordEncoder = passwordEncoder;
     this.jwtProperties = jwtProperties;
     this.rateLimitService = rateLimitService;
+    this.refreshTokenService = refreshTokenService;
+    this.smsMockService = smsMockService;
   }
 
   public LoginResponse register(RegisterRequest request) {
@@ -62,16 +68,37 @@ public class AuthService {
     if (user.getStatus() != null && user.getStatus() == 0) {
       throw new BusinessException(ErrorCodes.FORBIDDEN, "账号已禁用");
     }
-    String token = JwtUtils.createToken(jwtProperties, user.getId(), user.getUsername(), user.getRole());
-    return new LoginResponse(token, user.getId(), user.getUsername(), user.getNickname(), user.getRole());
+    return buildLoginResponse(user);
+  }
+
+  public LoginResponse refresh(String refreshToken) {
+    RefreshTokenService.UserSnapshot snap = refreshTokenService.consume(refreshToken);
+    User user = userMapper.selectById(snap.userId());
+    if (user == null || user.getStatus() != null && user.getStatus() == 0) {
+      throw new BusinessException(ErrorCodes.UNAUTHORIZED, "用户不可用");
+    }
+    return buildLoginResponse(user);
+  }
+
+  public String sendSmsCode(String phone) {
+    return smsMockService.send(phone);
   }
 
   public void resetPassword(ResetPasswordRequest request) {
+    if (request.phone() != null && !request.phone().isBlank()) {
+      smsMockService.verify(request.phone(), request.smsCode());
+    }
     User user = userMapper.selectOne(new LambdaQueryWrapper<User>().eq(User::getUsername, request.username()));
     if (user == null) {
       throw new BusinessException(ErrorCodes.NOT_FOUND, "用户不存在");
     }
     user.setPasswordHash(passwordEncoder.encode(request.newPassword()));
     userMapper.updateById(user);
+  }
+
+  private LoginResponse buildLoginResponse(User user) {
+    String token = JwtUtils.createToken(jwtProperties, user.getId(), user.getUsername(), user.getRole());
+    String refresh = refreshTokenService.issue(user);
+    return new LoginResponse(token, user.getId(), user.getUsername(), user.getNickname(), user.getRole(), refresh);
   }
 }

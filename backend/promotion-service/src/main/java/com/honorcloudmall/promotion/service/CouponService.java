@@ -11,7 +11,9 @@ import com.honorcloudmall.promotion.dto.CouponSaveRequest;
 import com.honorcloudmall.promotion.domain.CouponUserClaim;
 import com.honorcloudmall.promotion.mapper.CouponMapper;
 import com.honorcloudmall.promotion.mapper.CouponUserClaimMapper;
+import com.honorcloudmall.common.redis.IdempotentService;
 import java.math.BigDecimal;
+import java.time.Duration;
 import java.time.LocalDateTime;
 import java.util.List;
 import org.springframework.stereotype.Service;
@@ -21,10 +23,15 @@ import org.springframework.transaction.annotation.Transactional;
 public class CouponService {
   private final CouponMapper couponMapper;
   private final CouponUserClaimMapper claimMapper;
+  private final IdempotentService idempotentService;
 
-  public CouponService(CouponMapper couponMapper, CouponUserClaimMapper claimMapper) {
+  public CouponService(
+      CouponMapper couponMapper,
+      CouponUserClaimMapper claimMapper,
+      IdempotentService idempotentService) {
     this.couponMapper = couponMapper;
     this.claimMapper = claimMapper;
+    this.idempotentService = idempotentService;
   }
 
   public List<Coupon> listActive() {
@@ -113,6 +120,16 @@ public class CouponService {
 
   @Transactional
   public void claim(Long userId, String code) {
+    claim(userId, code, null);
+  }
+
+  @Transactional
+  public void claim(Long userId, String code, String idempotentKey) {
+    if (idempotentKey != null && !idempotentKey.isBlank()) {
+      if (!idempotentService.accept("promo:claim:" + userId, idempotentKey, Duration.ofHours(24))) {
+        throw new BusinessException(ErrorCodes.CONFLICT, "领券请求重复");
+      }
+    }
     Coupon coupon = couponMapper.selectOne(new LambdaQueryWrapper<Coupon>().eq(Coupon::getCode, code));
     if (coupon == null || coupon.getStatus() == 0) {
       throw new BusinessException(ErrorCodes.NOT_FOUND, "优惠券不存在或已失效");

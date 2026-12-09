@@ -162,6 +162,17 @@ public class TradeOrderService {
         .eq(CartItem::getUserId, userId).eq(CartItem::getSkuId, skuId));
   }
 
+  public void mergeCart(Long userId, List<com.honorcloudmall.trade.dto.CartAddRequest> lines) {
+    if (lines == null) {
+      return;
+    }
+    for (var line : lines) {
+      if (line.skuId() != null && line.quantity() != null) {
+        addCart(userId, line.skuId(), line.quantity());
+      }
+    }
+  }
+
   public List<CartItem> cart(Long userId) {
     return cartItemMapper.selectList(new LambdaQueryWrapper<CartItem>().eq(CartItem::getUserId, userId));
   }
@@ -598,6 +609,30 @@ public class TradeOrderService {
     logStatus(order.getId(), from, OrderStatus.SHIPPED, "admin", "商家发货");
     notifyUser(order.getUserId(), "订单已发货", "订单 " + order.getOrderNo() + " 已发货");
     return order;
+  }
+
+  public String merchantOrdersCsv(Long shopId, String status, int limit) {
+    int capped = Math.min(Math.max(limit, 1), 5000);
+    List<OrderItem> shopItems = orderItemMapper.selectList(
+        new LambdaQueryWrapper<OrderItem>().eq(OrderItem::getShopId, shopId).select(OrderItem::getOrderId));
+    Set<Long> orderIds = shopItems.stream().map(OrderItem::getOrderId).collect(Collectors.toCollection(LinkedHashSet::new));
+    if (orderIds.isEmpty()) {
+      return "orderNo,userId,status,payAmount,createdAt\n";
+    }
+    LambdaQueryWrapper<Order> qw = new LambdaQueryWrapper<Order>().in(Order::getId, orderIds).orderByDesc(Order::getId);
+    if (status != null && !status.isBlank()) {
+      qw.eq(Order::getStatus, status);
+    }
+    List<Order> rows = orderMapper.selectList(qw.last("LIMIT " + capped));
+    StringBuilder sb = new StringBuilder("orderNo,userId,status,payAmount,createdAt\n");
+    for (Order o : rows) {
+      sb.append(csvCell(o.getOrderNo())).append(',')
+          .append(o.getUserId()).append(',')
+          .append(csvCell(o.getStatus())).append(',')
+          .append(o.getPayAmount()).append(',')
+          .append(o.getCreatedAt() != null ? o.getCreatedAt() : "").append('\n');
+    }
+    return sb.toString();
   }
 
   public PageResult<Order> merchantOrders(Long shopId, String status, int page, int size) {

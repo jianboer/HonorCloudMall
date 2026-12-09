@@ -16,6 +16,7 @@
         <el-menu-item index="/aftersale">售后</el-menu-item>
         <el-menu-item index="/outbox">Outbox</el-menu-item>
         <el-menu-item index="/broadcast">全员通知</el-menu-item>
+        <el-menu-item index="/audit">操作审计</el-menu-item>
       </el-menu>
     </el-aside>
     <el-main><router-view /></el-main>

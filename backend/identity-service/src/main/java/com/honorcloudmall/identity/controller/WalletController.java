@@ -1,5 +1,6 @@
 package com.honorcloudmall.identity.controller;
 
+import static com.honorcloudmall.common.core.constants.ServiceConstants.HEADER_IDEMPOTENT_KEY;
 import com.honorcloudmall.common.core.constants.ServiceConstants;
 import com.honorcloudmall.common.core.result.ApiResponse;
 import com.honorcloudmall.identity.domain.UserWallet;
@@ -30,9 +31,10 @@ public class WalletController {
   @PostMapping("/recharge")
   public ApiResponse<Void> recharge(
       @RequestHeader(ServiceConstants.HEADER_USER_ID) Long userId,
+      @RequestHeader(value = HEADER_IDEMPOTENT_KEY, required = false) String idempotentKey,
       @RequestBody Map<String, Object> body) {
     BigDecimal amount = new BigDecimal(body.get("amount").toString());
-    walletService.mockRecharge(userId, amount);
+    walletService.mockRecharge(userId, amount, idempotentKey);
     return ApiResponse.ok();
   }
 

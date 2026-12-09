@@ -11,6 +11,7 @@ import com.honorcloudmall.trade.domain.OrderStatusLog;
 import com.honorcloudmall.trade.dto.InvoiceApplyRequest;
 import com.honorcloudmall.trade.service.InvoiceService;
 import com.honorcloudmall.trade.dto.CartAddRequest;
+import com.honorcloudmall.trade.dto.CartMergeRequest;
 import com.honorcloudmall.trade.dto.CartLineDto;
 import com.honorcloudmall.trade.dto.CartUpdateRequest;
 import com.honorcloudmall.trade.dto.CreateOrderRequest;
@@ -40,6 +41,14 @@ public class TradeController {
   public TradeController(TradeOrderService tradeOrderService, InvoiceService invoiceService) {
     this.tradeOrderService = tradeOrderService;
     this.invoiceService = invoiceService;
+  }
+
+  @PostMapping("/cart/merge")
+  public ApiResponse<Void> mergeCart(
+      @RequestHeader(ServiceConstants.HEADER_USER_ID) Long userId,
+      @Valid @RequestBody CartMergeRequest request) {
+    tradeOrderService.mergeCart(userId, request.lines());
+    return ApiResponse.ok();
   }
 
   @PostMapping("/cart")

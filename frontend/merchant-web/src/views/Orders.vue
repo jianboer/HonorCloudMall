@@ -6,6 +6,7 @@
       <el-option label="已发货" value="SHIPPED" />
       <el-option label="已完成" value="COMPLETED" />
     </el-select>
+    <el-button type="primary" plain style="margin-left:8px;margin-bottom:12px" @click="exportCsv">导出 CSV</el-button>
     <el-table :data="orders">
       <el-table-column prop="orderNo" label="订单号" width="180" />
       <el-table-column prop="payAmount" label="实付" width="100" />
@@ -86,5 +87,20 @@ async function ship(orderId) {
   })
   ElMessage.success('已发货')
   load()
+}
+
+async function exportCsv() {
+  const token = localStorage.getItem('merchant_token')
+  const qs = new URLSearchParams()
+  if (status.value) qs.set('status', status.value)
+  const res = await fetch(`/api/merchant/orders/export?${qs}`, {
+    headers: token ? { Authorization: `Bearer ${token}` } : {}
+  })
+  const blob = await res.blob()
+  const a = document.createElement('a')
+  a.href = URL.createObjectURL(blob)
+  a.download = 'merchant-orders.csv'
+  a.click()
+  ElMessage.success('已导出')
 }
 </script>

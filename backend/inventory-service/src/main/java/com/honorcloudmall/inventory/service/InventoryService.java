@@ -51,6 +51,19 @@ public class InventoryService {
     return count != null ? count : 0L;
   }
 
+  public List<SkuStock> listLowStockForSkus(List<Long> skuIds, int threshold, int limit) {
+    if (skuIds == null || skuIds.isEmpty()) {
+      return List.of();
+    }
+    int th = Math.max(1, threshold);
+    int capped = Math.min(Math.max(limit, 1), 200);
+    return skuStockMapper.selectList(new LambdaQueryWrapper<SkuStock>()
+        .in(SkuStock::getSkuId, skuIds)
+        .lt(SkuStock::getAvailable, th)
+        .orderByAsc(SkuStock::getAvailable)
+        .last("LIMIT " + capped));
+  }
+
   @Transactional
   public void restock(Long skuId, int quantity) {
     SkuStock stock = get(skuId);

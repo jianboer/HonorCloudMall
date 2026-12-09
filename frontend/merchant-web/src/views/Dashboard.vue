@@ -15,6 +15,14 @@
       <el-col :span="6"><el-statistic title="成交件数" :value="stats.productSkuSold" /></el-col>
       <el-col :span="6"><el-statistic title="本店成交额" :value="stats.revenue" prefix="¥" /></el-col>
     </el-row>
+    <el-card style="margin-top:16px">
+      <template #header>本店低库存 SKU（&lt;10）</template>
+      <el-table :data="lowStock" size="small">
+        <el-table-column prop="skuId" label="SKU" width="100" />
+        <el-table-column prop="available" label="可用" />
+        <el-table-column prop="locked" label="锁定" />
+      </el-table>
+    </el-card>
     <el-card v-if="stats" style="margin-top:16px">
       <template #header>数据中心</template>
       <el-descriptions :column="2" border>
@@ -34,16 +42,19 @@ import http from '../api'
 const loading = ref(false)
 const shop = ref(null)
 const stats = ref(null)
+const lowStock = ref([])
 
 onMounted(async () => {
   loading.value = true
   try {
-    const [s, st] = await Promise.all([
+    const [s, st, low] = await Promise.all([
       http.get('/merchant/shop'),
-      http.get('/merchant/orders/stats')
+      http.get('/merchant/orders/stats'),
+      http.get('/inventory/merchant/low-stock', { params: { threshold: 10 } })
     ])
     shop.value = s
     stats.value = st
+    lowStock.value = low || []
   } catch (e) {
     ElMessage.error(e.message)
   } finally {

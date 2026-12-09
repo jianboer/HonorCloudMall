@@ -8,6 +8,7 @@ import com.honorcloudmall.promotion.dto.ApplyCouponRequest;
 import com.honorcloudmall.promotion.dto.ApplyCouponResponse;
 import com.honorcloudmall.promotion.dto.CouponMineItem;
 import com.honorcloudmall.promotion.dto.CouponSaveRequest;
+import static com.honorcloudmall.common.core.constants.ServiceConstants.HEADER_IDEMPOTENT_KEY;
 import com.honorcloudmall.promotion.service.CouponService;
 import jakarta.validation.Valid;
 import java.util.List;
@@ -51,8 +52,9 @@ public class PromotionController {
   @PostMapping("/coupons/{code}/claim")
   public ApiResponse<Void> claim(
       @RequestHeader(ServiceConstants.HEADER_USER_ID) Long userId,
+      @RequestHeader(value = HEADER_IDEMPOTENT_KEY, required = false) String idempotentKey,
       @org.springframework.web.bind.annotation.PathVariable String code) {
-    couponService.claim(userId, code);
+    couponService.claim(userId, code, idempotentKey);
     return ApiResponse.ok();
   }
 

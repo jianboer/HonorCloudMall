@@ -38,7 +38,12 @@ public class JwtAuthGlobalFilter implements GlobalFilter, Ordered {
       Claims claims = JwtUtils.parse(jwtProperties, token);
       Long userId = claims.get("uid", Long.class);
       String role = claims.get("role", String.class);
-      if (path.contains("/admin/") && !ServiceConstants.ROLE_ADMIN.equals(role)) {
+      if (path.startsWith("/api/admin/") && !ServiceConstants.ROLE_ADMIN.equals(role)) {
+        exchange.getResponse().setStatusCode(HttpStatus.FORBIDDEN);
+        return exchange.getResponse().setComplete();
+      }
+      if (path.contains("/admin/") && !path.startsWith("/api/admin/")
+          && !ServiceConstants.ROLE_ADMIN.equals(role)) {
         exchange.getResponse().setStatusCode(HttpStatus.FORBIDDEN);
         return exchange.getResponse().setComplete();
       }

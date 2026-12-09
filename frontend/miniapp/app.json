@@ -11,7 +11,9 @@
     "pages/aftersale/aftersale",
     "pages/order/order",
     "pages/member/member",
-    "pages/logistics/logistics"
+    "pages/logistics/logistics",
+    "pages/coupons/coupons",
+    "pages/password/password"
   ],
   "tabBar": {
     "list": [

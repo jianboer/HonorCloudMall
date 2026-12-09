@@ -116,9 +116,21 @@ async function buyNow() {
   router.push(`/orders/${order.order.id}`)
 }
 
+function pushOfflineCart(skuId, quantity) {
+  const raw = JSON.parse(localStorage.getItem('offline_cart') || '[]')
+  const existing = raw.find((l) => l.skuId === skuId)
+  if (existing) existing.quantity = Math.min(99, existing.quantity + quantity)
+  else raw.push({ skuId, quantity })
+  localStorage.setItem('offline_cart', JSON.stringify(raw))
+}
+
 async function addCartPicked() {
-  if (!localStorage.getItem('token')) { router.push('/login'); return }
   if (!pickedSkuId.value) { ElMessage.warning('请选择规格'); return }
+  if (!localStorage.getItem('token')) {
+    pushOfflineCart(pickedSkuId.value, qty.value)
+    ElMessage.success('已暂存购物车，登录后自动合并')
+    return
+  }
   await http.post('/trade/cart', { skuId: pickedSkuId.value, quantity: qty.value })
   ElMessage.success('已加入购物车')
 }

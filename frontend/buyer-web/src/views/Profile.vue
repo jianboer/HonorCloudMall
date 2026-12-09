@@ -9,6 +9,7 @@
       <el-button type="primary" @click="save">保存</el-button>
       <el-button @click="router.push('/member')">会员中心</el-button>
       <el-button @click="router.push('/coupons')">领券中心</el-button>
+      <el-button @click="router.push('/points-mall')">积分商城</el-button>
       <el-button @click="router.push('/invoices')">我的发票</el-button>
       <el-button @click="router.push('/notifications')">消息中心</el-button>
     </el-form>

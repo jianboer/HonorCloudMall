@@ -45,8 +45,9 @@
 |----|------|
 | 微服务 + Nacos + Gateway | ✅ |
 | MySQL 分库 / Redis / RabbitMQ | ✅ |
-| Seata | ❌ 未接入 |
+| Seata | ❌ 未接入（课设说明见 ENGINEERING v1.6） |
 | Elasticsearch | ❌ SQL 模糊搜索 |
+| Refresh Token / 网关健康 / 操作审计 / 积分商城 | ✅ v1.6 扩展 |
 | 真实支付 / 短信 / 物流三方 | ❌ Mock 回调 + **物流轨迹查询** |
 | 幂等 / 限流 / 分布式锁 / Outbox | ✅ Outbox 重试/死信 + 管理端重发 |
 | 售后退款闭环 | ✅ 审核后执行退款（回库存/积分） |

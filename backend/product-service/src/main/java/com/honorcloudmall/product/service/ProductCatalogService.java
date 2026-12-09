@@ -29,6 +29,17 @@ public class ProductCatalogService {
   private final CategoryMapper categoryMapper;
   private final StringRedisTemplate redisTemplate;
 
+  public List<Long> listSkuIdsByShop(Long shopId) {
+    List<Long> productIds = productMapper.selectList(new LambdaQueryWrapper<Product>()
+            .eq(Product::getShopId, shopId).select(Product::getId))
+        .stream().map(Product::getId).toList();
+    if (productIds.isEmpty()) {
+      return List.of();
+    }
+    return skuMapper.selectList(new LambdaQueryWrapper<Sku>().in(Sku::getProductId, productIds).select(Sku::getId))
+        .stream().map(Sku::getId).toList();
+  }
+
   public ProductCatalogService(
       ProductMapper productMapper,
       SkuMapper skuMapper,

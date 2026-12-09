@@ -33,6 +33,22 @@
 | **merchant-web** | 多店部分发货（PAID/SHIPPED 可点发货）、商品封面上传、订单扩展列 |
 | **miniapp** | `cart/details` 结算、积分、幂等支付、消息页、个人中心积分 |
 
+## v1.6 扩展合集
+
+- **Refresh Token**：登录/注册返回 `refreshToken`（Redis 7 天）；`POST /api/auth/refresh`。
+- **短信 Mock**：`POST /api/auth/sms/send`；重置密码可带 `phone`+`smsCode`（演示码 `888888`）。
+- **购物车合并**：`offline_cart` + `POST /api/trade/cart/merge`。
+- **管理审计**：网关记录 `/admin/` 写操作 → `admin_audit_logs`；`GET /api/users/admin/audit-logs`。
+- **网关健康聚合**：`GET /api/admin/health`（需 ADMIN）。
+- **售后时间轴**：`after_sale_status_logs`；`GET /api/aftersale/requests/{id}/timeline`。
+- **幂等扩展**：售后申请、领券、钱包充值须/建议 `X-Idempotent-Key`。
+- **商家**：订单 CSV 导出、本店低库存 `GET /api/inventory/merchant/low-stock`。
+- **积分商城**：`points_redeem_items`；`GET/POST /api/promotions/points-mall/**`。
+- **Feign 熔断**：`InventoryClient` fallback + `spring.cloud.openfeign.circuitbreaker`。
+- **压测脚本**：`deploy/scripts/k6-smoke.js`。
+
+未纳入（仍作文档演进）：Seata、Elasticsearch、真实支付/物流。
+
 ## v1.5 运营与补偿
 
 - **低库存明细页**：管理端库存 →「低库存明细」Tab；看板统计可跳转 `?tab=low`。

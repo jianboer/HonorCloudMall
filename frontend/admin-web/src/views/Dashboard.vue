@@ -11,6 +11,12 @@
         <router-link to="/inventory?tab=low" style="font-size:12px">查看低库存明细 →</router-link>
       </el-col>
     </el-row>
+    <el-card v-if="health" style="margin-top:16px">
+      <template #header>微服务健康（网关聚合）</template>
+      <el-descriptions :column="3" border size="small">
+        <el-descriptions-item v-for="(v, k) in health" :key="k" :label="k">{{ v }}</el-descriptions-item>
+      </el-descriptions>
+    </el-card>
     <el-card style="margin-top:24px">
       <h2>HonorCloudMall 管理后台</h2>
       <p>微服务：身份 / 商品 / 库存 / 交易 / 营销 / 售后 + 网关 + Redis 幂等/限流/秒杀库存</p>
@@ -25,13 +31,17 @@ import http from '../api'
 
 const stats = reactive({ orderCount: 0, createdCount: 0, paidCount: 0, shippedCount: 0, completedCount: 0 })
 const lowStockCount = ref(0)
+const health = ref(null)
 
 onMounted(async () => {
-  const [data, low] = await Promise.all([
+  const token = localStorage.getItem('admin_token')
+  const [data, low, healthRes] = await Promise.all([
     http.get('/trade/admin/stats'),
-    http.get('/inventory/admin/low-stock/count', { params: { threshold: 10 } })
+    http.get('/inventory/admin/low-stock/count', { params: { threshold: 10 } }),
+    fetch('/api/admin/health', { headers: token ? { Authorization: `Bearer ${token}` } : {} }).then((r) => r.json())
   ])
   Object.assign(stats, data)
   lowStockCount.value = low || 0
+  health.value = healthRes && !healthRes.code ? healthRes : null
 })
 </script>

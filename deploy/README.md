@@ -33,7 +33,7 @@ chmod +x scripts/start-infra.sh scripts/start-backend.sh
 
 **已有旧库时**：按版本顺序执行增量脚本（仅需执行你当前库尚未包含的版本）：
 
-`migrate-v0.3.sql` → `migrate-v0.4.sql` → … → [migrate-v0.8.sql](mysql/migrate-v0.8.sql)（发票、`tier_locked`、券分类等）→ [migrate-v0.9.sql](mysql/migrate-v0.9.sql)（支付后补偿任务 `pay_post_tasks`）。
+`migrate-v0.3.sql` → `migrate-v0.4.sql` → … → [migrate-v0.8.sql](mysql/migrate-v0.8.sql)（发票、`tier_locked`、券分类等）→ [migrate-v0.9.sql](mysql/migrate-v0.9.sql)（支付后补偿任务 `pay_post_tasks`）→ [migrate-v1.0.sql](mysql/migrate-v1.0.sql)（审计、售后轨迹、积分商城）。
 
 全新环境只需 `init.sql`，已合并至 v0.8 结构。
 

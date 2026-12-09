@@ -70,6 +70,18 @@ CREATE TABLE IF NOT EXISTS user_notifications (
   read_flag TINYINT NOT NULL DEFAULT 0,
   created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
+CREATE TABLE IF NOT EXISTS admin_audit_logs (
+  id BIGINT PRIMARY KEY AUTO_INCREMENT,
+  operator_id BIGINT DEFAULT NULL,
+  operator_name VARCHAR(64) DEFAULT NULL,
+  action VARCHAR(64) NOT NULL,
+  resource VARCHAR(128) DEFAULT NULL,
+  method VARCHAR(16) NOT NULL,
+  path VARCHAR(256) NOT NULL,
+  detail VARCHAR(512) DEFAULT NULL,
+  created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  KEY idx_audit_created (created_at)
+);
 CREATE TABLE IF NOT EXISTS sys_roles (
   id BIGINT PRIMARY KEY AUTO_INCREMENT,
   code VARCHAR(32) NOT NULL UNIQUE,
@@ -238,6 +250,18 @@ CREATE TABLE IF NOT EXISTS coupon_user_claims (
   used_at DATETIME DEFAULT NULL,
   UNIQUE KEY uk_user_coupon (user_id, coupon_code)
 );
+CREATE TABLE IF NOT EXISTS points_redeem_items (
+  id BIGINT PRIMARY KEY AUTO_INCREMENT,
+  title VARCHAR(64) NOT NULL,
+  coupon_code VARCHAR(32) NOT NULL,
+  points_cost INT NOT NULL,
+  stock INT NOT NULL DEFAULT 100,
+  status TINYINT NOT NULL DEFAULT 1,
+  created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+INSERT INTO points_redeem_items (title, coupon_code, points_cost, stock)
+SELECT '100积分兑10元券', 'HONOR10', 100, 500 FROM DUAL
+WHERE NOT EXISTS (SELECT 1 FROM points_redeem_items WHERE coupon_code = 'HONOR10' LIMIT 1);
 CREATE TABLE IF NOT EXISTS full_reduction_rules (
   id BIGINT PRIMARY KEY AUTO_INCREMENT,
   title VARCHAR(64) NOT NULL,
@@ -376,6 +400,14 @@ CREATE TABLE IF NOT EXISTS after_sale_requests (
   refund_type VARCHAR(16) DEFAULT 'FULL',
   created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
   updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
+);
+CREATE TABLE IF NOT EXISTS after_sale_status_logs (
+  id BIGINT PRIMARY KEY AUTO_INCREMENT,
+  request_id BIGINT NOT NULL,
+  status VARCHAR(32) NOT NULL,
+  note VARCHAR(256) DEFAULT NULL,
+  created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  KEY idx_asl_request (request_id)
 );
 
 USE honor_promotion;

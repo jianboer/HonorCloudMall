@@ -32,4 +32,9 @@ public class ProductInternalController {
     catalogService.incrementSalesBySku(skuId, quantity);
     return ApiResponse.ok();
   }
+
+  @GetMapping("/shops/{shopId}/sku-ids")
+  public ApiResponse<java.util.List<Long>> skuIdsByShop(@PathVariable Long shopId) {
+    return ApiResponse.ok(catalogService.listSkuIdsByShop(shopId));
+  }
 }

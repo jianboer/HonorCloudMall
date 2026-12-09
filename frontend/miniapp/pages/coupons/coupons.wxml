@@ -1,0 +1,6 @@
+<view class="page">
+  <view wx:for="{{coupons}}" wx:key="code" class="card">
+    <text>{{item.title}} ({{item.code}})</text>
+    <button size="mini" data-code="{{item.code}}" bindtap="claim">领取</button>
+  </view>
+</view>

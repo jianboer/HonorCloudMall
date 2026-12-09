@@ -27,6 +27,12 @@ async function login() {
   try {
     const data = await http.post('/auth/login', form)
     localStorage.setItem('token', data.token)
+    if (data.refreshToken) localStorage.setItem('refresh_token', data.refreshToken)
+    const offline = JSON.parse(localStorage.getItem('offline_cart') || '[]')
+    if (offline.length) {
+      await http.post('/trade/cart/merge', { lines: offline })
+      localStorage.removeItem('offline_cart')
+    }
     ElMessage.success('登录成功')
     router.push('/')
   } catch (e) {
@@ -48,6 +54,7 @@ async function register() {
   try {
     const data = await http.post('/auth/register', { ...form, nickname: form.username })
     localStorage.setItem('token', data.token)
+    if (data.refreshToken) localStorage.setItem('refresh_token', data.refreshToken)
     ElMessage.success('注册并登录成功')
     router.push('/')
   } catch (e) {
