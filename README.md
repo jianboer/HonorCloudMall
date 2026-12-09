@@ -335,8 +335,11 @@ HonorCloudMall/
 **Q：merchant1 未绑定店铺？**  
 使用全新库或完整执行 `init.sql`，并确保 identity、product 至少各成功启动一次以写入种子。
 
+**Q：支付提示「库存服务不可用」？**  
+支付会在 `trade-service` 内 **同步调用 `inventory-service` 扣库存**（与店铺/卖家无关）。请确认 **inventory-service(8083)** 已启动且在 **Nacos** 注册；可执行 `deploy/scripts/check-services.sh`。仅起 gateway+trade+前端而未起 inventory 会出现此错误。详见 `deploy/README.md` 常见问题。
+
 **Q：下单提示「营销/库存服务不可用」？**  
-检查对应微服务是否在 Nacos 注册；`tyf` 在下游停机时应快速失败，恢复后重试即可。故意停服务做实验见 `deploy/scripts/chaos-demo.md`。
+检查对应微服务是否在 Nacos 注册。故意停服务做实验见 `deploy/scripts/chaos-demo.md`。
 
 **Q：Maven 编译失败？**  
 在 `backend` 目录执行；父 POM 为 `backend/pom.xml`。CI 命令：`mvn -DskipTests package`。

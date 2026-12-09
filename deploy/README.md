@@ -169,6 +169,7 @@ Mac 正常、Windows 乱码时，通常是 **GBK 控制台 / JDBC / SQL 导入�
 | 前端 401 | 对应端先登录；确认 gateway、identity-service 已启动 |
 | 跨域 | 经网关与 Vite 代理访问，勿绕过网关直连接口服务端口 |
 | Maven 模块找不到 | 在 `backend` 目录执行，父 POM 为 `backend/pom.xml` |
+| 支付提示库存服务不可用 | **不是卖家问题**。支付时 `trade-service` 必须 Feign 调通 `inventory-service` 扣 SKU 库存。检查：① `inventory-service`(8083) 已启动；② Nacos 有 `inventory-service` 实例（可跑 `deploy/scripts/check-services.sh`）；③ MySQL 库 `honor_inventory` 存在；④ 基础设施含 MySQL/Redis/Nacos（RabbitMQ 未起时可设 `honor.inventory.order-paid-listener=false`）。管理端登录后可看聚合健康 `GET /api/admin/health`。 |
 
 ---
 

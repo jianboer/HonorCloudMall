@@ -7,6 +7,10 @@ MODULES=(gateway identity-service product-service inventory-service promotion-se
 for m in "${MODULES[@]}"; do
   echo "Starting $m ..."
   mvn -q -pl "$m" -am spring-boot:run &
-  sleep 8
+  if [[ "$m" == "inventory-service" || "$m" == "trade-service" ]]; then
+    sleep 12
+  else
+    sleep 8
+  fi
 done
 echo "All backend modules starting in background."

@@ -23,8 +23,9 @@ spring:
       discovery:
         server-addr: 127.0.0.1:8848
     openfeign:
+      # 课设/联调：支付链路强依赖 inventory，熔断打开后易长时间走 Fallback（即使服务已恢复）
       circuitbreaker:
-        enabled: true
+        enabled: false
       client:
         config:
           default:
