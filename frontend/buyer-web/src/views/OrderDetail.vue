@@ -14,7 +14,20 @@
         <el-table-column prop="skuName" label="规格" />
         <el-table-column prop="quantity" label="数量" width="80" />
         <el-table-column prop="price" label="单价" width="90" />
+        <el-table-column v-if="detail.order.status === 'COMPLETED'" label="评价" width="90">
+          <template #default="{ row }">
+            <el-button v-if="row.skuId" link type="primary" size="small" @click="goProductReview(row.skuId)">去评价</el-button>
+          </template>
+        </el-table-column>
       </el-table>
+      <el-alert
+        v-if="detail.order.status === 'COMPLETED'"
+        type="success"
+        :closable="false"
+        show-icon
+        style="margin-top:12px"
+        title="交易完成，欢迎对商品进行评价，帮助其他买家选购。"
+      />
       <div class="actions">
         <template v-if="detail.order.status === 'CREATED'">
           <el-radio-group v-model="payChannel">
@@ -131,6 +144,15 @@ async function confirm() {
 
 function goLogistics() {
   router.push(`/orders/${route.params.id}/logistics`)
+}
+
+async function goProductReview(skuId) {
+  try {
+    const sku = await http.get(`/products/skus/${skuId}`)
+    if (sku?.productId) router.push(`/products/${sku.productId}`)
+  } catch (e) {
+    ElMessage.error(e.message || '无法打开商品页')
+  }
 }
 
 async function openAftersale() {

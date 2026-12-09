@@ -1,47 +1,92 @@
 <template>
   <div>
     <PageHeader title="购物车" subtitle="确认商品与优惠后一键结算" />
-    <el-card v-loading="loading">
-      <el-table :data="rows" stripe>
-        <el-table-column prop="productName" label="商品" min-width="140" />
-        <el-table-column prop="skuName" label="规格" width="120" />
-        <el-table-column prop="price" label="单价" width="100">
-          <template #default="{ row }">¥{{ row.price }}</template>
-        </el-table-column>
-        <el-table-column prop="quantity" label="数量" width="80" />
-        <el-table-column label="状态" width="120">
-          <template #default="{ row }">
-            <el-tag :type="row.valid ? 'success' : 'danger'" round effect="light">
-              {{ row.valid ? '有效' : row.invalidReason }}
-            </el-tag>
-          </template>
-        </el-table-column>
-      </el-table>
-      <el-empty v-if="!loading && !rows.length" description="购物车是空的，去首页逛逛吧" />
-      <div class="hc-form-grid">
-        <el-select v-model="addressId" placeholder="收货地址" style="width:240px" clearable>
-          <el-option v-for="a in addresses" :key="a.id" :label="a.receiverName + ' ' + a.detail" :value="a.id" />
-        </el-select>
-        <el-input v-model="coupon" placeholder="优惠券码 HONOR10" style="width:160px" />
-        <el-input v-model="remark" placeholder="订单备注" style="width:160px" />
-        <el-input-number v-model="pointsToUse" :min="0" :step="100" controls-position="right" />
-        <el-input v-model="invoiceTitle" placeholder="发票抬头" style="width:140px" />
-        <el-input v-model="invoiceTaxNo" placeholder="税号" style="width:140px" />
-        <el-button
-          type="primary"
-          size="large"
-          :disabled="!rows.length || rows.some((r) => !r.valid)"
-          @click="checkout"
-        >
-          结算下单
-        </el-button>
-      </div>
-    </el-card>
+    <el-row :gutter="20">
+      <el-col :xs="24" :lg="16">
+        <el-card v-loading="loading" shadow="never">
+          <el-table :data="rows" stripe>
+            <el-table-column prop="productName" label="商品" min-width="140" />
+            <el-table-column prop="skuName" label="规格" width="120" />
+            <el-table-column prop="price" label="单价" width="100">
+              <template #default="{ row }">¥{{ row.price }}</template>
+            </el-table-column>
+            <el-table-column prop="quantity" label="数量" width="80" />
+            <el-table-column label="小计" width="100">
+              <template #default="{ row }">¥{{ lineAmount(row).toFixed(2) }}</template>
+            </el-table-column>
+            <el-table-column label="状态" width="120">
+              <template #default="{ row }">
+                <el-tag :type="row.valid ? 'success' : 'danger'" round effect="light">
+                  {{ row.valid ? '有效' : row.invalidReason }}
+                </el-tag>
+              </template>
+            </el-table-column>
+          </el-table>
+          <el-empty v-if="!loading && !rows.length" description="购物车是空的，去首页逛逛吧" />
+        </el-card>
+      </el-col>
+      <el-col :xs="24" :lg="8">
+        <el-card class="settle-card" shadow="never">
+          <template #header>结算信息</template>
+          <div class="summary-row"><span>商品金额</span><span>¥{{ goodsAmount.toFixed(2) }}</span></div>
+          <div v-if="couponPreview" class="summary-row discount">
+            <span>优惠券</span><span>-¥{{ couponPreview.discountAmount }}</span>
+          </div>
+          <div class="summary-row hint-row" v-if="fullReductionRules.length">
+            <span>活动</span>
+            <span class="tags">
+              <el-tag v-for="r in fullReductionRules" :key="r.id" size="small" type="danger" effect="light" round>
+                {{ r.title }}
+              </el-tag>
+            </span>
+          </div>
+          <div class="summary-row"><span>运费</span><span>{{ shippingHint }}</span></div>
+          <el-divider />
+          <div class="summary-row total"><span>预估应付</span><span class="pay">¥{{ estimatedPay.toFixed(2) }}</span></div>
+
+          <el-select v-model="addressId" placeholder="收货地址" style="width:100%;margin-bottom:10px" clearable>
+            <el-option v-for="a in addresses" :key="a.id" :label="a.receiverName + ' ' + a.detail" :value="a.id" />
+          </el-select>
+          <el-select
+            v-model="coupon"
+            placeholder="选择我的优惠券"
+            style="width:100%;margin-bottom:10px"
+            clearable
+            filterable
+            @change="previewCoupon"
+          >
+            <el-option
+              v-for="c in usableCoupons"
+              :key="c.code"
+              :label="`${c.title} · 减¥${c.discountAmount}（满${c.minAmount}）`"
+              :value="c.code"
+            />
+          </el-select>
+          <el-input v-model="couponManual" placeholder="或输入券码" style="margin-bottom:10px" @blur="syncManualCoupon" />
+          <el-input v-model="remark" placeholder="订单备注（选填）" style="margin-bottom:10px" />
+          <div class="points-row">
+            <span>使用积分</span>
+            <el-input-number v-model="pointsToUse" :min="0" :step="100" controls-position="right" size="small" />
+          </div>
+          <el-input v-model="invoiceTitle" placeholder="发票抬头（选填）" style="margin-bottom:8px" />
+          <el-input v-model="invoiceTaxNo" placeholder="税号（选填）" style="margin-bottom:12px" />
+          <el-button
+            type="primary"
+            size="large"
+            style="width:100%"
+            :disabled="!rows.length || rows.some((r) => !r.valid)"
+            @click="checkout"
+          >
+            结算下单
+          </el-button>
+        </el-card>
+      </el-col>
+    </el-row>
   </div>
 </template>
 
 <script setup>
-import { onMounted, ref } from 'vue'
+import { computed, onMounted, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import http, { newIdempotentKey } from '../api'
@@ -53,17 +98,49 @@ const rows = ref([])
 const addresses = ref([])
 const addressId = ref(null)
 const coupon = ref('')
+const couponManual = ref('')
 const remark = ref('')
 const pointsToUse = ref(0)
 const invoiceTitle = ref('')
 const invoiceTaxNo = ref('')
+const myCoupons = ref([])
+const couponPreview = ref(null)
+const fullReductionRules = ref([])
+
+const FREE_SHIP = 99
+
+const validRows = computed(() => rows.value.filter((r) => r.valid))
+const goodsAmount = computed(() =>
+  validRows.value.reduce((sum, r) => sum + lineAmount(r), 0)
+)
+const shippingHint = computed(() =>
+  goodsAmount.value >= FREE_SHIP ? '满99包邮 · ¥0' : `未满99 · 以订单为准`
+)
+const estimatedPay = computed(() => {
+  const discount = Number(couponPreview.value?.discountAmount || 0)
+  return Math.max(0, goodsAmount.value - discount)
+})
+const usableCoupons = computed(() =>
+  myCoupons.value.filter((c) => c.claimStatus !== 'USED')
+)
 
 onMounted(async () => {
-  if (!localStorage.getItem('token')) { router.push('/login'); return }
+  if (!localStorage.getItem('token')) {
+    router.push('/login')
+    return
+  }
   loading.value = true
   try {
-    rows.value = await http.get('/trade/cart/details')
-    addresses.value = await http.get('/users/addresses')
+    const [cart, addr, mine, rules] = await Promise.all([
+      http.get('/trade/cart/details'),
+      http.get('/users/addresses'),
+      http.get('/promotions/coupons/mine/detail').catch(() => []),
+      http.get('/promotions/full-reduction/rules').catch(() => [])
+    ])
+    rows.value = cart
+    addresses.value = addr
+    myCoupons.value = mine || []
+    fullReductionRules.value = rules || []
     const def = addresses.value.find((a) => a.isDefault === 1)
     if (def) addressId.value = def.id
     else if (!addresses.value.length) ElMessage.warning('请先添加收货地址')
@@ -73,6 +150,35 @@ onMounted(async () => {
     loading.value = false
   }
 })
+
+watch(goodsAmount, () => {
+  if (coupon.value) previewCoupon()
+})
+
+function lineAmount(row) {
+  return Number(row.price || 0) * Number(row.quantity || 0)
+}
+
+function syncManualCoupon() {
+  if (couponManual.value) {
+    coupon.value = couponManual.value.trim()
+    previewCoupon()
+  }
+}
+
+async function previewCoupon() {
+  couponPreview.value = null
+  if (!coupon.value || goodsAmount.value <= 0) return
+  try {
+    couponPreview.value = await http.post('/promotions/coupons/apply', {
+      code: coupon.value,
+      orderAmount: goodsAmount.value
+    })
+  } catch (e) {
+    ElMessage.warning(e.message || '该券不可用')
+    coupon.value = ''
+  }
+}
 
 async function checkout() {
   try {
@@ -93,3 +199,41 @@ async function checkout() {
   }
 }
 </script>
+
+<style scoped>
+.settle-card {
+  position: sticky;
+  top: calc(var(--hc-header-h) + 12px);
+}
+.summary-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 8px;
+  margin-bottom: 8px;
+  font-size: 14px;
+}
+.summary-row.discount {
+  color: #dc2626;
+}
+.summary-row.total {
+  font-weight: 700;
+  font-size: 16px;
+}
+.pay {
+  color: #dc2626;
+}
+.hint-row .tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  justify-content: flex-end;
+}
+.points-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 10px;
+  font-size: 14px;
+}
+</style>

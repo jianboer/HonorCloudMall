@@ -32,6 +32,7 @@
           <el-button v-if="row.status === 'SHIPPED'" size="small" type="success" @click="confirm(row.id)">确认收货</el-button>
           <el-button v-if="row.trackingNo" size="small" @click="logistics(row.id)">物流</el-button>
           <el-button v-if="canAftersale(row)" size="small" @click="afterSale(row)">售后</el-button>
+          <el-button v-if="row.status === 'COMPLETED'" size="small" type="primary" link @click="goReview(row)">评价</el-button>
         </template>
       </el-table-column>
     </el-table>
@@ -124,6 +125,24 @@ async function afterSale(row) {
     ElMessage.success('售后申请已提交')
   } catch (e) {
     if (e !== 'cancel') ElMessage.error(e.message || '提交失败')
+  }
+}
+
+async function goReview(row) {
+  try {
+    const detail = await http.get(`/trade/orders/${row.id}`)
+    const skuId = detail.items?.[0]?.skuId
+    if (skuId) {
+      const sku = await http.get(`/products/skus/${skuId}`)
+      if (sku?.productId) {
+        router.push(`/products/${sku.productId}`)
+        ElMessage.info('请在页面下方填写商品评价')
+        return
+      }
+    }
+    router.push(`/orders/${row.id}`)
+  } catch {
+    router.push(`/orders/${row.id}`)
   }
 }
 </script>

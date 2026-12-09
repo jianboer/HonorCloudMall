@@ -8,7 +8,12 @@
         <h1 class="title">{{ detail.name }}</h1>
         <p class="sub">{{ detail.subtitle }}</p>
         <p class="meta">销量 {{ detail.salesCount ?? 0 }}</p>
+        <p v-if="detail.shopId" class="meta shop-link">
+          店铺：
+          <el-link type="primary" @click="router.push(`/shops/${detail.shopId}`)">进店逛逛</el-link>
+        </p>
         <el-button round @click="toggleFavorite">♥ 收藏商品</el-button>
+        <el-button round :type="inCompare ? 'warning' : 'default'" @click="addCompare">⇄ {{ inCompare ? '已在对比' : '加入对比' }}</el-button>
         <el-divider />
         <h3 class="section">选择规格</h3>
         <div v-if="detail.skus?.length" class="sku-pick">
@@ -56,14 +61,33 @@
         <el-button type="primary" :disabled="!addressId" @click="buyNow">提交订单</el-button>
       </template>
     </el-dialog>
+
+    <el-divider v-if="alsoLike.length" />
+    <section v-if="alsoLike.length" class="also-like">
+      <h3 class="section">猜你喜欢</h3>
+      <el-row :gutter="12">
+        <el-col v-for="p in alsoLike" :key="p.id" :xs="12" :sm="8" :md="6">
+          <ProductCard
+            :cover-url="p.coverUrl"
+            :name="p.name"
+            :subtitle="p.subtitle"
+            :price="p.minPrice"
+            :sales="p.salesCount"
+            @click="router.push(`/products/${p.id}`)"
+          />
+        </el-col>
+      </el-row>
+    </section>
   </el-card>
 </template>
 
 <script setup>
-import { onMounted, reactive, ref } from 'vue'
+import { computed, onMounted, reactive, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import http, { newIdempotentKey } from '../api'
+import ProductCard from '../components/ProductCard.vue'
+import { getCompareIds, isInCompare, toggleCompare } from '../utils/compare'
 
 const route = useRoute()
 const router = useRouter()
@@ -77,6 +101,13 @@ const qty = ref(1)
 const buyVisible = ref(false)
 const addresses = ref([])
 const addressId = ref(null)
+const alsoLike = ref([])
+const compareTick = ref(0)
+
+const inCompare = computed(() => {
+  compareTick.value
+  return detail.value ? isInCompare(detail.value.id) : false
+})
 
 onMounted(load)
 
@@ -104,6 +135,7 @@ async function load() {
     pickedSkuId.value = detail.value.skus?.[0]?.id ?? null
     reviews.value = await http.get(`/products/${route.params.id}/reviews`)
     await loadStocks(detail.value.skus)
+    await loadAlsoLike()
   } catch (e) {
     ElMessage.error(e.message)
   } finally {
@@ -159,6 +191,34 @@ async function submitReview() {
   reviews.value = await http.get(`/products/${route.params.id}/reviews`)
   review.content = ''
   review.imageUrls = ''
+}
+
+async function loadAlsoLike() {
+  alsoLike.value = []
+  const cat = detail.value?.categoryId
+  try {
+    if (cat) {
+      const page = await http.get('/products', {
+        params: { page: 1, size: 8, categoryId: cat, sort: 'sales' }
+      })
+      alsoLike.value = (page.records || []).filter((p) => p.id !== detail.value.id).slice(0, 4)
+    }
+    if (!alsoLike.value.length) {
+      const rec = await http.get('/home/recommend-products', { params: { size: 4 } })
+      alsoLike.value = (rec || []).filter((p) => p.id !== detail.value.id).slice(0, 4)
+    }
+  } catch { /* ignore */ }
+}
+
+function addCompare() {
+  const r = toggleCompare(detail.value.id)
+  compareTick.value++
+  if (r === 'full') {
+    ElMessage.warning('对比栏已满（最多 4 款）')
+    return
+  }
+  if (r === 'added') ElMessage.success('已加入对比栏')
+  else ElMessage.info('已移出对比栏')
 }
 </script>
 
@@ -266,5 +326,13 @@ async function submitReview() {
 .hint {
   color: var(--hc-muted);
   font-size: 13px;
+}
+
+.shop-link {
+  margin-top: -8px;
+}
+
+.also-like {
+  margin-top: 8px;
 }
 </style>

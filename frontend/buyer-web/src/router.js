@@ -24,6 +24,10 @@ import BrandDetail from './views/BrandDetail.vue'
 import SubjectDetail from './views/SubjectDetail.vue'
 import BrandFollows from './views/BrandFollows.vue'
 import ShopFollows from './views/ShopFollows.vue'
+import SearchResults from './views/SearchResults.vue'
+import ShopHome from './views/ShopHome.vue'
+import Compare from './views/Compare.vue'
+import CustomerService from './views/CustomerService.vue'
 
 const router = createRouter({
   history: createWebHistory(),
@@ -31,6 +35,10 @@ const router = createRouter({
     { path: '/', component: Home },
     { path: '/categories', component: Categories },
     { path: '/shops', component: Shops },
+    { path: '/shops/:id', component: ShopHome },
+    { path: '/search', component: SearchResults },
+    { path: '/compare', component: Compare },
+    { path: '/service', component: CustomerService },
     { path: '/login', component: Login },
     { path: '/products/:id', component: ProductDetail },
     { path: '/cart', component: Cart },

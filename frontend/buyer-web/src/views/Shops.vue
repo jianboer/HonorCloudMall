@@ -68,7 +68,7 @@ async function load() {
 }
 
 function enter(shopId) {
-  router.push({ path: '/categories', query: { shopId } })
+  router.push(`/shops/${shopId}`)
 }
 
 async function toggleFollow(shopId) {

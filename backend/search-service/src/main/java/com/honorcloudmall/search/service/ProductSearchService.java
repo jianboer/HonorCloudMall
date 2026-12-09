@@ -56,6 +56,9 @@ public class ProductSearchService {
       String keyword,
       Long brandId,
       Long categoryId,
+      Long shopId,
+      java.math.BigDecimal minPrice,
+      java.math.BigDecimal maxPrice,
       Integer sort,
       int page,
       int size) {
@@ -70,6 +73,15 @@ public class ProductSearchService {
     }
     if (categoryId != null) {
       qw.eq(SearchProductIndex::getCategoryId, categoryId);
+    }
+    if (shopId != null) {
+      qw.eq(SearchProductIndex::getShopId, shopId);
+    }
+    if (minPrice != null) {
+      qw.ge(SearchProductIndex::getMinPrice, minPrice);
+    }
+    if (maxPrice != null) {
+      qw.le(SearchProductIndex::getMinPrice, maxPrice);
     }
     int sortMode = sort == null ? 0 : sort;
     switch (sortMode) {

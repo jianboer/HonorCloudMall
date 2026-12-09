@@ -81,6 +81,8 @@ const links = [
   { path: '/wallet', label: '钱包', icon: '￥' },
   { path: '/brand-follows', label: '品牌关注', icon: '牌' },
   { path: '/shop-follows', label: '店铺关注', icon: '店' },
+  { path: '/compare', label: '商品对比', icon: '比' },
+  { path: '/service', label: '客户服务', icon: '服' },
   { path: '/notifications', label: '消息', icon: '✉' }
 ]
 

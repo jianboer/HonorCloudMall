@@ -12,6 +12,25 @@
       </div>
     </section>
 
+    <el-card v-if="seckillOngoing.length" class="seckill-strip" shadow="never">
+      <div class="seckill-head">
+        <span class="seckill-title">限时秒杀</span>
+        <el-button link type="danger" @click="$router.push('/seckill')">更多秒杀 →</el-button>
+      </div>
+      <div class="seckill-row">
+      <div
+        v-for="s in seckillOngoing.slice(0, 4)"
+        :key="s.id"
+        class="seckill-item"
+        @click="$router.push('/seckill')"
+      >
+        <div class="seckill-thumb">{{ (s.title || '秒').slice(0, 1) }}</div>
+        <p>{{ s.title }}</p>
+        <span class="price">¥{{ s.seckillPrice }}</span>
+      </div>
+      </div>
+    </el-card>
+
     <el-carousel v-if="banners.length" height="280px" class="banner" indicator-position="outside">
       <el-carousel-item v-for="b in banners" :key="b.id">
         <div class="banner-slide">
@@ -191,9 +210,10 @@ const recommendBrands = ref([])
 const hotProducts = ref([])
 const newProducts = ref([])
 const subjects = ref([])
+const seckillOngoing = ref([])
 
 onMounted(async () => {
-  await Promise.all([loadHomeContent(), loadProducts(), loadNav(), loadHot(), loadPromos()])
+  await Promise.all([loadHomeContent(), loadProducts(), loadNav(), loadHot(), loadPromos(), loadSeckill()])
   if (localStorage.getItem('token')) loadSearchHistory()
 })
 
@@ -223,6 +243,14 @@ async function loadPromos() {
   try {
     fullReductionRules.value = await http.get('/promotions/full-reduction/rules')
   } catch { /* ignore */ }
+}
+
+async function loadSeckill() {
+  try {
+    seckillOngoing.value = await http.get('/promotions/seckill/ongoing')
+  } catch {
+    seckillOngoing.value = []
+  }
 }
 
 async function loadBanners() {
@@ -259,13 +287,16 @@ async function loadProducts() {
 }
 
 async function search() {
+  if (keyword.value?.trim()) {
+    router.push({ path: '/search', query: { q: keyword.value.trim() } })
+    return
+  }
   await loadProducts()
   if (localStorage.getItem('token')) loadSearchHistory()
 }
 
 function searchKw(kw) {
-  keyword.value = kw
-  search()
+  router.push({ path: '/search', query: { q: kw } })
 }
 
 function goNav(path) {
@@ -291,6 +322,52 @@ function mapSearchRow(row) {
 <style scoped>
 .home {
   padding-bottom: 24px;
+}
+
+.seckill-strip {
+  margin-bottom: 20px;
+}
+.seckill-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 12px;
+}
+.seckill-title {
+  font-weight: 700;
+  color: #dc2626;
+}
+.seckill-row {
+  display: flex;
+  gap: 12px;
+  overflow-x: auto;
+}
+.seckill-item {
+  flex: 0 0 140px;
+  text-align: center;
+  cursor: pointer;
+}
+.seckill-thumb {
+  width: 72px;
+  height: 72px;
+  margin: 0 auto 6px;
+  border-radius: 12px;
+  background: linear-gradient(135deg, #fef2f2, #fee2e2);
+  color: #dc2626;
+  font-weight: 800;
+  font-size: 24px;
+  display: grid;
+  place-items: center;
+}
+.seckill-item p {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.3;
+}
+.seckill-item .price {
+  color: #dc2626;
+  font-weight: 700;
+  font-size: 14px;
 }
 
 .brand-strip {

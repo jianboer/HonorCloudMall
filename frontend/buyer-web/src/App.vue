@@ -22,6 +22,8 @@
           <el-menu-item index="/orders">订单</el-menu-item>
           <el-menu-item index="/seckill">秒杀</el-menu-item>
           <el-menu-item index="/coupons">领券</el-menu-item>
+          <el-menu-item index="/compare">对比</el-menu-item>
+          <el-menu-item index="/service">客服</el-menu-item>
           <el-sub-menu index="more">
             <template #title>更多</template>
             <el-menu-item index="/member">会员</el-menu-item>
@@ -55,6 +57,7 @@
     <el-footer class="footer" height="auto">
       <span>HonorCloudMall · 微服务商城课设演示</span>
     </el-footer>
+    <button type="button" class="fab-service" title="客户服务" @click="router.push('/service')">客服</button>
   </el-container>
 </template>
 
@@ -179,5 +182,24 @@ function logout() {
   color: var(--hc-muted);
   font-size: 13px;
   background: transparent;
+}
+
+.fab-service {
+  position: fixed;
+  right: 20px;
+  bottom: 24px;
+  z-index: 200;
+  border: none;
+  cursor: pointer;
+  padding: 12px 16px;
+  border-radius: 999px;
+  background: linear-gradient(135deg, #2563eb, #7c3aed);
+  color: #fff;
+  font-weight: 700;
+  font-size: 14px;
+  box-shadow: 0 8px 28px rgba(37, 99, 235, 0.35);
+}
+.fab-service:hover {
+  filter: brightness(1.05);
 }
 </style>
