@@ -65,8 +65,9 @@
       <el-tab-pane label="AI 导购" name="ai">
         <el-input v-model="aiQuery" type="textarea" placeholder="例：2000以内、拍照好、能打游戏的" />
         <el-button type="primary" style="margin-top:8px" @click="askAi">智能推荐</el-button>
-        <p v-if="aiMeta" class="hint">{{ aiMeta }}（模式：{{ aiMode }}）</p>
-        <el-row :gutter="12" style="margin-top:12px">
+        <p v-if="aiMeta" class="hint">{{ aiMeta }}<span v-if="aiMode">（模式：{{ aiMode }}）</span></p>
+        <el-empty v-if="aiSearched && !aiRecs.length" description="暂无匹配商品" />
+        <el-row v-else-if="aiRecs.length" :gutter="12" style="margin-top:12px">
           <el-col v-for="p in aiRecs" :key="p.id" :xs="12" :sm="8">
             <ProductCard :cover-url="p.coverUrl" :name="p.name" :subtitle="p.subtitle" :price="p.minPrice" @click="router.push(`/products/${p.id}`)" />
           </el-col>
@@ -116,6 +117,7 @@ const aiQuery = ref('')
 const aiRecs = ref([])
 const aiMeta = ref('')
 const aiMode = ref('')
+const aiSearched = ref(false)
 const growth = ref(null)
 
 onMounted(async () => {
@@ -188,7 +190,12 @@ async function addBundleToCart(b) {
 }
 
 async function askAi() {
-  const res = await http.post('/search/assistant/ask', { query: aiQuery.value })
+  if (!aiQuery.value?.trim()) {
+    ElMessage.warning('请先描述您的需求')
+    return
+  }
+  aiSearched.value = true
+  const res = await http.post('/search/assistant/ask', { query: aiQuery.value.trim() })
   aiRecs.value = res.recommendations || []
   aiMeta.value = res.explanation
   aiMode.value = res.mode
