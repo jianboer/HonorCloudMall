@@ -25,9 +25,21 @@ public interface PromotionClient {
   @PostMapping("/api/promotions/seckill/internal/consume")
   ApiResponse<SeckillOrderContext> consumeSeckill(@RequestBody Map<String, Object> body);
 
+  @PostMapping("/api/promotions/seckill/internal/prepare")
+  ApiResponse<SeckillOrderContext> prepareSeckill(@RequestBody Map<String, Object> body);
+
+  @PostMapping("/api/promotions/seckill/internal/rollback")
+  ApiResponse<Void> rollbackSeckill(@RequestBody Map<String, Object> body);
+
   @PostMapping("/api/promotions/group-buy/internal/consume")
   ApiResponse<GroupBuyOrderContext> consumeGroupBuy(@RequestBody Map<String, Object> body);
 
   @PostMapping("/api/promotions/flash/internal/consume")
   ApiResponse<FlashOrderContext> consumeFlash(@RequestBody Map<String, Object> body);
+
+  @PostMapping("/api/promotions/flash/internal/prepare")
+  ApiResponse<FlashOrderContext> prepareFlash(@RequestBody Map<String, Object> body);
+
+  @PostMapping("/api/promotions/flash/internal/rollback")
+  ApiResponse<Void> rollbackFlash(@RequestBody Map<String, Object> body);
 }

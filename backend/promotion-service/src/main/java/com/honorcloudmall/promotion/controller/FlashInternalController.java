@@ -23,4 +23,15 @@ public class FlashInternalController {
   public ApiResponse<FlashOrderContext> consume(@Valid @RequestBody FlashConsumeRequest request) {
     return ApiResponse.ok(flashPromotionService.consumeClaim(request.userId(), request.flashItemId()));
   }
+
+  @PostMapping("/prepare")
+  public ApiResponse<FlashOrderContext> prepare(@Valid @RequestBody FlashConsumeRequest request) {
+    return ApiResponse.ok(flashPromotionService.previewClaim(request.userId(), request.flashItemId()));
+  }
+
+  @PostMapping("/rollback")
+  public ApiResponse<Void> rollback(@Valid @RequestBody FlashConsumeRequest request) {
+    flashPromotionService.rollbackConsume(request.userId(), request.flashItemId());
+    return ApiResponse.ok();
+  }
 }

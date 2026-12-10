@@ -89,6 +89,43 @@ public class SeckillService {
     }
   }
 
+  public SeckillOrderContext previewClaim(Long userId, Long activityId) {
+    if (userId == null || activityId == null) {
+      throw new BusinessException(ErrorCodes.BAD_REQUEST, "参数无效");
+    }
+    String claimKey = claimedKey(activityId, userId);
+    if (!Boolean.TRUE.equals(redis.hasKey(claimKey))) {
+      throw new BusinessException(ErrorCodes.CONFLICT, "无秒杀抢购资格，请先抢购");
+    }
+    SeckillActivity activity = requireOngoing(activityId);
+    return new SeckillOrderContext(
+        activity.getId(), activity.getSkuId(), activity.getTitle(), activity.getSeckillPrice());
+  }
+
+  public void rollbackConsume(Long userId, Long activityId) {
+    if (userId == null || activityId == null) {
+      return;
+    }
+    SeckillActivity activity = seckillMapper.selectById(activityId);
+    if (activity == null) {
+      return;
+    }
+    int sold = activity.getSoldCount() != null ? activity.getSoldCount() : 0;
+    if (sold > 0) {
+      activity.setSoldCount(sold - 1);
+      seckillMapper.updateById(activity);
+    }
+    redis.opsForValue().increment(STOCK_KEY + activityId);
+    Duration ttl = Duration.ofMinutes(30);
+    if (activity.getEndTime() != null) {
+      ttl = Duration.between(LocalDateTime.now(), activity.getEndTime());
+      if (ttl.isNegative() || ttl.isZero()) {
+        ttl = Duration.ofMinutes(30);
+      }
+    }
+    redis.opsForValue().set(claimedKey(activityId, userId), "1", ttl);
+  }
+
   public SeckillOrderContext consumeClaim(Long userId, Long activityId) {
     if (userId == null || activityId == null) {
       throw new BusinessException(ErrorCodes.BAD_REQUEST, "参数无效");

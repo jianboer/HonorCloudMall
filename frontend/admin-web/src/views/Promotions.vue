@@ -123,13 +123,13 @@ const flash = reactive({
   title: '周末限时购',
   startTime: times.start,
   endTime: times.end,
-  skuId: 1,
+  skuId: 101,
   productId: 1,
   flashPrice: 49.9,
   stockLimit: 100
 })
 const seckill = reactive({
-  skuId: 1,
+  skuId: 101,
   title: '限时秒杀',
   seckillPrice: 9.9,
   stockLimit: 50,

@@ -491,16 +491,19 @@ public class TradeOrderService {
       }
       throw new BusinessException(ErrorCodes.CONFLICT, "请勿重复提交秒杀订单");
     }
-    Map<String, Object> consumeBody = new HashMap<>();
-    consumeBody.put("userId", userId);
-    consumeBody.put("activityId", request.seckillActivityId());
-    SeckillOrderContext ctx =
-        unwrap(promotionClient.consumeSeckill(consumeBody), "秒杀资格无效或已过期");
-    RemoteSku sku = unwrap(productClient.getSku(ctx.getSkuId()), "商品服务不可用");
-    RemoteStock stock = unwrap(inventoryClient.getStock(ctx.getSkuId()), "库存服务不可用");
+    Map<String, Object> promoBody = new HashMap<>();
+    promoBody.put("userId", userId);
+    promoBody.put("activityId", request.seckillActivityId());
+    SeckillOrderContext preview =
+        unwrap(promotionClient.prepareSeckill(promoBody), "秒杀资格无效或已过期");
+    RemoteSku sku = unwrap(productClient.getSku(preview.getSkuId()), "SKU 不存在");
+    RemoteStock stock = unwrap(inventoryClient.getStock(preview.getSkuId()), "库存服务不可用");
     if (stock.getAvailable() < 1) {
       throw new BusinessException(ErrorCodes.CONFLICT, "商品库存不足");
     }
+    SeckillOrderContext ctx =
+        unwrap(promotionClient.consumeSeckill(promoBody), "秒杀核销失败");
+    try {
     RemoteProductDetail product = unwrap(productClient.getProduct(sku.getProductId()), "商品信息不可用");
     BigDecimal linePrice = ctx.getSeckillPrice();
     BigDecimal pay = linePrice;
@@ -544,6 +547,17 @@ public class TradeOrderService {
     idempotentService.storeResult(idemScope, idempotentKey, String.valueOf(order.getId()), idemTtl);
     notifyUser(userId, "秒杀订单已创建", "订单 " + order.getOrderNo() + " 请在 30 分钟内完成支付");
     return result;
+    } catch (Exception ex) {
+      try {
+        promotionClient.rollbackSeckill(promoBody);
+      } catch (Exception ignored) {
+        // best-effort restore seckill claim
+      }
+      if (ex instanceof BusinessException be) {
+        throw be;
+      }
+      throw new BusinessException(ErrorCodes.INTERNAL, ex.getMessage());
+    }
   }
 
   @Transactional
@@ -564,16 +578,19 @@ public class TradeOrderService {
       }
       throw new BusinessException(ErrorCodes.CONFLICT, "请勿重复提交限时购订单");
     }
-    Map<String, Object> consumeBody = new HashMap<>();
-    consumeBody.put("userId", userId);
-    consumeBody.put("flashItemId", request.flashItemId());
-    FlashOrderContext ctx =
-        unwrap(promotionClient.consumeFlash(consumeBody), "限时购资格无效或已过期");
-    RemoteSku sku = unwrap(productClient.getSku(ctx.getSkuId()), "商品服务不可用");
-    RemoteStock stock = unwrap(inventoryClient.getStock(ctx.getSkuId()), "库存服务不可用");
+    Map<String, Object> promoBody = new HashMap<>();
+    promoBody.put("userId", userId);
+    promoBody.put("flashItemId", request.flashItemId());
+    FlashOrderContext preview =
+        unwrap(promotionClient.prepareFlash(promoBody), "限时购资格无效或已过期");
+    RemoteSku sku = unwrap(productClient.getSku(preview.getSkuId()), "SKU 不存在");
+    RemoteStock stock = unwrap(inventoryClient.getStock(preview.getSkuId()), "库存服务不可用");
     if (stock.getAvailable() < 1) {
       throw new BusinessException(ErrorCodes.CONFLICT, "商品库存不足");
     }
+    FlashOrderContext ctx =
+        unwrap(promotionClient.consumeFlash(promoBody), "限时购核销失败");
+    try {
     RemoteProductDetail product = unwrap(productClient.getProduct(sku.getProductId()), "商品信息不可用");
     BigDecimal linePrice = ctx.getFlashPrice();
     BigDecimal shippingFee = linePrice.compareTo(FREE_SHIPPING_THRESHOLD) >= 0
@@ -617,6 +634,17 @@ public class TradeOrderService {
     idempotentService.storeResult(idemScope, idempotentKey, String.valueOf(order.getId()), idemTtl);
     notifyUser(userId, "限时购订单已创建", "订单 " + order.getOrderNo() + " 请在 30 分钟内完成支付");
     return result;
+    } catch (Exception ex) {
+      try {
+        promotionClient.rollbackFlash(promoBody);
+      } catch (Exception ignored) {
+        // best-effort restore flash claim
+      }
+      if (ex instanceof BusinessException be) {
+        throw be;
+      }
+      throw new BusinessException(ErrorCodes.INTERNAL, ex.getMessage());
+    }
   }
 
   @Transactional

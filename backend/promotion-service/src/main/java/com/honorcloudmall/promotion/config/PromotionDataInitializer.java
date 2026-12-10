@@ -6,11 +6,14 @@ import com.honorcloudmall.promotion.domain.FullReductionRule;
 import com.honorcloudmall.promotion.domain.FlashPromotion;
 import com.honorcloudmall.promotion.domain.FlashPromotionItem;
 import com.honorcloudmall.promotion.domain.GroupBuyActivity;
+import com.honorcloudmall.promotion.domain.SeckillActivity;
 import com.honorcloudmall.promotion.mapper.CouponMapper;
 import com.honorcloudmall.promotion.mapper.FlashPromotionItemMapper;
 import com.honorcloudmall.promotion.mapper.FlashPromotionMapper;
 import com.honorcloudmall.promotion.mapper.FullReductionRuleMapper;
 import com.honorcloudmall.promotion.mapper.GroupBuyActivityMapper;
+import com.honorcloudmall.promotion.mapper.SeckillActivityMapper;
+import java.util.List;
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import org.springframework.boot.CommandLineRunner;
@@ -23,18 +26,25 @@ public class PromotionDataInitializer implements CommandLineRunner {
   private final GroupBuyActivityMapper groupBuyActivityMapper;
   private final FlashPromotionMapper flashPromotionMapper;
   private final FlashPromotionItemMapper flashPromotionItemMapper;
+  private final SeckillActivityMapper seckillActivityMapper;
+
+  /** 商品 1 的演示 SKU：8G+128G 星空灰 */
+  private static final long DEMO_SKU_ID = 101L;
+  private static final long DEMO_PRODUCT_ID = 1L;
 
   public PromotionDataInitializer(
       CouponMapper couponMapper,
       FullReductionRuleMapper fullReductionRuleMapper,
       GroupBuyActivityMapper groupBuyActivityMapper,
       FlashPromotionMapper flashPromotionMapper,
-      FlashPromotionItemMapper flashPromotionItemMapper) {
+      FlashPromotionItemMapper flashPromotionItemMapper,
+      SeckillActivityMapper seckillActivityMapper) {
     this.couponMapper = couponMapper;
     this.fullReductionRuleMapper = fullReductionRuleMapper;
     this.groupBuyActivityMapper = groupBuyActivityMapper;
     this.flashPromotionMapper = flashPromotionMapper;
     this.flashPromotionItemMapper = flashPromotionItemMapper;
+    this.seckillActivityMapper = seckillActivityMapper;
   }
 
   @Override
@@ -44,6 +54,7 @@ public class PromotionDataInitializer implements CommandLineRunner {
     seedFullReduction("满200减30", "200", "30");
     seedGroupBuy();
     seedFlash();
+    repairDemoSkuIds();
   }
 
   private void seed(String code, String title, String discount, String min, String category) {
@@ -83,7 +94,7 @@ public class PromotionDataInitializer implements CommandLineRunner {
     }
     GroupBuyActivity g = new GroupBuyActivity();
     g.setProductId(1L);
-    g.setSkuId(1L);
+    g.setSkuId(DEMO_SKU_ID);
     g.setTitle("2人拼团体验装");
     g.setGroupPrice(new BigDecimal("79.00"));
     g.setOriginalPrice(new BigDecimal("99.00"));
@@ -109,11 +120,35 @@ public class PromotionDataInitializer implements CommandLineRunner {
     flashPromotionMapper.insert(promo);
     FlashPromotionItem item = new FlashPromotionItem();
     item.setPromotionId(promo.getId());
-    item.setSkuId(1L);
-    item.setProductId(1L);
+    item.setSkuId(DEMO_SKU_ID);
+    item.setProductId(DEMO_PRODUCT_ID);
     item.setFlashPrice(new BigDecimal("59.00"));
     item.setStockLimit(50);
     item.setSoldCount(0);
     flashPromotionItemMapper.insert(item);
+  }
+
+  private void repairDemoSkuIds() {
+    List<FlashPromotionItem> badFlash = flashPromotionItemMapper.selectList(
+        new LambdaQueryWrapper<FlashPromotionItem>().eq(FlashPromotionItem::getSkuId, 1L));
+    for (FlashPromotionItem row : badFlash) {
+      row.setSkuId(DEMO_SKU_ID);
+      if (row.getProductId() == null || row.getProductId() == 1L) {
+        row.setProductId(DEMO_PRODUCT_ID);
+      }
+      flashPromotionItemMapper.updateById(row);
+    }
+    List<SeckillActivity> badSeckill = seckillActivityMapper.selectList(
+        new LambdaQueryWrapper<SeckillActivity>().eq(SeckillActivity::getSkuId, 1L));
+    for (SeckillActivity row : badSeckill) {
+      row.setSkuId(DEMO_SKU_ID);
+      seckillActivityMapper.updateById(row);
+    }
+    List<GroupBuyActivity> badGroup = groupBuyActivityMapper.selectList(
+        new LambdaQueryWrapper<GroupBuyActivity>().eq(GroupBuyActivity::getSkuId, 1L));
+    for (GroupBuyActivity row : badGroup) {
+      row.setSkuId(DEMO_SKU_ID);
+      groupBuyActivityMapper.updateById(row);
+    }
   }
 }

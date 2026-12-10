@@ -120,6 +120,45 @@ public class FlashPromotionService {
     }
   }
 
+  /** 下单前预览：校验资格与活动，不扣减限时购库存 */
+  public FlashOrderContext previewClaim(Long userId, Long flashItemId) {
+    if (userId == null || flashItemId == null) {
+      throw new BusinessException(ErrorCodes.BAD_REQUEST, "参数无效");
+    }
+    String claimKey = claimedKey(flashItemId, userId);
+    if (!Boolean.TRUE.equals(redis.hasKey(claimKey))) {
+      throw new BusinessException(ErrorCodes.CONFLICT, "无限时购资格，请先抢购");
+    }
+    ItemBundle bundle = requireOngoingItem(flashItemId);
+    return toContext(bundle.promo(), bundle.item());
+  }
+
+  /** 下单失败时回滚核销：恢复资格并递减 sold_count */
+  @Transactional
+  public void rollbackConsume(Long userId, Long flashItemId) {
+    if (userId == null || flashItemId == null) {
+      return;
+    }
+    FlashPromotionItem item = itemMapper.selectById(flashItemId);
+    if (item == null) {
+      return;
+    }
+    int sold = item.getSoldCount() != null ? item.getSoldCount() : 0;
+    if (sold > 0) {
+      item.setSoldCount(sold - 1);
+      itemMapper.updateById(item);
+    }
+    FlashPromotion promo = promotionMapper.selectById(item.getPromotionId());
+    Duration ttl = Duration.ofMinutes(30);
+    if (promo != null && promo.getEndTime() != null) {
+      ttl = Duration.between(LocalDateTime.now(), promo.getEndTime());
+      if (ttl.isNegative() || ttl.isZero()) {
+        ttl = Duration.ofMinutes(30);
+      }
+    }
+    redis.opsForValue().set(claimedKey(flashItemId, userId), "1", ttl);
+  }
+
   @Transactional
   public FlashOrderContext consumeClaim(Long userId, Long flashItemId) {
     if (userId == null || flashItemId == null) {
@@ -148,17 +187,25 @@ public class FlashPromotionService {
       itemMapper.updateById(item);
       redis.delete(claimKey);
       FlashPromotion promo = promotionMapper.selectById(item.getPromotionId());
-      String title = promo != null ? promo.getTitle() : "限时购";
-      return new FlashOrderContext(
-          item.getId(),
-          item.getPromotionId(),
-          item.getSkuId(),
-          item.getProductId(),
-          title,
-          item.getFlashPrice());
+      return toContext(promo, item);
     } finally {
       redisLockService.unlock(LOCK_KEY + flashItemId, lockToken);
     }
+  }
+
+  private static FlashOrderContext toContext(FlashPromotion promo, FlashPromotionItem item) {
+    String title = promo != null ? promo.getTitle() : "限时购";
+    Long productId = item.getProductId();
+    if (productId == null && item.getSkuId() != null && item.getSkuId() >= 100) {
+      productId = item.getSkuId() / 100;
+    }
+    return new FlashOrderContext(
+        item.getId(),
+        item.getPromotionId(),
+        item.getSkuId(),
+        productId,
+        title,
+        item.getFlashPrice());
   }
 
   private ItemBundle requireOngoingItem(Long flashItemId) {

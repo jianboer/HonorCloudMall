@@ -34,12 +34,32 @@ public class PromotionClientFallback implements PromotionClient {
   }
 
   @Override
+  public ApiResponse<SeckillOrderContext> prepareSeckill(Map<String, Object> body) {
+    return ApiResponse.fail(ErrorCodes.INTERNAL, "秒杀服务暂不可用");
+  }
+
+  @Override
+  public ApiResponse<Void> rollbackSeckill(Map<String, Object> body) {
+    return ApiResponse.fail(ErrorCodes.INTERNAL, "秒杀服务暂不可用");
+  }
+
+  @Override
   public ApiResponse<GroupBuyOrderContext> consumeGroupBuy(Map<String, Object> body) {
     return ApiResponse.fail(ErrorCodes.INTERNAL, "拼团服务暂不可用");
   }
 
   @Override
   public ApiResponse<FlashOrderContext> consumeFlash(Map<String, Object> body) {
+    return ApiResponse.fail(ErrorCodes.INTERNAL, "限时购服务暂不可用");
+  }
+
+  @Override
+  public ApiResponse<FlashOrderContext> prepareFlash(Map<String, Object> body) {
+    return ApiResponse.fail(ErrorCodes.INTERNAL, "限时购服务暂不可用");
+  }
+
+  @Override
+  public ApiResponse<Void> rollbackFlash(Map<String, Object> body) {
     return ApiResponse.fail(ErrorCodes.INTERNAL, "限时购服务暂不可用");
   }
 }

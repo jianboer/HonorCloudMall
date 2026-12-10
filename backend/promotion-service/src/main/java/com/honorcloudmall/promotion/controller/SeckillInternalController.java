@@ -24,4 +24,15 @@ public class SeckillInternalController {
   public ApiResponse<SeckillOrderContext> consume(@Valid @RequestBody SeckillConsumeRequest request) {
     return ApiResponse.ok(seckillService.consumeClaim(request.userId(), request.activityId()));
   }
+
+  @PostMapping("/prepare")
+  public ApiResponse<SeckillOrderContext> prepare(@Valid @RequestBody SeckillConsumeRequest request) {
+    return ApiResponse.ok(seckillService.previewClaim(request.userId(), request.activityId()));
+  }
+
+  @PostMapping("/rollback")
+  public ApiResponse<Void> rollback(@Valid @RequestBody SeckillConsumeRequest request) {
+    seckillService.rollbackConsume(request.userId(), request.activityId());
+    return ApiResponse.ok();
+  }
 }
