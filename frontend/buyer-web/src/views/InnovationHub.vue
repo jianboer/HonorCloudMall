@@ -1,6 +1,6 @@
 <template>
   <div>
-    <PageHeader title="智慧服务" subtitle="以旧换新 · 保修管家 · 场景购 · AI 导购 · 任务成长" />
+    <PageHeader title="智慧服务" subtitle="以旧换新 · 保修管家 · 场景购 · 导购 Agent · 任务成长" />
     <el-tabs v-model="tab">
       <el-tab-pane label="以旧换新" name="tradein">
         <el-card>
@@ -62,16 +62,74 @@
           </el-col>
         </el-row>
       </el-tab-pane>
-      <el-tab-pane label="AI 导购" name="ai">
-        <el-input v-model="aiQuery" type="textarea" placeholder="例：2000以内、拍照好、能打游戏的" />
-        <el-button type="primary" style="margin-top:8px" @click="askAi">智能推荐</el-button>
-        <p v-if="aiMeta" class="hint">{{ aiMeta }}<span v-if="aiMode">（模式：{{ aiMode }}）</span></p>
+      <el-tab-pane label="导购 Agent" name="ai">
+        <el-card shadow="never" class="agent-card">
+          <div class="agent-head">
+            <div>
+              <h3>{{ agentProfile.agentName || '荣耀导购 Agent' }}</h3>
+              <p class="hint">{{ agentProfile.focusSummary || '登录后可保存 Skill，让推荐更符合你的购物习惯。' }}</p>
+            </div>
+            <el-button v-if="loggedIn" size="small" @click="openProfileDlg">编辑画像</el-button>
+          </div>
+          <div v-if="loggedIn" class="skill-row">
+            <span class="skill-label">我的 Skill</span>
+            <el-tag
+              v-for="s in agentSkills"
+              :key="s.id"
+              closable
+              :type="s.enabled ? 'primary' : 'info'"
+              @close="removeSkill(s.id)"
+            >
+              {{ s.title }}
+            </el-tag>
+            <el-button size="small" type="primary" plain @click="openSkillDlg">+ 添加 Skill</el-button>
+          </div>
+          <el-alert v-else type="info" :closable="false" show-icon title="登录后可为 Agent 保存偏好 Skill（如看重价格、常逛品类）" style="margin-top:8px" />
+        </el-card>
+        <el-input v-model="aiQuery" type="textarea" placeholder="例：2000以内、拍照好、能打游戏的" style="margin-top:12px" />
+        <div class="agent-actions">
+          <el-button type="primary" @click="askAi">Agent 推荐</el-button>
+          <el-button v-if="loggedIn && aiSearched" @click="learnSkill">将本次需求存为 Skill</el-button>
+        </div>
+        <p v-if="aiAppliedSkills.length" class="hint">本轮应用：{{ aiAppliedSkills.join('、') }}</p>
+        <p v-if="aiMeta" class="hint">{{ aiMeta }}<span v-if="aiMode">（{{ aiMode }}）</span></p>
         <el-empty v-if="aiSearched && !aiRecs.length" description="暂无匹配商品" />
         <el-row v-else-if="aiRecs.length" :gutter="12" style="margin-top:12px">
-          <el-col v-for="p in aiRecs" :key="p.id" :xs="12" :sm="8">
-            <ProductCard :cover-url="p.coverUrl" :name="p.name" :subtitle="p.subtitle" :price="p.minPrice" @click="router.push(`/products/${p.id}`)" />
+          <el-col v-for="p in aiRecs" :key="p.productId || p.id" :xs="12" :sm="8">
+            <ProductCard :cover-url="p.coverUrl" :name="p.name" :subtitle="p.subtitle" :price="p.minPrice" @click="router.push(`/products/${p.productId || p.id}`)" />
           </el-col>
         </el-row>
+        <el-dialog v-model="profileDlg" title="Agent 画像" width="420px">
+          <el-form label-width="80px">
+            <el-form-item label="名称"><el-input v-model="profileEdit.agentName" /></el-form-item>
+            <el-form-item label="购物偏好"><el-input v-model="profileEdit.focusSummary" type="textarea" placeholder="如：学生党、看重性价比、常买数码" /></el-form-item>
+          </el-form>
+          <template #footer>
+            <el-button type="primary" @click="saveAgentProfile">保存</el-button>
+          </template>
+        </el-dialog>
+        <el-dialog v-model="skillDlg" title="添加 Skill" width="480px">
+          <el-form label-width="90px">
+            <el-form-item label="模板">
+              <el-select v-model="skillForm.skillCode" style="width:100%" @change="applyTemplate">
+                <el-option v-for="t in skillTemplates" :key="t.skillCode" :label="t.title" :value="t.skillCode" />
+              </el-select>
+            </el-form-item>
+            <el-form-item label="显示名"><el-input v-model="skillForm.title" /></el-form-item>
+            <el-form-item v-if="skillForm.skillCode === 'BUDGET_CAP'" label="预算上限">
+              <el-input-number v-model="skillForm.maxPrice" :min="1" />
+            </el-form-item>
+            <el-form-item v-if="skillForm.skillCode === 'CATEGORY_FOCUS'" label="品类/关键词">
+              <el-input v-model="skillForm.keyword" placeholder="如：耳机、平板" />
+            </el-form-item>
+            <el-form-item v-if="skillForm.skillCode === 'CUSTOM'" label="偏好说明">
+              <el-input v-model="skillForm.note" type="textarea" />
+            </el-form-item>
+          </el-form>
+          <template #footer>
+            <el-button type="primary" @click="saveSkill">保存 Skill</el-button>
+          </template>
+        </el-dialog>
       </el-tab-pane>
       <el-tab-pane label="任务中心" name="tasks">
         <div v-if="growth" class="growth-bar">
@@ -118,14 +176,28 @@ const aiRecs = ref([])
 const aiMeta = ref('')
 const aiMode = ref('')
 const aiSearched = ref(false)
+const aiAppliedSkills = ref([])
+const aiLastFilters = ref(null)
 const growth = ref(null)
+const loggedIn = ref(!!localStorage.getItem('token'))
+const agentProfile = reactive({ agentName: '荣耀导购 Agent', focusSummary: '' })
+const agentSkills = ref([])
+const skillTemplates = ref([])
+const profileDlg = ref(false)
+const skillDlg = ref(false)
+const profileEdit = reactive({ agentName: '', focusSummary: '' })
+const skillForm = reactive({ skillCode: 'PRICE_FIRST', title: '', maxPrice: 2000, keyword: '手机', note: '' })
 
 onMounted(async () => {
   diagNode.value = await http.get('/aftersale/diagnosis/start')
   bundles.value = await http.get('/products/scene-bundles')
+  try {
+    skillTemplates.value = await http.get('/search/agent/templates')
+  } catch { skillTemplates.value = [] }
   if (localStorage.getItem('token')) {
     loadDevices()
     loadGrowth()
+    loadAgent()
   }
 })
 
@@ -189,16 +261,88 @@ async function addBundleToCart(b) {
   router.push('/cart')
 }
 
+async function loadAgent() {
+  try {
+    const p = await http.get('/search/agent/profile')
+    agentProfile.agentName = p.agentName
+    agentProfile.focusSummary = p.focusSummary || ''
+    agentSkills.value = await http.get('/search/agent/skills')
+  } catch { /* guest */ }
+}
+
+function openProfileDlg() {
+  profileEdit.agentName = agentProfile.agentName
+  profileEdit.focusSummary = agentProfile.focusSummary
+  profileDlg.value = true
+}
+
+function openSkillDlg() {
+  if (!localStorage.getItem('token')) { router.push('/login'); return }
+  skillForm.skillCode = 'PRICE_FIRST'
+  applyTemplate()
+  skillDlg.value = true
+}
+
+function applyTemplate() {
+  const t = skillTemplates.value.find((x) => x.skillCode === skillForm.skillCode)
+  skillForm.title = t?.title || skillForm.skillCode
+}
+
+async function saveSkill() {
+  const config = {}
+  if (skillForm.skillCode === 'BUDGET_CAP') config.maxPrice = skillForm.maxPrice
+  if (skillForm.skillCode === 'CATEGORY_FOCUS') config.keyword = skillForm.keyword
+  if (skillForm.skillCode === 'CUSTOM') config.note = skillForm.note
+  await http.post('/search/agent/skills', {
+    skillCode: skillForm.skillCode,
+    title: skillForm.title,
+    config,
+    enabled: true
+  })
+  skillDlg.value = false
+  agentSkills.value = await http.get('/search/agent/skills')
+  ElMessage.success('Skill 已保存')
+}
+
+async function removeSkill(id) {
+  await http.delete('/search/agent/skills', { params: { id } })
+  agentSkills.value = await http.get('/search/agent/skills')
+}
+
+async function saveAgentProfile() {
+  const p = await http.post('/search/agent/profile', profileEdit)
+  agentProfile.agentName = p.agentName
+  agentProfile.focusSummary = p.focusSummary || ''
+  profileDlg.value = false
+  ElMessage.success('画像已更新')
+}
+
+watch profile - need to open profile dialog with edit values - add @click handler:
+profileDlg open sets profileEdit from agentProfile
+
 async function askAi() {
   if (!aiQuery.value?.trim()) {
     ElMessage.warning('请先描述您的需求')
     return
   }
   aiSearched.value = true
-  const res = await http.post('/search/assistant/ask', { query: aiQuery.value.trim() })
+  const res = await http.post('/search/agent/chat', { query: aiQuery.value.trim() })
   aiRecs.value = res.recommendations || []
   aiMeta.value = res.explanation
   aiMode.value = res.mode
+  aiAppliedSkills.value = res.appliedSkills || []
+  aiLastFilters.value = res.parsedFilters || null
+  if (res.agentName) agentProfile.agentName = res.agentName
+}
+
+async function learnSkill() {
+  if (!localStorage.getItem('token')) { router.push('/login'); return }
+  await http.post('/search/agent/skills/learn', {
+    query: aiQuery.value.trim(),
+    parsedFilters: aiLastFilters.value
+  })
+  agentSkills.value = await http.get('/search/agent/skills')
+  ElMessage.success('已从本次对话学习 Skill')
 }
 
 async function loadGrowth() {
@@ -221,4 +365,10 @@ async function claim(code) {
 .price { font-weight: 700; color: #dc2626; }
 .opt-row { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
 .growth-bar { margin-bottom: 12px; display: flex; align-items: center; gap: 12px; }
+.agent-card { margin-bottom: 4px; }
+.agent-head { display: flex; align-items: flex-start; gap: 12px; justify-content: space-between; }
+.agent-head h3 { margin: 0 0 4px; font-size: 18px; }
+.skill-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 12px; }
+.skill-label { font-size: 13px; color: var(--hc-muted); margin-right: 4px; }
+.agent-actions { display: flex; gap: 8px; margin-top: 8px; }
 </style>

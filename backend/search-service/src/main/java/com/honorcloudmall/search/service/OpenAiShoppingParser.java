@@ -32,10 +32,17 @@ public class OpenAiShoppingParser {
   }
 
   public Map<String, Object> parse(String userQuery) throws Exception {
+    return parse(userQuery, null);
+  }
+
+  public Map<String, Object> parse(String userQuery, String agentSkillContext) throws Exception {
+    String skillBlock = agentSkillContext != null && !agentSkillContext.isBlank()
+        ? "\n用户长期偏好（Skill，请融入解析）：\n" + agentSkillContext + "\n"
+        : "";
     String prompt = """
         你是电商搜索助手。把用户需求转成 JSON，字段可选：keyword(string), minPrice(number), maxPrice(number), sort(number 0相关1新品2销量3价升4价降), brandHint(string)。
-        仅输出 JSON，不要 markdown。用户需求：%s
-        """.formatted(userQuery);
+        仅输出 JSON，不要 markdown。%s用户需求：%s
+        """.formatted(skillBlock, userQuery);
     String body = objectMapper.writeValueAsString(Map.of(
         "model", model,
         "messages", java.util.List.of(Map.of("role", "user", "content", prompt)),

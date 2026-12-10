@@ -12,6 +12,15 @@
 | GET | `/api/search/products` | 综合搜索；`sort` 0相关 1新品 2销量 3价升 4价降 |
 | GET | `/api/search/products/simple` | 简单关键词搜索 |
 | POST | `/api/search/admin/import-all` | 全量重建索引（ADMIN） |
+| POST | `/api/search/assistant/ask` | 单次导购（无 Skill 持久化） |
+| POST | `/api/search/agent/chat` | 导购 Agent 对话（登录后叠加 Skill） |
+| GET | `/api/search/agent/templates` | Skill 模板列表 |
+| GET/POST | `/api/search/agent/profile` | Agent 画像（须登录） |
+| GET/POST | `/api/search/agent/skills` | 保存/列出 Skill（须登录） |
+| DELETE | `/api/search/agent/skills?id=` | 删除 Skill |
+| POST | `/api/search/agent/skills/learn` | 从本轮对话学习为 Skill |
+
+详见 [SHOPPING_AGENT.md](./SHOPPING_AGENT.md)。
 
 ## 请求头（工程化）
 

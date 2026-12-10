@@ -33,7 +33,7 @@ chmod +x scripts/start-infra.sh scripts/start-backend.sh
 
 **已有旧库时**：按版本顺序执行增量脚本（仅需执行你当前库尚未包含的版本）：
 
-`migrate-v0.3.sql` → … → [migrate-v1.4.sql](mysql/migrate-v1.4.sql)（RBAC）→ [migrate-v1.5.sql](mysql/migrate-v1.5.sql)（`sku_stock.version` 乐观锁字段）→ [migrate-v1.6.sql](mysql/migrate-v1.6.sql)（商品提醒 `user_product_alerts`、拼团表）→ [migrate-v1.7.sql](mysql/migrate-v1.7.sql)（`brands.shop_id`）→ [migrate-v1.8.sql](mysql/migrate-v1.8.sql)（以旧换新、设备档案、场景套装、成长任务）→ [migrate-v1.9.sql](mysql/migrate-v1.9.sql)（订单在线客服、管理端菜单）→ [migrate-v2.0.sql](mysql/migrate-v2.0.sql)（优选专区、限时购、平台退货地址等 `platform_settings`）→ [migrate-v2.1.sql](mysql/migrate-v2.1.sql)（营销演示活动 `sku_id` 1 修正为 101）。
+`migrate-v0.3.sql` → … → [migrate-v1.4.sql](mysql/migrate-v1.4.sql)（RBAC）→ [migrate-v1.5.sql](mysql/migrate-v1.5.sql)（`sku_stock.version` 乐观锁字段）→ [migrate-v1.6.sql](mysql/migrate-v1.6.sql)（商品提醒 `user_product_alerts`、拼团表）→ [migrate-v1.7.sql](mysql/migrate-v1.7.sql)（`brands.shop_id`）→ [migrate-v1.8.sql](mysql/migrate-v1.8.sql)（以旧换新、设备档案、场景套装、成长任务）→ [migrate-v1.9.sql](mysql/migrate-v1.9.sql)（订单在线客服、管理端菜单）→ [migrate-v2.0.sql](mysql/migrate-v2.0.sql)（优选专区、限时购、平台退货地址等 `platform_settings`）→ [migrate-v2.1.sql](mysql/migrate-v2.1.sql)（营销演示活动 `sku_id` 1 修正为 101）→ [migrate-v2.2.sql](mysql/migrate-v2.2.sql)（导购 Agent 画像与 Skill 表）。
 
 全新环境只需 `init.sql`，已合并至 v0.8 结构。
 
