@@ -3,8 +3,12 @@ package com.honorcloudmall.promotion.config;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.honorcloudmall.promotion.domain.Coupon;
 import com.honorcloudmall.promotion.domain.FullReductionRule;
+import com.honorcloudmall.promotion.domain.FlashPromotion;
+import com.honorcloudmall.promotion.domain.FlashPromotionItem;
 import com.honorcloudmall.promotion.domain.GroupBuyActivity;
 import com.honorcloudmall.promotion.mapper.CouponMapper;
+import com.honorcloudmall.promotion.mapper.FlashPromotionItemMapper;
+import com.honorcloudmall.promotion.mapper.FlashPromotionMapper;
 import com.honorcloudmall.promotion.mapper.FullReductionRuleMapper;
 import com.honorcloudmall.promotion.mapper.GroupBuyActivityMapper;
 import java.math.BigDecimal;
@@ -17,14 +21,20 @@ public class PromotionDataInitializer implements CommandLineRunner {
   private final CouponMapper couponMapper;
   private final FullReductionRuleMapper fullReductionRuleMapper;
   private final GroupBuyActivityMapper groupBuyActivityMapper;
+  private final FlashPromotionMapper flashPromotionMapper;
+  private final FlashPromotionItemMapper flashPromotionItemMapper;
 
   public PromotionDataInitializer(
       CouponMapper couponMapper,
       FullReductionRuleMapper fullReductionRuleMapper,
-      GroupBuyActivityMapper groupBuyActivityMapper) {
+      GroupBuyActivityMapper groupBuyActivityMapper,
+      FlashPromotionMapper flashPromotionMapper,
+      FlashPromotionItemMapper flashPromotionItemMapper) {
     this.couponMapper = couponMapper;
     this.fullReductionRuleMapper = fullReductionRuleMapper;
     this.groupBuyActivityMapper = groupBuyActivityMapper;
+    this.flashPromotionMapper = flashPromotionMapper;
+    this.flashPromotionItemMapper = flashPromotionItemMapper;
   }
 
   @Override
@@ -33,6 +43,7 @@ public class PromotionDataInitializer implements CommandLineRunner {
     seed("HONOR50", "满500减50", "50", "500", "满减");
     seedFullReduction("满200减30", "200", "30");
     seedGroupBuy();
+    seedFlash();
   }
 
   private void seed(String code, String title, String discount, String min, String category) {
@@ -82,5 +93,27 @@ public class PromotionDataInitializer implements CommandLineRunner {
     g.setEndTime(LocalDateTime.now().plusDays(30));
     g.setStatus(1);
     groupBuyActivityMapper.insert(g);
+  }
+
+  private void seedFlash() {
+    Long count = flashPromotionMapper.selectCount(new LambdaQueryWrapper<FlashPromotion>()
+        .eq(FlashPromotion::getTitle, "入门限时购"));
+    if (count != null && count > 0) {
+      return;
+    }
+    FlashPromotion promo = new FlashPromotion();
+    promo.setTitle("入门限时购");
+    promo.setStartTime(LocalDateTime.now().minusHours(1));
+    promo.setEndTime(LocalDateTime.now().plusDays(7));
+    promo.setStatus(1);
+    flashPromotionMapper.insert(promo);
+    FlashPromotionItem item = new FlashPromotionItem();
+    item.setPromotionId(promo.getId());
+    item.setSkuId(1L);
+    item.setProductId(1L);
+    item.setFlashPrice(new BigDecimal("59.00"));
+    item.setStockLimit(50);
+    item.setSoldCount(0);
+    flashPromotionItemMapper.insert(item);
   }
 }

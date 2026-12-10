@@ -33,6 +33,7 @@ import ProductAlerts from './views/ProductAlerts.vue'
 import InnovationHub from './views/InnovationHub.vue'
 import OrderConsults from './views/OrderConsults.vue'
 import OrderConsultChat from './views/OrderConsultChat.vue'
+import FlashSale from './views/FlashSale.vue'
 
 const router = createRouter({
   history: createWebHistory(),
@@ -51,6 +52,7 @@ const router = createRouter({
     { path: '/profile', component: Profile },
     { path: '/addresses', component: Addresses },
     { path: '/seckill', component: Seckill },
+    { path: '/flash', component: FlashSale },
     { path: '/group-buy', component: GroupBuy },
     { path: '/product-alerts', component: ProductAlerts },
     { path: '/innovation', component: InnovationHub },

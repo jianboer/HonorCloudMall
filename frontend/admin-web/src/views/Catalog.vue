@@ -82,6 +82,31 @@
         <el-input v-model="hotKw" placeholder="关键词" style="width:200px" />
         <el-button type="primary" @click="addHot">添加</el-button>
       </el-tab-pane>
+      <el-tab-pane label="优选专区">
+        <p style="margin:0 0 12px;color:var(--hc-muted)">首页「优选专区」模块，对标 macrozheng/mall。</p>
+        <el-table :data="prefAreas" size="small" style="margin-bottom:12px">
+          <el-table-column prop="id" label="ID" width="60" />
+          <el-table-column prop="name" label="名称" />
+          <el-table-column prop="subtitle" label="副标题" show-overflow-tooltip />
+          <el-table-column label="状态" width="80">
+            <template #default="{ row }">{{ row.status === 1 ? '启用' : '停用' }}</template>
+          </el-table-column>
+          <el-table-column label="操作" width="100">
+            <template #default="{ row }">
+              <el-button link type="danger" @click="removePref(row.id)">删除</el-button>
+            </template>
+          </el-table-column>
+        </el-table>
+        <el-form label-width="90px" style="max-width:520px">
+          <el-form-item label="名称"><el-input v-model="prefForm.name" /></el-form-item>
+          <el-form-item label="副标题"><el-input v-model="prefForm.subtitle" /></el-form-item>
+          <el-form-item label="封面图"><el-input v-model="prefForm.imageUrl" placeholder="https://..." /></el-form-item>
+          <el-form-item label="商品 ID">
+            <el-input v-model="prefProductIds" placeholder="逗号分隔，如 1,2,3" />
+          </el-form-item>
+          <el-button type="primary" @click="savePref">保存专区</el-button>
+        </el-form>
+      </el-tab-pane>
       <el-tab-pane label="规格属性">
         <el-input v-model="attrName" placeholder="属性名" style="width:160px;margin-right:8px" />
         <el-input v-model="attrValues" placeholder="值，逗号分隔" style="width:240px" />
@@ -150,6 +175,9 @@ const catName = ref('')
 const catParentId = ref(0)
 const brandEditVisible = ref(false)
 const brandEdit = reactive({ id: null, name: '', shopId: null })
+const prefAreas = ref([])
+const prefForm = reactive({ name: '', subtitle: '', imageUrl: '' })
+const prefProductIds = ref('1,2')
 
 onMounted(loadAll)
 
@@ -178,6 +206,11 @@ async function loadAll() {
       merchantUsers.value = []
     }
     await loadTree()
+    try {
+      prefAreas.value = await http.get('/home/preference-areas/admin')
+    } catch {
+      prefAreas.value = []
+    }
   } catch (e) {
     ElMessage.error(e.message)
   } finally {
@@ -317,6 +350,28 @@ async function addAttr() {
   attrName.value = ''
   attrValues.value = ''
   loadAll()
+}
+
+async function savePref() {
+  const productIds = prefProductIds.value
+    .split(',')
+    .map((s) => s.trim())
+    .filter(Boolean)
+    .map((n) => Number(n))
+  await http.post('/home/preference-areas/admin', {
+    name: prefForm.name,
+    subtitle: prefForm.subtitle,
+    imageUrl: prefForm.imageUrl,
+    productIds
+  })
+  ElMessage.success('优选专区已保存')
+  prefAreas.value = await http.get('/home/preference-areas/admin')
+}
+
+async function removePref(id) {
+  await ElMessageBox.confirm('确定删除该专区？', '确认')
+  await http.delete('/home/preference-areas/admin', { params: { id } })
+  prefAreas.value = await http.get('/home/preference-areas/admin')
 }
 </script>
 

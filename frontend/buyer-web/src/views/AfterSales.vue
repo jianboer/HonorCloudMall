@@ -1,5 +1,6 @@
 <template>
   <el-card v-loading="loading">
+    <el-alert v-if="returnAddress" type="info" :closable="false" show-icon style="margin-bottom:12px" :title="'平台退货地址：' + returnAddress" />
     <template #header>我的售后</template>
     <el-table :data="list">
       <el-table-column prop="orderNo" label="订单号" />
@@ -35,9 +36,13 @@ const loading = ref(false)
 const list = ref([])
 const dlg = ref(false)
 const timeline = ref([])
+const returnAddress = ref('')
 
 onMounted(async () => {
   if (!localStorage.getItem('token')) { router.push('/login'); return }
+  try {
+    returnAddress.value = await http.get('/trade/settings/return-address')
+  } catch { /* ignore */ }
   loading.value = true
   try {
     list.value = await http.get('/aftersale/requests')

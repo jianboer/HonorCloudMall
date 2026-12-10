@@ -59,6 +59,8 @@
 | GET | `/api/home/recommend-products` | 编辑推荐 |
 | GET | `/api/home/subjects` | 专题列表 |
 | GET | `/api/home/subjects/{id}` | 专题详情含商品 |
+| GET | `/api/home/preference-areas` | 优选专区及关联商品（公开） |
+| GET/POST/DELETE | `/api/home/preference-areas/admin` | 管理端优选专区 CRUD |
 | GET | `/api/brands/recommend` | 首页推荐品牌 |
 | GET | `/api/brands/{id}` | 品牌详情 |
 | GET | `/api/brands/{id}/products` | 品牌下商品分页 |
@@ -104,6 +106,8 @@
 | POST | `/api/promotions/seckill/{id}/claim` | 抢购名额（须登录；Redis 库存 + 幂等） |
 | POST | `/api/trade/orders/seckill` | 核销资格并创建秒杀价订单 body `{ seckillActivityId, addressId? }` |
 | POST | `/api/promotions/seckill/admin/save` | 管理端发布秒杀 |
+| GET | `/api/promotions/flash/ongoing` | 进行中限时购（公开） |
+| POST | `/api/promotions/flash/admin/save` | 管理端发布限时购 |
 | GET | `/api/promotions/full-reduction/rules` | 满减规则（公开） |
 | POST | `/api/promotions/full-reduction/admin/save` | 管理端新增满减 |
 | GET | `/api/promotions/group-buy/ongoing` | 进行中拼团（公开） |
@@ -131,6 +135,8 @@
 | GET | `/api/trade/orders/{id}/logistics` | 物流轨迹（含经纬度） |
 | GET/POST | `/api/trade/invoices` | 发票列表 / 申请开票 |
 | POST | `/api/trade/payments/mock/callback` | 模拟支付回调 body `{ "orderNo": "O..." }` |
+| GET | `/api/trade/settings/return-address` | 平台退货地址（公开，售后页展示） |
+| POST | `/api/trade/settings/admin/return-address` | 管理端更新退货地址 body `{ "value": "..." }` |
 
 订单字段补充：`shippingFee`、`pointsUsed`、`expireAt`（未支付超时自动取消）。
 

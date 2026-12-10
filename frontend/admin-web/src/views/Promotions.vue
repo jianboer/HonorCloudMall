@@ -38,6 +38,30 @@
       <el-table-column prop="seckillPrice" label="秒杀价" width="90" />
       <el-table-column prop="soldCount" label="已售" width="80" />
     </el-table>
+    <el-divider />
+    <h3>进行中限时购</h3>
+    <el-table :data="ongoingFlash" size="small" style="margin-bottom:16px">
+      <el-table-column prop="promotionTitle" label="活动" />
+      <el-table-column prop="skuId" label="sku_id" width="88" />
+      <el-table-column prop="flashPrice" label="限时价" width="90" />
+      <el-table-column prop="stockLeft" label="剩余" width="80" />
+    </el-table>
+    <h3>发布限时购</h3>
+    <el-form :model="flash" label-width="100px" style="max-width:640px">
+      <el-form-item label="活动标题"><el-input v-model="flash.title" /></el-form-item>
+      <el-form-item label="开始"><el-date-picker v-model="flash.startTime" type="datetime" value-format="YYYY-MM-DDTHH:mm:ss" /></el-form-item>
+      <el-form-item label="结束"><el-date-picker v-model="flash.endTime" type="datetime" value-format="YYYY-MM-DDTHH:mm:ss" /></el-form-item>
+      <el-form-item label="sku_id"><el-input-number v-model="flash.skuId" :min="1" /></el-form-item>
+      <el-form-item label="product_id"><el-input-number v-model="flash.productId" :min="1" /></el-form-item>
+      <el-form-item label="限时价"><el-input-number v-model="flash.flashPrice" :min="0" /></el-form-item>
+      <el-form-item label="库存"><el-input-number v-model="flash.stockLimit" :min="1" /></el-form-item>
+      <el-button type="primary" @click="saveFlash">发布限时购</el-button>
+    </el-form>
+    <el-divider />
+    <h3>平台退货地址</h3>
+    <el-input v-model="returnAddress" type="textarea" :rows="2" placeholder="买家售后页展示" style="max-width:640px" />
+    <el-button type="primary" style="margin-top:8px" @click="saveReturnAddress">保存退货地址</el-button>
+    <el-divider />
     <h3>发布秒杀</h3>
     <el-form :model="seckill" label-width="100px" style="max-width:640px">
       <el-form-item label="sku_id"><el-input-number v-model="seckill.skuId" :min="1" /></el-form-item>
@@ -66,13 +90,17 @@ function defaultCouponTimes() {
 
 const times = defaultCouponTimes()
 const ongoingSeckill = ref([])
+const ongoingFlash = ref([])
+const returnAddress = ref('')
 const fullRules = ref([])
 const fullRule = reactive({ title: '满300减50', minAmount: 300, reductionAmount: 50 })
 
 onMounted(async () => {
   try {
     ongoingSeckill.value = await http.get('/promotions/seckill/ongoing')
+    ongoingFlash.value = await http.get('/promotions/flash/ongoing')
     fullRules.value = await http.get('/promotions/full-reduction/rules')
+    returnAddress.value = await http.get('/trade/settings/return-address')
   } catch { /* ignore */ }
 })
 
@@ -84,6 +112,15 @@ const coupon = reactive({
   category: '通用',
   startTime: times.start,
   endTime: times.end
+})
+const flash = reactive({
+  title: '周末限时购',
+  startTime: times.start,
+  endTime: times.end,
+  skuId: 1,
+  productId: 1,
+  flashPrice: 49.9,
+  stockLimit: 100
 })
 const seckill = reactive({
   skuId: 1,
@@ -103,6 +140,27 @@ async function saveFullRule() {
 async function saveCoupon() {
   await http.post('/promotions/coupons/admin/save', coupon)
   ElMessage.success('优惠券已创建')
+}
+
+async function saveFlash() {
+  await http.post('/promotions/flash/admin/save', {
+    title: flash.title,
+    startTime: flash.startTime,
+    endTime: flash.endTime,
+    items: [{
+      skuId: flash.skuId,
+      productId: flash.productId,
+      flashPrice: flash.flashPrice,
+      stockLimit: flash.stockLimit
+    }]
+  })
+  ElMessage.success('限时购已发布')
+  ongoingFlash.value = await http.get('/promotions/flash/ongoing')
+}
+
+async function saveReturnAddress() {
+  await http.post('/trade/settings/admin/return-address', { value: returnAddress.value })
+  ElMessage.success('退货地址已更新')
 }
 
 async function saveSeckill() {

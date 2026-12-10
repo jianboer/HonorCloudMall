@@ -236,6 +236,23 @@ CREATE TABLE IF NOT EXISTS home_brand_picks (
   sort_order INT NOT NULL DEFAULT 0,
   UNIQUE KEY uk_brand_pick (brand_id)
 );
+CREATE TABLE IF NOT EXISTS preference_areas (
+  id BIGINT PRIMARY KEY AUTO_INCREMENT,
+  name VARCHAR(64) NOT NULL,
+  subtitle VARCHAR(128) DEFAULT '',
+  image_url VARCHAR(512) DEFAULT '',
+  sort_order INT NOT NULL DEFAULT 0,
+  status TINYINT NOT NULL DEFAULT 1,
+  created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+CREATE TABLE IF NOT EXISTS preference_area_products (
+  id BIGINT PRIMARY KEY AUTO_INCREMENT,
+  area_id BIGINT NOT NULL,
+  product_id BIGINT NOT NULL,
+  sort_order INT NOT NULL DEFAULT 0,
+  UNIQUE KEY uk_area_product (area_id, product_id),
+  KEY idx_area (area_id)
+);
 CREATE TABLE IF NOT EXISTS brand_follows (
   id BIGINT PRIMARY KEY AUTO_INCREMENT,
   user_id BIGINT NOT NULL,
@@ -464,6 +481,11 @@ CREATE TABLE IF NOT EXISTS invoice_records (
   created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
   KEY idx_user_status (user_id, status)
 );
+CREATE TABLE IF NOT EXISTS platform_settings (
+  setting_key VARCHAR(64) PRIMARY KEY,
+  setting_value VARCHAR(512) NOT NULL,
+  updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
+);
 
 USE honor_aftersale;
 CREATE TABLE IF NOT EXISTS after_sale_requests (
@@ -521,6 +543,24 @@ CREATE TABLE IF NOT EXISTS seckill_activities (
   start_time DATETIME NOT NULL,
   end_time DATETIME NOT NULL,
   status TINYINT NOT NULL DEFAULT 1
+);
+CREATE TABLE IF NOT EXISTS flash_promotions (
+  id BIGINT PRIMARY KEY AUTO_INCREMENT,
+  title VARCHAR(64) NOT NULL,
+  start_time DATETIME NOT NULL,
+  end_time DATETIME NOT NULL,
+  status TINYINT NOT NULL DEFAULT 1,
+  created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+CREATE TABLE IF NOT EXISTS flash_promotion_items (
+  id BIGINT PRIMARY KEY AUTO_INCREMENT,
+  promotion_id BIGINT NOT NULL,
+  sku_id BIGINT NOT NULL,
+  product_id BIGINT DEFAULT NULL,
+  flash_price DECIMAL(12,2) NOT NULL,
+  stock_limit INT NOT NULL DEFAULT 100,
+  sold_count INT NOT NULL DEFAULT 0,
+  KEY idx_promo (promotion_id)
 );
 
 USE honor_search;

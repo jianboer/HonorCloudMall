@@ -114,6 +114,12 @@ public class JwtAuthGlobalFilter implements GlobalFilter, Ordered {
     if (path.startsWith("/api/promotions/group-buy/ongoing")) {
       return true;
     }
+    if (path.startsWith("/api/promotions/flash/ongoing")) {
+      return true;
+    }
+    if (path.equals("/api/trade/settings/return-address")) {
+      return true;
+    }
     if (path.startsWith("/api/promotions/group-buy/teams/code/")) {
       return true;
     }

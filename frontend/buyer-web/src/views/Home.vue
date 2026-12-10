@@ -105,6 +105,26 @@
       </div>
     </el-card>
 
+    <div v-if="preferenceAreas.length" class="section-head">
+      <h2 class="page-title">优选专区</h2>
+      <p class="page-subtitle">精选场景好物，对标 mall 优选专区</p>
+    </div>
+    <div v-for="area in preferenceAreas" :key="area.id" class="pref-block">
+      <div class="pref-block__head">
+        <img v-if="area.imageUrl" :src="area.imageUrl" class="pref-block__pic" alt="" />
+        <div>
+          <h3>{{ area.name }}</h3>
+          <p v-if="area.subtitle" class="page-subtitle">{{ area.subtitle }}</p>
+        </div>
+        <el-button link type="primary" @click="$router.push('/categories')">更多 →</el-button>
+      </div>
+      <el-row :gutter="16" class="mini-grid">
+        <el-col v-for="p in area.products || []" :key="p.id" :xs="12" :sm="8" :md="6">
+          <ProductCard :product="p" />
+        </el-col>
+      </el-row>
+    </div>
+
     <div v-if="recommendBrands.length" class="section-head">
       <h2 class="page-title">推荐品牌</h2>
       <p class="page-subtitle">逛品牌馆，发现同款好价</p>
@@ -229,14 +249,23 @@ const newProducts = ref([])
 const subjects = ref([])
 const seckillOngoing = ref([])
 const footprintProducts = ref([])
+const preferenceAreas = ref([])
 
 onMounted(async () => {
-  await Promise.all([loadHomeContent(), loadProducts(), loadNav(), loadHot(), loadPromos(), loadSeckill()])
+  await Promise.all([loadHomeContent(), loadProducts(), loadNav(), loadHot(), loadPromos(), loadSeckill(), loadPreferenceAreas()])
   if (localStorage.getItem('token')) {
     loadSearchHistory()
     loadFootprints()
   }
 })
+
+async function loadPreferenceAreas() {
+  try {
+    preferenceAreas.value = await http.get('/home/preference-areas') || []
+  } catch {
+    preferenceAreas.value = []
+  }
+}
 
 async function loadHomeContent() {
   try {
@@ -465,6 +494,25 @@ function mapSearchRow(row) {
   opacity: 0.9;
 }
 
+.pref-block {
+  margin-bottom: 24px;
+  padding: 16px;
+  border-radius: 12px;
+  background: var(--hc-card, #fff);
+  border: 1px solid var(--hc-border, #e5e7eb);
+}
+.pref-block__head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 12px;
+}
+.pref-block__pic {
+  width: 56px;
+  height: 56px;
+  object-fit: cover;
+  border-radius: 8px;
+}
 .section-head {
   margin-top: 8px;
   margin-bottom: 8px;

@@ -99,6 +99,7 @@ const primaryNav = [
 ]
 const activityNav = [
   { path: '/seckill', label: '秒杀' },
+  { path: '/flash', label: '限时购' },
   { path: '/group-buy', label: '拼团' },
   { path: '/coupons', label: '领券' },
   { path: '/compare', label: '对比' },
