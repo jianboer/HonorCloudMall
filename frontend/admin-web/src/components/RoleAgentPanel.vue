@@ -14,18 +14,31 @@
     <div class="skill-row">
       <el-tag v-for="s in skills" :key="s.id" closable @close="removeSkill(s.id)">{{ s.title }}</el-tag>
     </div>
-    <el-input v-model="query" type="textarea" placeholder="例：查看待审商品并汇总售后待审批" style="margin-top:8px" />
-    <el-button type="primary" style="margin-top:8px" :loading="running" @click="run">Agent 执行</el-button>
-    <el-card v-if="steps.length" shadow="never" class="agent-steps">
-      <template #header>工具步骤</template>
-      <el-timeline>
-        <el-timeline-item v-for="(s, i) in steps" :key="i" :timestamp="s.tool">
-          <pre class="step-pre">{{ s.arguments }}
+    <div class="chat-toolbar">
+      <span class="hint">对话记录自动保存，离开后再回来可继续查看</span>
+      <el-button v-if="history.length" size="small" link type="danger" @click="clearHistory">清空</el-button>
+    </div>
+    <div v-if="history.length" ref="chatLogRef" class="chat-log">
+      <div v-for="turn in history" :key="turn.id" class="chat-turn">
+        <div class="chat-bubble user">
+          <div class="chat-meta">我 · {{ formatTime(turn.at) }}</div>
+          <div class="chat-text">{{ turn.query }}</div>
+        </div>
+        <div class="chat-bubble agent">
+          <div class="chat-meta">{{ profile.agentName || title }}</div>
+          <div class="chat-text">{{ turn.reply || '（无回复）' }}</div>
+          <el-collapse v-if="turn.steps?.length" class="chat-steps">
+            <el-collapse-item :title="`工具步骤（${turn.steps.length}）`" :name="turn.id">
+              <pre v-for="(s, i) in turn.steps" :key="i" class="step-pre">{{ s.tool }}
+{{ s.arguments }}
 {{ s.resultSummary }}</pre>
-        </el-timeline-item>
-      </el-timeline>
-    </el-card>
-    <p v-if="reply" class="hint reply">{{ reply }}</p>
+            </el-collapse-item>
+          </el-collapse>
+        </div>
+      </div>
+    </div>
+    <el-input v-model="query" type="textarea" placeholder="例：查看待审商品并汇总售后待审批" style="margin-top:8px" @input="persistDraft" />
+    <el-button type="primary" style="margin-top:8px" :loading="running" @click="run">Agent 执行</el-button>
 
     <el-dialog v-model="profileDlg" title="Agent 画像" width="420px" append-to-body>
       <el-form label-width="80px">
@@ -70,8 +83,8 @@
 </template>
 
 <script setup>
-import { computed, onMounted, reactive, ref } from 'vue'
-import { ElMessage } from 'element-plus'
+import { computed, nextTick, onMounted, reactive, ref } from 'vue'
+import { ElMessage, ElMessageBox } from 'element-plus'
 import http from '../api'
 
 const props = defineProps({
@@ -79,14 +92,15 @@ const props = defineProps({
   title: { type: String, default: '平台 Agent' }
 })
 
+const HISTORY_LIMIT = 40
+const chatLogRef = ref(null)
+const history = ref([])
 const profile = reactive({ agentName: '', focusSummary: '' })
 const profileEdit = reactive({ agentName: '', focusSummary: '' })
 const skills = ref([])
 const templates = ref([])
 const permissions = ref([])
 const query = ref('')
-const reply = ref('')
-const steps = ref([])
 const running = ref(false)
 const profileDlg = ref(false)
 const permDlg = ref(false)
@@ -94,6 +108,56 @@ const permLoading = ref(false)
 const skillDlg = ref(false)
 const skillSaving = ref(false)
 const skillForm = reactive({ skillCode: 'AUDIT_STRICT', title: '', note: '' })
+
+function storageKey(suffix) {
+  const uid = localStorage.getItem('userId') || localStorage.getItem('username') || 'admin'
+  const scope = props.apiPrefix.replace(/\W+/g, '_')
+  return `hc_role_agent_${scope}_${suffix}_${uid}`
+}
+
+function loadHistory() {
+  try {
+    const list = JSON.parse(localStorage.getItem(storageKey('history')) || '[]')
+    history.value = Array.isArray(list) ? list : []
+  } catch {
+    history.value = []
+  }
+  try {
+    query.value = localStorage.getItem(storageKey('draft')) || ''
+  } catch { /* ignore */ }
+}
+
+function persistHistory() {
+  try {
+    localStorage.setItem(storageKey('history'), JSON.stringify(history.value.slice(-HISTORY_LIMIT)))
+  } catch { /* quota */ }
+}
+
+function persistDraft() {
+  try {
+    localStorage.setItem(storageKey('draft'), query.value || '')
+  } catch { /* ignore */ }
+}
+
+function formatTime(ts) {
+  try { return new Date(ts).toLocaleString() } catch { return '' }
+}
+
+async function pushTurn(turn) {
+  history.value.push(turn)
+  if (history.value.length > HISTORY_LIMIT) history.value = history.value.slice(-HISTORY_LIMIT)
+  persistHistory()
+  await nextTick()
+  if (chatLogRef.value) chatLogRef.value.scrollTop = chatLogRef.value.scrollHeight
+}
+
+async function clearHistory() {
+  try {
+    await ElMessageBox.confirm('确定清空本机 Agent 对话记录？', '清空记录', { type: 'warning' })
+  } catch { return }
+  history.value = []
+  persistHistory()
+}
 
 const permGroups = computed(() => {
   const map = {}
@@ -104,7 +168,12 @@ const permGroups = computed(() => {
   return Object.entries(map).map(([name, items]) => ({ name, items }))
 })
 
-onMounted(load)
+onMounted(async () => {
+  loadHistory()
+  await load()
+  await nextTick()
+  if (chatLogRef.value) chatLogRef.value.scrollTop = chatLogRef.value.scrollHeight
+})
 
 async function load() {
   try {
@@ -213,20 +282,36 @@ async function removeSkill(id) {
 }
 
 async function run() {
-  if (!query.value?.trim()) {
+  const q = query.value?.trim()
+  if (!q) {
     ElMessage.warning('请输入指令')
     return
   }
   running.value = true
-  steps.value = []
-  reply.value = ''
   try {
-    const res = await http.post(`${props.apiPrefix}/run`, { query: query.value.trim() }, { timeout: 300000 })
-    reply.value = res.reply
-    steps.value = res.steps || []
+    const res = await http.post(`${props.apiPrefix}/run`, { query: q }, { timeout: 300000 })
     if (res.agentName) profile.agentName = res.agentName
+    await pushTurn({
+      id: `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
+      at: Date.now(),
+      query: q,
+      reply: res.reply || '',
+      steps: (res.steps || []).map((s) => ({
+        tool: s.tool,
+        arguments: typeof s.arguments === 'string' ? s.arguments : JSON.stringify(s.arguments || {}),
+        resultSummary: s.resultSummary
+      }))
+    })
+    persistDraft()
   } catch (e) {
     ElMessage.error(e.message || 'Agent 执行失败')
+    await pushTurn({
+      id: `${Date.now()}-err`,
+      at: Date.now(),
+      query: q,
+      reply: e.message || 'Agent 执行失败',
+      steps: []
+    })
   } finally {
     running.value = false
   }
@@ -240,9 +325,19 @@ async function run() {
 .hint { font-size: 13px; color: var(--hc-muted, #666); }
 .agent-actions-top { display: flex; gap: 8px; flex-wrap: wrap; }
 .skill-row { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
-.agent-steps { margin-top: 12px; }
-.step-pre { font-size: 12px; white-space: pre-wrap; margin: 0; }
-.reply { margin-top: 8px; }
+.chat-toolbar { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-top: 10px; }
+.chat-log {
+  margin-top: 8px; max-height: 360px; overflow-y: auto; padding: 10px;
+  border: 1px solid var(--el-border-color-lighter); border-radius: 10px; background: #fafafa;
+}
+.chat-turn { margin-bottom: 12px; }
+.chat-bubble { padding: 8px 10px; border-radius: 10px; margin-bottom: 6px; }
+.chat-bubble.user { background: #eff6ff; margin-left: 10%; }
+.chat-bubble.agent { background: #fff; border: 1px solid var(--el-border-color-extra-light); margin-right: 6%; }
+.chat-meta { font-size: 12px; color: var(--hc-muted, #666); margin-bottom: 4px; }
+.chat-text { font-size: 14px; white-space: pre-wrap; word-break: break-word; }
+.chat-steps { margin-top: 6px; }
+.step-pre { font-size: 12px; white-space: pre-wrap; margin: 0 0 8px; }
 .perm-cat { margin: 8px 0 4px; font-size: 14px; }
 .perm-row { display: flex; justify-content: space-between; align-items: center; padding: 6px 0; }
 </style>

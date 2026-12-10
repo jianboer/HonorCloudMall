@@ -89,29 +89,45 @@
           </div>
           <el-alert v-else type="info" :closable="false" show-icon title="登录后可为 Agent 保存偏好 Skill（如看重价格、常逛品类）" style="margin-top:8px" />
         </el-card>
-        <el-input v-model="aiQuery" type="textarea" placeholder="例：2000以内、拍照好、能打游戏的" style="margin-top:12px" />
-        <div class="agent-actions">
-          <el-button type="primary" @click="askAi">Agent 推荐</el-button>
-          <el-button v-if="loggedIn" type="warning" :loading="agentRunning" @click="runAgent">Agent 执行（可下单）</el-button>
-          <el-button v-if="loggedIn && aiSearched" @click="learnSkill">将本次需求存为 Skill</el-button>
+        <div class="chat-toolbar">
+          <span class="hint">对话记录会自动保存，离开后再回来可继续查看</span>
+          <el-button v-if="agentHistory.length" size="small" link type="danger" @click="clearAgentHistory">清空记录</el-button>
         </div>
-        <el-card v-if="agentSteps.length" shadow="never" class="agent-steps">
-          <template #header>工具调用记录</template>
-          <el-timeline>
-            <el-timeline-item v-for="(s, i) in agentSteps" :key="i" :timestamp="s.tool">
-              <p class="hint">{{ s.arguments }}</p>
-              <pre class="step-result">{{ s.resultSummary }}</pre>
-            </el-timeline-item>
-          </el-timeline>
-        </el-card>
-        <p v-if="aiAppliedSkills.length" class="hint">本轮应用：{{ aiAppliedSkills.join('、') }}</p>
-        <p v-if="aiMeta" class="hint">{{ aiMeta }}<span v-if="aiMode">（{{ aiMode }}）</span></p>
-        <el-empty v-if="aiSearched && !aiRecs.length" description="暂无匹配商品" />
-        <el-row v-else-if="aiRecs.length" :gutter="12" style="margin-top:12px">
-          <el-col v-for="p in aiRecs" :key="p.productId || p.id" :xs="12" :sm="8">
-            <ProductCard :cover-url="p.coverUrl" :name="p.name" :subtitle="p.subtitle" :price="p.minPrice" @click="router.push(`/products/${p.productId || p.id}`)" />
-          </el-col>
-        </el-row>
+        <div v-if="agentHistory.length" ref="chatLogRef" class="chat-log">
+          <div v-for="turn in agentHistory" :key="turn.id" class="chat-turn">
+            <div class="chat-bubble user">
+              <div class="chat-meta">我 · {{ formatChatTime(turn.at) }} · {{ turn.type === 'run' ? '执行' : '推荐' }}</div>
+              <div class="chat-text">{{ turn.query }}</div>
+            </div>
+            <div class="chat-bubble agent">
+              <div class="chat-meta">{{ agentProfile.agentName || '导购 Agent' }}<span v-if="turn.mode"> · {{ turn.mode }}</span></div>
+              <div class="chat-text">{{ turn.reply || '（无回复）' }}</div>
+              <p v-if="turn.appliedSkills?.length" class="hint">应用 Skill：{{ turn.appliedSkills.join('、') }}</p>
+              <el-collapse v-if="turn.steps?.length" class="chat-steps">
+                <el-collapse-item :title="`工具步骤（${turn.steps.length}）`" :name="turn.id">
+                  <el-timeline>
+                    <el-timeline-item v-for="(s, i) in turn.steps" :key="i" :timestamp="s.tool">
+                      <p class="hint">{{ s.arguments }}</p>
+                      <pre class="step-result">{{ s.resultSummary }}</pre>
+                    </el-timeline-item>
+                  </el-timeline>
+                </el-collapse-item>
+              </el-collapse>
+              <el-row v-if="turn.recommendations?.length" :gutter="12" style="margin-top:8px">
+                <el-col v-for="p in turn.recommendations" :key="p.productId || p.id" :xs="12" :sm="8">
+                  <ProductCard :cover-url="p.coverUrl" :name="p.name" :subtitle="p.subtitle" :price="p.minPrice" @click="router.push(`/products/${p.productId || p.id}`)" />
+                </el-col>
+              </el-row>
+            </div>
+          </div>
+        </div>
+        <el-empty v-else description="还没有对话，输入需求后点推荐或执行" :image-size="72" />
+        <el-input v-model="aiQuery" type="textarea" :rows="3" placeholder="例：2000以内、拍照好、能打游戏的 / 把 sku 101 加入购物车并下单" style="margin-top:12px" @input="persistAgentDraft" />
+        <div class="agent-actions">
+          <el-button type="primary" :loading="agentChatting" @click="askAi">Agent 推荐</el-button>
+          <el-button v-if="loggedIn" type="warning" :loading="agentRunning" @click="runAgent">Agent 执行（可下单）</el-button>
+          <el-button v-if="loggedIn && lastChatTurn" @click="learnSkill">将上次需求存为 Skill</el-button>
+        </div>
         <el-dialog v-model="profileDlg" title="Agent 画像" width="420px" append-to-body>
           <el-form label-width="80px">
             <el-form-item label="名称"><el-input v-model="profileEdit.agentName" /></el-form-item>
@@ -187,15 +203,99 @@
 </template>
 
 <script setup>
-import { computed, onMounted, reactive, ref } from 'vue'
+import { computed, nextTick, onMounted, reactive, ref } from 'vue'
 import { useRouter } from 'vue-router'
-import { ElMessage } from 'element-plus'
+import { ElMessage, ElMessageBox } from 'element-plus'
 import http, { clearAuth } from '../api'
 import PageHeader from '../components/PageHeader.vue'
 import ProductCard from '../components/ProductCard.vue'
 
 const router = useRouter()
 const loggedIn = ref(!!localStorage.getItem('token'))
+const AGENT_HISTORY_LIMIT = 40
+const chatLogRef = ref(null)
+const agentHistory = ref([])
+const agentChatting = ref(false)
+
+function agentStorageKey(suffix) {
+  const uid = localStorage.getItem('userId') || 'guest'
+  return `hc_buyer_agent_${suffix}_${uid}`
+}
+
+function loadAgentHistory() {
+  try {
+    const raw = localStorage.getItem(agentStorageKey('history'))
+    const list = raw ? JSON.parse(raw) : []
+    agentHistory.value = Array.isArray(list) ? list : []
+  } catch {
+    agentHistory.value = []
+  }
+  try {
+    aiQuery.value = localStorage.getItem(agentStorageKey('draft')) || ''
+  } catch { /* ignore */ }
+}
+
+function persistAgentHistory() {
+  try {
+    localStorage.setItem(agentStorageKey('history'), JSON.stringify(agentHistory.value.slice(-AGENT_HISTORY_LIMIT)))
+  } catch { /* quota */ }
+}
+
+function persistAgentDraft() {
+  try {
+    localStorage.setItem(agentStorageKey('draft'), aiQuery.value || '')
+  } catch { /* ignore */ }
+}
+
+function formatChatTime(ts) {
+  if (!ts) return ''
+  try {
+    return new Date(ts).toLocaleString()
+  } catch {
+    return String(ts)
+  }
+}
+
+function slimRecommendations(list) {
+  return (list || []).slice(0, 12).map((p) => ({
+    productId: p.productId || p.id,
+    id: p.id,
+    name: p.name,
+    subtitle: p.subtitle,
+    coverUrl: p.coverUrl,
+    minPrice: p.minPrice
+  }))
+}
+
+function slimSteps(steps) {
+  return (steps || []).map((s) => ({
+    tool: s.tool,
+    arguments: typeof s.arguments === 'string' ? s.arguments : JSON.stringify(s.arguments || {}),
+    resultSummary: s.resultSummary
+  }))
+}
+
+async function pushAgentTurn(turn) {
+  agentHistory.value.push(turn)
+  if (agentHistory.value.length > AGENT_HISTORY_LIMIT) {
+    agentHistory.value = agentHistory.value.slice(-AGENT_HISTORY_LIMIT)
+  }
+  persistAgentHistory()
+  await nextTick()
+  const el = chatLogRef.value
+  if (el) el.scrollTop = el.scrollHeight
+}
+
+async function clearAgentHistory() {
+  try {
+    await ElMessageBox.confirm('确定清空本机保存的导购对话记录？', '清空记录', { type: 'warning' })
+  } catch {
+    return
+  }
+  agentHistory.value = []
+  persistAgentHistory()
+  ElMessage.success('对话记录已清空')
+}
 
 function requireLogin() {
   if (!localStorage.getItem('token')) {
@@ -229,14 +329,14 @@ const diagOrderNo = ref('')
 const diagResult = ref(null)
 const bundles = ref([])
 const aiQuery = ref('')
-const aiRecs = ref([])
-const aiMeta = ref('')
-const aiMode = ref('')
-const aiSearched = ref(false)
-const aiAppliedSkills = ref([])
 const aiLastFilters = ref(null)
-const agentSteps = ref([])
 const agentRunning = ref(false)
+const lastChatTurn = computed(() => {
+  for (let i = agentHistory.value.length - 1; i >= 0; i -= 1) {
+    if (agentHistory.value[i].type === 'chat') return agentHistory.value[i]
+  }
+  return null
+})
 const growth = ref(null)
 const agentProfile = reactive({ agentName: '荣耀导购 Agent', focusSummary: '' })
 const agentSkills = ref([])
@@ -269,6 +369,7 @@ const profileEdit = reactive({ agentName: '', focusSummary: '' })
 const skillForm = reactive({ skillCode: 'PRICE_FIRST', title: '', maxPrice: 2000, keyword: '手机', note: '' })
 
 onMounted(async () => {
+  loadAgentHistory()
   diagNode.value = await http.get('/aftersale/diagnosis/start')
   bundles.value = await http.get('/products/scene-bundles')
   try {
@@ -279,6 +380,9 @@ onMounted(async () => {
     loadGrowth()
     loadAgent()
   }
+  await nextTick()
+  const el = chatLogRef.value
+  if (el) el.scrollTop = el.scrollHeight
 })
 
 async function quoteTradeIn() {
@@ -471,31 +575,59 @@ async function saveAgentProfile() {
 
 async function runAgent() {
   if (!requireLogin()) return
-  if (!aiQuery.value?.trim()) {
+  const query = aiQuery.value?.trim()
+  if (!query) {
     ElMessage.warning('请描述要做的事，例如：把 sku 101 加入购物车并下单支付')
     return
   }
-  aiSearched.value = true
-  agentSteps.value = []
   agentRunning.value = true
   try {
-    // 多轮工具调用可能较久；超时过短会出现「跑到一半 Request failed/timeout」
-    const res = await http.post('/search/agent/run', { query: aiQuery.value.trim() }, { timeout: 300000 })
-    aiMeta.value = res.reply
-    aiMode.value = 'agent-tools'
-    agentSteps.value = res.steps || []
+    const res = await http.post('/search/agent/run', { query }, { timeout: 300000 })
     if (res.agentName) agentProfile.agentName = res.agentName
-    ElMessage.success('Agent 已完成本轮执行')
+    await pushAgentTurn({
+      id: `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
+      at: Date.now(),
+      type: 'run',
+      query,
+      reply: res.reply || '',
+      mode: 'agent-tools',
+      steps: slimSteps(res.steps),
+      recommendations: [],
+      appliedSkills: [],
+      parsedFilters: null
+    })
+    persistAgentDraft()
+    ElMessage.success('Agent 已完成本轮执行，记录已保存')
   } catch (e) {
     if (handleAuthError(e)) {
-      aiMeta.value = e.message
+      await pushAgentTurn({
+        id: `${Date.now()}-err`,
+        at: Date.now(),
+        type: 'run',
+        query,
+        reply: e.message,
+        mode: 'error',
+        steps: [],
+        recommendations: [],
+        appliedSkills: []
+      })
       return
     }
     let msg = e?.message || 'Agent 执行失败'
     if (/timeout/i.test(msg) || /Network Error/i.test(msg) || /status code 504/i.test(msg)) {
       msg = `${msg}。请缩短指令，并确认已配置 OPENAI_API_KEY、已重启 gateway/search-service`
     }
-    aiMeta.value = msg
+    await pushAgentTurn({
+      id: `${Date.now()}-err`,
+      at: Date.now(),
+      type: 'run',
+      query,
+      reply: msg,
+      mode: 'error',
+      steps: [],
+      recommendations: [],
+      appliedSkills: []
+    })
     ElMessage.error(msg)
   } finally {
     agentRunning.value = false
@@ -503,29 +635,63 @@ async function runAgent() {
 }
 
 async function askAi() {
-  if (!aiQuery.value?.trim()) {
+  const query = aiQuery.value?.trim()
+  if (!query) {
     ElMessage.warning('请先描述您的需求')
     return
   }
-  aiSearched.value = true
-  const res = await http.post('/search/agent/chat', { query: aiQuery.value.trim() })
-  aiRecs.value = res.recommendations || []
-  aiMeta.value = res.explanation
-  aiMode.value = res.mode
-  aiAppliedSkills.value = res.appliedSkills || []
-  aiLastFilters.value = res.parsedFilters || null
-  if (res.agentName) agentProfile.agentName = res.agentName
+  agentChatting.value = true
+  try {
+    const res = await http.post('/search/agent/chat', { query })
+    aiLastFilters.value = res.parsedFilters || null
+    if (res.agentName) agentProfile.agentName = res.agentName
+    await pushAgentTurn({
+      id: `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
+      at: Date.now(),
+      type: 'chat',
+      query,
+      reply: res.explanation || '',
+      mode: res.mode || 'chat',
+      steps: [],
+      recommendations: slimRecommendations(res.recommendations),
+      appliedSkills: res.appliedSkills || [],
+      parsedFilters: res.parsedFilters || null
+    })
+    persistAgentDraft()
+  } catch (e) {
+    if (handleAuthError(e)) return
+    ElMessage.error(e?.message || 'Agent 推荐失败')
+    await pushAgentTurn({
+      id: `${Date.now()}-err`,
+      at: Date.now(),
+      type: 'chat',
+      query,
+      reply: e?.message || '推荐失败',
+      mode: 'error',
+      steps: [],
+      recommendations: [],
+      appliedSkills: []
+    })
+  } finally {
+    agentChatting.value = false
+  }
 }
 
 async function learnSkill() {
   if (!requireLogin()) return
+  const turn = lastChatTurn.value
+  const query = (turn?.query || aiQuery.value || '').trim()
+  if (!query) {
+    ElMessage.warning('没有可学习的推荐对话')
+    return
+  }
   try {
     await http.post('/search/agent/skills/learn', {
-      query: aiQuery.value.trim(),
-      parsedFilters: aiLastFilters.value
+      query,
+      parsedFilters: turn?.parsedFilters || aiLastFilters.value
     })
     agentSkills.value = await http.get('/search/agent/skills')
-    ElMessage.success('已从本次对话学习 Skill')
+    ElMessage.success('已从上次推荐对话学习 Skill')
   } catch (e) {
     if (handleAuthError(e)) return
     ElMessage.error(e?.message || '学习 Skill 失败')
@@ -563,6 +729,22 @@ async function claim(code) {
 .skill-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 12px; }
 .skill-label { font-size: 13px; color: var(--hc-muted); margin-right: 4px; }
 .agent-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
-.agent-steps { margin-top: 12px; }
+.chat-toolbar { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 12px; }
+.chat-log {
+  margin-top: 8px;
+  max-height: 420px;
+  overflow-y: auto;
+  padding: 12px;
+  border: 1px solid var(--el-border-color-lighter);
+  border-radius: 12px;
+  background: linear-gradient(180deg, rgba(248, 250, 252, 0.9), rgba(255, 255, 255, 0.95));
+}
+.chat-turn { margin-bottom: 14px; }
+.chat-bubble { padding: 10px 12px; border-radius: 12px; margin-bottom: 8px; }
+.chat-bubble.user { background: #eff6ff; margin-left: 12%; }
+.chat-bubble.agent { background: #f8fafc; margin-right: 8%; border: 1px solid var(--el-border-color-extra-light); }
+.chat-meta { font-size: 12px; color: var(--hc-muted); margin-bottom: 6px; }
+.chat-text { font-size: 14px; line-height: 1.55; white-space: pre-wrap; word-break: break-word; }
+.chat-steps { margin-top: 8px; }
 .step-result { margin: 4px 0 0; font-size: 12px; white-space: pre-wrap; color: var(--hc-muted); }
 </style>
