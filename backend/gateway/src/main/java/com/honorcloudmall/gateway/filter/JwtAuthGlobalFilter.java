@@ -4,11 +4,14 @@ import com.honorcloudmall.common.core.constants.ServiceConstants;
 import com.honorcloudmall.common.security.JwtProperties;
 import com.honorcloudmall.common.security.JwtUtils;
 import io.jsonwebtoken.Claims;
+import java.nio.charset.StandardCharsets;
 import org.springframework.cloud.gateway.filter.GatewayFilterChain;
 import org.springframework.cloud.gateway.filter.GlobalFilter;
 import org.springframework.core.Ordered;
+import org.springframework.core.io.buffer.DataBuffer;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
 import org.springframework.http.server.reactive.ServerHttpRequest;
 import org.springframework.stereotype.Component;
 import org.springframework.web.server.ServerWebExchange;
@@ -34,8 +37,7 @@ public class JwtAuthGlobalFilter implements GlobalFilter, Ordered {
       if (publicPath) {
         return chain.filter(exchange);
       }
-      exchange.getResponse().setStatusCode(HttpStatus.UNAUTHORIZED);
-      return exchange.getResponse().setComplete();
+      return unauthorized(exchange, "未登录或登录已过期，请重新登录后再使用 Agent 执行");
     }
     try {
       String token = auth.substring(ServiceConstants.BEARER_PREFIX.length());
@@ -43,15 +45,22 @@ public class JwtAuthGlobalFilter implements GlobalFilter, Ordered {
       Long userId = toLong(claims.get("uid"));
       String role = claims.get("role", String.class);
       if (path.startsWith("/api/admin/") && !ServiceConstants.ROLE_ADMIN.equals(role)) {
-        exchange.getResponse().setStatusCode(HttpStatus.FORBIDDEN);
-        return exchange.getResponse().setComplete();
+        return forbidden(exchange, "需要管理员权限");
       }
       if (path.contains("/admin/") && !path.startsWith("/api/admin/")
           && !ServiceConstants.ROLE_ADMIN.equals(role)) {
-        exchange.getResponse().setStatusCode(HttpStatus.FORBIDDEN);
-        return exchange.getResponse().setComplete();
+        return forbidden(exchange, "需要管理员权限");
+      }
+      if (userId == null && requiresUserId(path, method)) {
+        return unauthorized(exchange, "登录凭证无效（缺少用户身份），请重新登录");
       }
       ServerHttpRequest.Builder builder = exchange.getRequest().mutate();
+      // 避免下游重复头；强制以网关解析结果为准
+      builder.headers(h -> {
+        h.remove(ServiceConstants.HEADER_USER_ID);
+        h.remove(ServiceConstants.HEADER_USER_ROLE);
+        h.remove("X-Username");
+      });
       if (userId != null) {
         builder.header(ServiceConstants.HEADER_USER_ID, String.valueOf(userId));
       }
@@ -66,9 +75,45 @@ public class JwtAuthGlobalFilter implements GlobalFilter, Ordered {
       if (publicPath) {
         return chain.filter(exchange);
       }
-      exchange.getResponse().setStatusCode(HttpStatus.UNAUTHORIZED);
-      return exchange.getResponse().setComplete();
+      return unauthorized(exchange, "登录已过期或令牌无效，请重新登录");
     }
+  }
+
+  private static boolean requiresUserId(String path, String method) {
+    if (path.startsWith("/api/search/agent/run")
+        || path.startsWith("/api/search/agent/permissions")
+        || path.startsWith("/api/search/agent/profile")
+        || path.startsWith("/api/search/agent/skills")
+        || path.startsWith("/api/search/agent/merchant")
+        || path.startsWith("/api/search/agent/platform")) {
+      return true;
+    }
+    return !"GET".equalsIgnoreCase(method) && !path.startsWith("/api/auth/");
+  }
+
+  private static Mono<Void> unauthorized(ServerWebExchange exchange, String message) {
+    return writeJson(exchange, HttpStatus.UNAUTHORIZED, 401, message);
+  }
+
+  private static Mono<Void> forbidden(ServerWebExchange exchange, String message) {
+    return writeJson(exchange, HttpStatus.FORBIDDEN, 403, message);
+  }
+
+  private static Mono<Void> writeJson(ServerWebExchange exchange, HttpStatus status, int code, String message) {
+    byte[] bytes = ("{\"code\":" + code + ",\"message\":\"" + escapeJson(message) + "\",\"data\":null}")
+        .getBytes(StandardCharsets.UTF_8);
+    exchange.getResponse().setStatusCode(status);
+    exchange.getResponse().getHeaders().setContentType(MediaType.APPLICATION_JSON);
+    exchange.getResponse().getHeaders().setContentLength(bytes.length);
+    DataBuffer buffer = exchange.getResponse().bufferFactory().wrap(bytes);
+    return exchange.getResponse().writeWith(Mono.just(buffer));
+  }
+
+  private static String escapeJson(String s) {
+    if (s == null) {
+      return "";
+    }
+    return s.replace("\\", "\\\\").replace("\"", "\\\"");
   }
 
   private boolean isPublic(String path, String method) {
@@ -106,7 +151,8 @@ public class JwtAuthGlobalFilter implements GlobalFilter, Ordered {
       return true;
     }
     if (path.startsWith("/api/search/") && !path.startsWith("/api/search/admin/")) {
-      return true;
+      // Agent 执行/权限/画像/Skill 必须鉴权，不可被「search GET 公开」规则放行
+      return !requiresUserId(path, method);
     }
     if (path.startsWith("/api/brands")) {
       return !requiresBrandAuth(path);

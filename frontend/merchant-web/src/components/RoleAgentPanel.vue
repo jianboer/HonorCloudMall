@@ -28,24 +28,29 @@
     </el-card>
     <p v-if="reply" class="hint reply">{{ reply }}</p>
 
-    <el-dialog v-model="profileDlg" title="Agent 画像" width="420px">
+    <el-dialog v-model="profileDlg" title="Agent 画像" width="420px" append-to-body>
       <el-form label-width="80px">
         <el-form-item label="名称"><el-input v-model="profileEdit.agentName" /></el-form-item>
         <el-form-item label="备注"><el-input v-model="profileEdit.focusSummary" type="textarea" /></el-form-item>
       </el-form>
       <template #footer><el-button type="primary" @click="saveProfile">保存</el-button></template>
     </el-dialog>
-    <el-dialog v-model="permDlg" title="工具权限" width="520px">
-      <template v-for="group in permGroups" :key="group.name">
-        <h4 class="perm-cat">{{ group.name }}</h4>
-        <div v-for="p in group.items" :key="p.toolName" class="perm-row">
-          <span>{{ p.label }}</span>
-          <el-switch v-model="p.enabled" />
-        </div>
-      </template>
+    <el-dialog v-model="permDlg" title="工具权限" width="520px" append-to-body>
+      <div v-loading="permLoading">
+        <template v-if="permissions.length">
+          <template v-for="group in permGroups" :key="group.name">
+            <h4 class="perm-cat">{{ group.name }}</h4>
+            <div v-for="p in group.items" :key="p.toolName" class="perm-row">
+              <span>{{ p.label }}</span>
+              <el-switch v-model="p.enabled" />
+            </div>
+          </template>
+        </template>
+        <p v-else class="hint">暂无权限项（请确认 migrate-v2.4 与 search-service）</p>
+      </div>
       <template #footer><el-button type="primary" @click="savePerms">保存</el-button></template>
     </el-dialog>
-    <el-dialog v-model="skillDlg" title="添加 Skill" width="440px">
+    <el-dialog v-model="skillDlg" title="添加 Skill" width="440px" append-to-body>
       <el-form label-width="80px">
         <el-form-item label="模板">
           <el-select v-model="skillForm.skillCode" style="width:100%" @change="applyTpl">
@@ -57,7 +62,10 @@
           <el-input v-model="skillForm.note" type="textarea" />
         </el-form-item>
       </el-form>
-      <template #footer><el-button type="primary" @click="saveSkill">保存</el-button></template>
+      <template #footer>
+        <el-button @click="skillDlg = false">取消</el-button>
+        <el-button type="primary" :loading="skillSaving" @click="saveSkill">保存</el-button>
+      </template>
     </el-dialog>
   </el-card>
 </template>
@@ -84,7 +92,9 @@ const steps = ref([])
 const running = ref(false)
 const profileDlg = ref(false)
 const permDlg = ref(false)
+const permLoading = ref(false)
 const skillDlg = ref(false)
+const skillSaving = ref(false)
 const skillForm = reactive({ skillCode: 'SHIP_FIRST', title: '', note: '' })
 const currentShopId = ref(getMerchantShopId())
 
@@ -118,57 +128,91 @@ function openProfileDlg() {
 }
 
 async function saveProfile() {
-  const p = await http.post(`${props.apiPrefix}/profile`, profileEdit)
-  profile.agentName = p.agentName
-  profile.focusSummary = p.focusSummary || ''
-  profileDlg.value = false
-  ElMessage.success('已保存')
+  try {
+    const p = await http.post(`${props.apiPrefix}/profile`, profileEdit)
+    profile.agentName = p.agentName
+    profile.focusSummary = p.focusSummary || ''
+    profileDlg.value = false
+    ElMessage.success('已保存')
+  } catch (e) {
+    ElMessage.error(e?.message || '保存失败')
+  }
 }
 
 async function openPermDlg() {
   permDlg.value = true
+  permLoading.value = true
   try {
-    permissions.value = await http.get(`${props.apiPrefix}/permissions`)
+    const list = await http.get(`${props.apiPrefix}/permissions`)
+    permissions.value = Array.isArray(list) ? list : []
   } catch (e) {
     permissions.value = []
     ElMessage.warning(e?.message || '权限加载失败')
+  } finally {
+    permLoading.value = false
   }
 }
 
 async function savePerms() {
-  await http.post(`${props.apiPrefix}/permissions`, {
-    permissions: permissions.value.map((p) => ({ toolName: p.toolName, enabled: p.enabled }))
-  })
-  permDlg.value = false
-  ElMessage.success('权限已保存')
+  try {
+    await http.post(`${props.apiPrefix}/permissions`, {
+      permissions: permissions.value.map((p) => ({ toolName: p.toolName, enabled: p.enabled }))
+    })
+    permDlg.value = false
+    ElMessage.success('权限已保存')
+  } catch (e) {
+    ElMessage.error(e?.message || '保存权限失败')
+  }
 }
 
 function openSkillDlg() {
+  skillForm.skillCode = templates.value[0]?.skillCode || 'SHIP_FIRST'
   applyTpl()
   skillDlg.value = true
 }
 
 function applyTpl() {
   const t = templates.value.find((x) => x.skillCode === skillForm.skillCode)
-  skillForm.title = t?.title || skillForm.skillCode
+  skillForm.title = (t?.title || skillForm.skillCode || '自定义 Skill').trim()
 }
 
 async function saveSkill() {
-  const config = skillForm.skillCode === 'CUSTOM' ? { note: skillForm.note } : {}
-  await http.post(`${props.apiPrefix}/skills`, {
-    skillCode: skillForm.skillCode,
-    title: skillForm.title,
-    config,
-    enabled: true
-  })
-  skillDlg.value = false
-  skills.value = await http.get(`${props.apiPrefix}/skills`)
-  ElMessage.success('Skill 已保存')
+  const title = (skillForm.title || '').trim()
+  if (!skillForm.skillCode) {
+    ElMessage.warning('请选择 Skill 模板')
+    return
+  }
+  if (!title) {
+    ElMessage.warning('请填写名称')
+    return
+  }
+  skillSaving.value = true
+  try {
+    const config = skillForm.skillCode === 'CUSTOM' ? { note: skillForm.note } : {}
+    await http.post(`${props.apiPrefix}/skills`, {
+      skillCode: skillForm.skillCode,
+      title,
+      config,
+      enabled: true,
+      sortOrder: 0
+    })
+    skillDlg.value = false
+    skills.value = await http.get(`${props.apiPrefix}/skills`)
+    ElMessage.success('Skill 已保存')
+  } catch (e) {
+    ElMessage.error(e?.message || '保存 Skill 失败（请确认已执行 migrate-v2.4.sql）')
+  } finally {
+    skillSaving.value = false
+  }
 }
 
 async function removeSkill(id) {
-  await http.delete(`${props.apiPrefix}/skills`, { params: { id } })
-  skills.value = await http.get(`${props.apiPrefix}/skills`)
+  try {
+    await http.delete(`${props.apiPrefix}/skills`, { params: { id } })
+    skills.value = await http.get(`${props.apiPrefix}/skills`)
+  } catch (e) {
+    ElMessage.error(e?.message || '删除失败')
+  }
 }
 
 async function run() {
@@ -183,12 +227,12 @@ async function run() {
     currentShopId.value = getMerchantShopId()
     const body = { query: query.value.trim() }
     if (props.passShopId && currentShopId.value) body.shopId = currentShopId.value
-    const res = await http.post(`${props.apiPrefix}/run`, body)
+    const res = await http.post(`${props.apiPrefix}/run`, body, { timeout: 300000 })
     reply.value = res.reply
     steps.value = res.steps || []
     if (res.agentName) profile.agentName = res.agentName
   } catch (e) {
-    ElMessage.error(e.message)
+    ElMessage.error(e.message || 'Agent 执行失败')
   } finally {
     running.value = false
   }

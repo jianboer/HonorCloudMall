@@ -160,7 +160,8 @@
             </el-form-item>
           </el-form>
           <template #footer>
-            <el-button type="primary" @click="saveSkill">保存 Skill</el-button>
+            <el-button @click="skillDlg = false">取消</el-button>
+            <el-button type="primary" :loading="skillSaving" @click="saveSkill">保存 Skill</el-button>
           </template>
         </el-dialog>
       </el-tab-pane>
@@ -189,11 +190,34 @@
 import { computed, onMounted, reactive, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
-import http from '../api'
+import http, { clearAuth } from '../api'
 import PageHeader from '../components/PageHeader.vue'
 import ProductCard from '../components/ProductCard.vue'
 
 const router = useRouter()
+const loggedIn = ref(!!localStorage.getItem('token'))
+
+function requireLogin() {
+  if (!localStorage.getItem('token')) {
+    ElMessage.warning('请先登录')
+    router.push('/login')
+    return false
+  }
+  return true
+}
+
+function handleAuthError(e) {
+  const msg = e?.message || ''
+  if (/登录|未登录|过期|401/i.test(msg)) {
+    clearAuth()
+    loggedIn.value = false
+    ElMessage.error(msg || '登录已过期，请重新登录')
+    router.push('/login')
+    return true
+  }
+  return false
+}
+
 const tab = ref('tradein')
 const tradeIn = reactive({ deviceModel: '', conditionGrade: 'A', hasDamage: false })
 const lastQuote = ref(null)
@@ -214,7 +238,6 @@ const aiLastFilters = ref(null)
 const agentSteps = ref([])
 const agentRunning = ref(false)
 const growth = ref(null)
-const loggedIn = ref(!!localStorage.getItem('token'))
 const agentProfile = reactive({ agentName: '荣耀导购 Agent', focusSummary: '' })
 const agentSkills = ref([])
 const skillTemplates = ref([])
@@ -222,6 +245,7 @@ const profileDlg = ref(false)
 const permDlg = ref(false)
 const permLoading = ref(false)
 const skillDlg = ref(false)
+const skillSaving = ref(false)
 const agentPermissions = ref([])
 const FALLBACK_PERMS = [
   { toolName: 'search_products', label: '搜索商品', category: '浏览', description: '按关键词/价格搜索', enabled: true },
@@ -333,14 +357,18 @@ function openProfileDlg() {
 }
 
 async function openPermDlg() {
-  if (!localStorage.getItem('token')) { router.push('/login'); return }
+  if (!requireLogin()) return
   // 先打开弹窗，避免接口失败时看起来「点不开」
   permDlg.value = true
   permLoading.value = true
   try {
     const list = await http.get('/search/agent/permissions')
-    agentPermissions.value = Array.isArray(list) ? list : FALLBACK_PERMS
+    agentPermissions.value = Array.isArray(list) && list.length ? list : FALLBACK_PERMS.map((p) => ({ ...p }))
   } catch (e) {
+    if (handleAuthError(e)) {
+      permDlg.value = false
+      return
+    }
     agentPermissions.value = FALLBACK_PERMS.map((p) => ({ ...p }))
     ElMessage.warning((e?.message || '权限接口不可用') + '，已显示本地默认项；保存前请执行 migrate-v2.3 并重启 search-service')
   } finally {
@@ -356,36 +384,56 @@ async function saveAgentPermissions() {
     permDlg.value = false
     ElMessage.success('Agent 权限已保存')
   } catch (e) {
+    if (handleAuthError(e)) return
     ElMessage.error(e?.message || '保存失败（请确认已执行 migrate-v2.3.sql）')
   }
 }
 
 function openSkillDlg() {
-  if (!localStorage.getItem('token')) { router.push('/login'); return }
-  skillForm.skillCode = 'PRICE_FIRST'
+  if (!requireLogin()) return
+  skillForm.skillCode = skillTemplates.value[0]?.skillCode || 'PRICE_FIRST'
   applyTemplate()
   skillDlg.value = true
 }
 
 function applyTemplate() {
   const t = skillTemplates.value.find((x) => x.skillCode === skillForm.skillCode)
-  skillForm.title = t?.title || skillForm.skillCode
+  skillForm.title = (t?.title || skillForm.skillCode || '自定义 Skill').trim()
 }
 
 async function saveSkill() {
+  if (!requireLogin()) return
+  const title = (skillForm.title || '').trim()
+  if (!skillForm.skillCode) {
+    ElMessage.warning('请选择 Skill 模板')
+    return
+  }
+  if (!title) {
+    ElMessage.warning('请填写显示名')
+    return
+  }
   const config = {}
   if (skillForm.skillCode === 'BUDGET_CAP') config.maxPrice = skillForm.maxPrice
   if (skillForm.skillCode === 'CATEGORY_FOCUS') config.keyword = skillForm.keyword
   if (skillForm.skillCode === 'CUSTOM') config.note = skillForm.note
-  await http.post('/search/agent/skills', {
-    skillCode: skillForm.skillCode,
-    title: skillForm.title,
-    config,
-    enabled: true
-  })
-  skillDlg.value = false
-  agentSkills.value = await http.get('/search/agent/skills')
-  ElMessage.success('Skill 已保存')
+  skillSaving.value = true
+  try {
+    await http.post('/search/agent/skills', {
+      skillCode: skillForm.skillCode,
+      title,
+      config,
+      enabled: true,
+      sortOrder: 0
+    })
+    skillDlg.value = false
+    agentSkills.value = await http.get('/search/agent/skills')
+    ElMessage.success('Skill 已保存')
+  } catch (e) {
+    if (handleAuthError(e)) return
+    ElMessage.error(e?.message || '保存 Skill 失败（请确认已执行 migrate-v2.2.sql）')
+  } finally {
+    skillSaving.value = false
+  }
 }
 
 async function removeSkill(id) {
@@ -402,7 +450,7 @@ async function saveAgentProfile() {
 }
 
 async function runAgent() {
-  if (!localStorage.getItem('token')) { router.push('/login'); return }
+  if (!requireLogin()) return
   if (!aiQuery.value?.trim()) {
     ElMessage.warning('请描述要做的事，例如：把 sku 101 加入购物车并下单支付')
     return
@@ -419,9 +467,13 @@ async function runAgent() {
     if (res.agentName) agentProfile.agentName = res.agentName
     ElMessage.success('Agent 已完成本轮执行')
   } catch (e) {
+    if (handleAuthError(e)) {
+      aiMeta.value = e.message
+      return
+    }
     let msg = e?.message || 'Agent 执行失败'
-    if (/timeout/i.test(msg) || /Network Error/i.test(msg) || /^Request failed/i.test(msg)) {
-      msg = `${msg}。Agent 执行较久，请确认 OPENAI_API_KEY、网关已重启，并尽量缩短指令（如「把 sku 101 加入购物车」）`
+    if (/timeout/i.test(msg) || /Network Error/i.test(msg) || /status code 504/i.test(msg)) {
+      msg = `${msg}。请缩短指令，并确认已配置 OPENAI_API_KEY、已重启 gateway/search-service`
     }
     aiMeta.value = msg
     ElMessage.error(msg)
@@ -446,13 +498,18 @@ async function askAi() {
 }
 
 async function learnSkill() {
-  if (!localStorage.getItem('token')) { router.push('/login'); return }
-  await http.post('/search/agent/skills/learn', {
-    query: aiQuery.value.trim(),
-    parsedFilters: aiLastFilters.value
-  })
-  agentSkills.value = await http.get('/search/agent/skills')
-  ElMessage.success('已从本次对话学习 Skill')
+  if (!requireLogin()) return
+  try {
+    await http.post('/search/agent/skills/learn', {
+      query: aiQuery.value.trim(),
+      parsedFilters: aiLastFilters.value
+    })
+    agentSkills.value = await http.get('/search/agent/skills')
+    ElMessage.success('已从本次对话学习 Skill')
+  } catch (e) {
+    if (handleAuthError(e)) return
+    ElMessage.error(e?.message || '学习 Skill 失败')
+  }
 }
 
 async function loadGrowth() {

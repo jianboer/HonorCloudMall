@@ -1,5 +1,6 @@
 package com.honorcloudmall.common.web;
 
+import com.honorcloudmall.common.core.constants.ServiceConstants;
 import com.honorcloudmall.common.core.exception.BusinessException;
 import com.honorcloudmall.common.core.exception.ErrorCodes;
 import com.honorcloudmall.common.core.result.ApiResponse;
@@ -36,9 +37,14 @@ public class GlobalExceptionHandler {
   }
 
   @ExceptionHandler(MissingRequestHeaderException.class)
-  @ResponseStatus(HttpStatus.BAD_REQUEST)
+  @ResponseStatus(HttpStatus.UNAUTHORIZED)
   public ApiResponse<Void> handleMissingHeader(MissingRequestHeaderException ex) {
-    return ApiResponse.fail(ErrorCodes.BAD_REQUEST, "缺少请求头 " + ex.getHeaderName());
+    String name = ex.getHeaderName();
+    if (ServiceConstants.HEADER_USER_ID.equalsIgnoreCase(name)
+        || "X-User-Id".equalsIgnoreCase(name)) {
+      return ApiResponse.fail(ErrorCodes.UNAUTHORIZED, "请先登录后再操作");
+    }
+    return ApiResponse.fail(ErrorCodes.BAD_REQUEST, "缺少请求头 " + name);
   }
 
   @ExceptionHandler(MissingServletRequestParameterException.class)
