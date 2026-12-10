@@ -74,7 +74,7 @@
           <el-select v-model="tradeInQuoteId" placeholder="以旧换新估价（可选）" clearable style="width:100%;margin-bottom:10px" @change="scheduleOrderPreview">
             <el-option v-for="q in tradeInQuotes" :key="q.id" :label="`${q.deviceModel} · ¥${q.quoteAmount}`" :value="q.id" />
           </el-select>
-          <div v-else-if="couponPreview && !preview" class="summary-row discount">
+          <div v-if="couponPreview && !preview" class="summary-row discount">
             <span>优惠券</span><span>-¥{{ couponPreview.discountAmount }}</span>
           </div>
           <div class="summary-row hint-row" v-if="fullReductionRules.length">
