@@ -97,6 +97,7 @@ public class TradeOrderService {
   private final InvoiceService invoiceService;
   private final PayPostTaskService payPostTaskService;
   private final RedisLockService redisLockService;
+  private final TradeInService tradeInService;
 
   public TradeOrderService(
       CartItemMapper cartItemMapper,
@@ -116,7 +117,8 @@ public class TradeOrderService {
       PaymentRecordMapper paymentRecordMapper,
       InvoiceService invoiceService,
       PayPostTaskService payPostTaskService,
-      RedisLockService redisLockService) {
+      RedisLockService redisLockService,
+      TradeInService tradeInService) {
     this.cartItemMapper = cartItemMapper;
     this.orderMapper = orderMapper;
     this.orderItemMapper = orderItemMapper;
@@ -135,6 +137,7 @@ public class TradeOrderService {
     this.invoiceService = invoiceService;
     this.payPostTaskService = payPostTaskService;
     this.redisLockService = redisLockService;
+    this.tradeInService = tradeInService;
   }
 
   public void addCart(Long userId, Long skuId, int quantity) {
@@ -213,7 +216,7 @@ public class TradeOrderService {
   /** 结算试算（运费/满减/券/积分），与下单逻辑一致但不落库 */
   public OrderPreviewDto previewOrder(Long userId, CreateOrderRequest request) {
     if (request == null) {
-      request = new CreateOrderRequest(null, null, null, null, null, null, null);
+      request = new CreateOrderRequest(null, null, null, null, null, null, null, null);
     }
     List<CartLineDto> details = cartDetails(userId);
     if (request.skuIds() != null && !request.skuIds().isEmpty()) {
@@ -269,10 +272,12 @@ public class TradeOrderService {
       pointsToUse = maxPointsDiscount.multiply(BigDecimal.valueOf(POINTS_PER_YUAN)).intValue();
       pointsDiscount = BigDecimal.valueOf(pointsToUse).divide(BigDecimal.valueOf(POINTS_PER_YUAN), 2, RoundingMode.DOWN);
     }
-    BigDecimal payAmount = beforePoints.subtract(pointsDiscount).max(BigDecimal.ZERO);
+    BigDecimal afterPoints = beforePoints.subtract(pointsDiscount).max(BigDecimal.ZERO);
+    BigDecimal tradeInDiscount = tradeInService.consumeForOrder(userId, request.tradeInQuoteId(), afterPoints);
+    BigDecimal payAmount = afterPoints.subtract(tradeInDiscount).max(BigDecimal.ZERO);
     return new OrderPreviewDto(
-        goodsTotal, couponDiscount, fullReductionDiscount, shippingFee, pointsDiscount, payAmount,
-        freeShipping, shopIds.size());
+        goodsTotal, couponDiscount, fullReductionDiscount, shippingFee, pointsDiscount, tradeInDiscount,
+        payAmount, freeShipping, shopIds.size());
   }
 
   @Transactional
@@ -308,7 +313,7 @@ public class TradeOrderService {
     }
     try {
     if (request == null) {
-      request = new CreateOrderRequest(null, null, null, null, null, null, null);
+      request = new CreateOrderRequest(null, null, null, null, null, null, null, null);
     }
     List<CartLineDto> details = cartDetails(userId);
     if (request.skuIds() != null && !request.skuIds().isEmpty()) {
@@ -379,14 +384,18 @@ public class TradeOrderService {
       pointsToUse = maxPointsDiscount.multiply(BigDecimal.valueOf(POINTS_PER_YUAN)).intValue();
       pointsDiscount = BigDecimal.valueOf(pointsToUse).divide(BigDecimal.valueOf(POINTS_PER_YUAN), 2, RoundingMode.DOWN);
     }
-    BigDecimal pay = beforePoints.subtract(pointsDiscount).max(BigDecimal.ZERO);
+    BigDecimal afterPoints = beforePoints.subtract(pointsDiscount).max(BigDecimal.ZERO);
+    BigDecimal tradeInDiscount = tradeInService.consumeForOrder(userId, request.tradeInQuoteId(), afterPoints);
+    BigDecimal pay = afterPoints.subtract(tradeInDiscount).max(BigDecimal.ZERO);
 
     Order order = new Order();
     order.setOrderNo(SnowflakeIdGenerator.nextOrderNo());
     order.setUserId(userId);
     order.setTotalAmount(total);
-    order.setDiscountAmount(discount.add(pointsDiscount));
+    order.setDiscountAmount(discount.add(pointsDiscount).add(tradeInDiscount));
     order.setPayAmount(pay);
+    order.setTradeInQuoteId(request.tradeInQuoteId());
+    order.setTradeInDeduct(tradeInDiscount);
     order.setShippingFee(shippingFee);
     order.setPointsUsed(pointsToUse);
     order.setCouponCode(coupon);
@@ -398,6 +407,7 @@ public class TradeOrderService {
     applyAddress(order, userId, request.addressId());
     orderMapper.insert(order);
     logStatus(order.getId(), null, OrderStatus.CREATED, "buyer", "创建订单");
+    tradeInService.bindQuoteToOrder(userId, request.tradeInQuoteId(), order.getId(), tradeInDiscount);
 
     if (pointsToUse > 0) {
       Map<String, Object> spendBody = new HashMap<>();
@@ -455,7 +465,8 @@ public class TradeOrderService {
     addCart(userId, request.skuId(), request.quantity());
     CreateOrderRequest body = new CreateOrderRequest(
         request.couponCode(), request.addressId(), request.remark(), request.pointsToUse(),
-        request.invoiceTitle(), request.invoiceTaxNo(), java.util.List.of(request.skuId()));
+        request.invoiceTitle(), request.invoiceTaxNo(), java.util.List.of(request.skuId()),
+        request.tradeInQuoteId());
     return createFromCart(userId, body, idempotentKey);
   }
 
@@ -741,6 +752,8 @@ public class TradeOrderService {
     order.setCompletedAt(LocalDateTime.now());
     orderMapper.updateById(order);
     logStatus(order.getId(), from, OrderStatus.COMPLETED, "buyer", "确认收货");
+    tradeInService.fulfillOnOrderCompleted(order);
+    enqueueOrderCompleted(order);
     return order;
   }
 
@@ -1124,6 +1137,16 @@ public class TradeOrderService {
     outboxMapper.insert(msg);
   }
 
+  private void enqueueOrderCompleted(Order order) {
+    OutboxMessage msg = new OutboxMessage();
+    msg.setTopic(MqTopics.ROUTING_ORDER_COMPLETED);
+    msg.setPayload(order.getId() + ":" + order.getUserId() + ":" + order.getOrderNo());
+    msg.setStatus("PENDING");
+    msg.setCreatedAt(LocalDateTime.now());
+    msg.setRetryCount(0);
+    outboxMapper.insert(msg);
+  }
+
   private void refundPointsIfNeeded(Order order) {
     if (order.getPointsUsed() == null || order.getPointsUsed() <= 0) {
       return;
@@ -1205,7 +1228,7 @@ public class TradeOrderService {
     return order;
   }
 
-  private List<OrderItem> orderItems(Long orderId) {
+  public List<OrderItem> orderItems(Long orderId) {
     return orderItemMapper.selectList(new LambdaQueryWrapper<OrderItem>().eq(OrderItem::getOrderId, orderId));
   }
 

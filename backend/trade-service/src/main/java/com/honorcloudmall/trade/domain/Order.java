@@ -32,6 +32,8 @@ public class Order {
   private LocalDateTime expireAt;
   private String invoiceTitle;
   private String invoiceTaxNo;
+  private Long tradeInQuoteId;
+  private BigDecimal tradeInDeduct;
 
   public Long getId() { return id; }
   public void setId(Long id) { this.id = id; }
@@ -79,4 +81,8 @@ public class Order {
   public void setInvoiceTitle(String invoiceTitle) { this.invoiceTitle = invoiceTitle; }
   public String getInvoiceTaxNo() { return invoiceTaxNo; }
   public void setInvoiceTaxNo(String invoiceTaxNo) { this.invoiceTaxNo = invoiceTaxNo; }
+  public Long getTradeInQuoteId() { return tradeInQuoteId; }
+  public void setTradeInQuoteId(Long tradeInQuoteId) { this.tradeInQuoteId = tradeInQuoteId; }
+  public BigDecimal getTradeInDeduct() { return tradeInDeduct; }
+  public void setTradeInDeduct(BigDecimal tradeInDeduct) { this.tradeInDeduct = tradeInDeduct; }
 }

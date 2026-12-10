@@ -36,6 +36,7 @@
           <el-menu-item index="/coupons">领券</el-menu-item>
           <el-menu-item index="/compare">对比</el-menu-item>
           <el-menu-item index="/service">客服</el-menu-item>
+          <el-menu-item index="/innovation">智慧服务</el-menu-item>
           <el-sub-menu index="more">
             <template #title>更多</template>
             <el-menu-item index="/member">会员</el-menu-item>

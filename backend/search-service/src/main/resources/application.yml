@@ -26,3 +26,8 @@ spring:
 mybatis-plus:
   configuration:
     map-underscore-to-camel-case: true
+honor:
+  ai:
+    openai-api-key: ${OPENAI_API_KEY:}
+    openai-base-url: ${OPENAI_BASE_URL:https://api.openai.com/v1}
+    openai-model: ${OPENAI_MODEL:gpt-4o-mini}

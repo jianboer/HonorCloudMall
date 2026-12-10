@@ -8,6 +8,7 @@ public record OrderPreviewDto(
     BigDecimal fullReductionDiscount,
     BigDecimal shippingFee,
     BigDecimal pointsDiscount,
+    BigDecimal tradeInDiscount,
     BigDecimal payAmount,
     boolean freeShipping,
     int shopCount) {}

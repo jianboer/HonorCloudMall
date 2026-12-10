@@ -68,6 +68,12 @@
           <div v-if="preview && Number(preview.pointsDiscount) > 0" class="summary-row discount">
             <span>积分抵现</span><span>-¥{{ preview.pointsDiscount }}</span>
           </div>
+          <div v-if="preview && Number(preview.tradeInDiscount) > 0" class="summary-row discount">
+            <span>以旧换新</span><span>-¥{{ preview.tradeInDiscount }}</span>
+          </div>
+          <el-select v-model="tradeInQuoteId" placeholder="以旧换新估价（可选）" clearable style="width:100%;margin-bottom:10px" @change="scheduleOrderPreview">
+            <el-option v-for="q in tradeInQuotes" :key="q.id" :label="`${q.deviceModel} · ¥${q.quoteAmount}`" :value="q.id" />
+          </el-select>
           <div v-else-if="couponPreview && !preview" class="summary-row discount">
             <span>优惠券</span><span>-¥{{ couponPreview.discountAmount }}</span>
           </div>
@@ -156,6 +162,8 @@ const selectedRows = ref([])
 const selectAllValid = ref(false)
 const preview = ref(null)
 const previewLoading = ref(false)
+const tradeInQuoteId = ref(null)
+const tradeInQuotes = ref([])
 
 const FREE_SHIP = 99
 
@@ -206,7 +214,7 @@ watch(goodsAmount, () => {
 })
 
 watch(
-  () => [selectedRows.value.length, coupon.value, pointsToUse.value, addressId.value],
+  () => [selectedRows.value.length, coupon.value, pointsToUse.value, addressId.value, tradeInQuoteId.value],
   () => scheduleOrderPreview(),
   { deep: true }
 )
@@ -214,12 +222,16 @@ watch(
 async function reloadCart() {
   loading.value = true
   try {
-    const [cart, addr, mine, rules] = await Promise.all([
+    const [cart, addr, mine, rules, quotes] = await Promise.all([
       http.get('/trade/cart/details'),
       http.get('/users/addresses'),
       http.get('/promotions/coupons/mine/detail').catch(() => []),
-      http.get('/promotions/full-reduction/rules').catch(() => [])
+      http.get('/promotions/full-reduction/rules').catch(() => []),
+      http.get('/trade/trade-in/quotes/mine').catch(() => [])
     ])
+    tradeInQuotes.value = (quotes || []).filter((q) => q.status === 'QUOTED')
+    const saved = localStorage.getItem('trade_in_quote_id')
+    if (saved) tradeInQuoteId.value = Number(saved)
     rows.value = cart
     addresses.value = addr
     myCoupons.value = mine || []
@@ -302,7 +314,8 @@ async function fetchOrderPreview() {
       couponCode: coupon.value || null,
       addressId: addressId.value || null,
       pointsToUse: pointsToUse.value || null,
-      skuIds
+      skuIds,
+      tradeInQuoteId: tradeInQuoteId.value || null
     })
   } catch {
     preview.value = null
@@ -352,7 +365,8 @@ async function checkout() {
       pointsToUse: pointsToUse.value || null,
       invoiceTitle: invoiceTitle.value || null,
       invoiceTaxNo: invoiceTaxNo.value || null,
-      skuIds
+      skuIds,
+      tradeInQuoteId: tradeInQuoteId.value || null
     }
     const idem = newIdempotentKey()
     const order = await http.post('/trade/orders', body, { headers: { 'X-Idempotent-Key': idem } })

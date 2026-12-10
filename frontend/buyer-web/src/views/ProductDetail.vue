@@ -187,6 +187,7 @@ async function load() {
     await loadAlsoLike()
     if (localStorage.getItem('token')) {
       await refreshAlerts()
+      http.post('/users/growth/tasks/BROWSE/complete').catch(() => {})
     }
   } catch (e) {
     ElMessage.error(e.message)

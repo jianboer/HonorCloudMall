@@ -8,4 +8,5 @@ public record DirectOrderRequest(
     String remark,
     Integer pointsToUse,
     String invoiceTitle,
-    String invoiceTaxNo) {}
+    String invoiceTaxNo,
+    Long tradeInQuoteId) {}

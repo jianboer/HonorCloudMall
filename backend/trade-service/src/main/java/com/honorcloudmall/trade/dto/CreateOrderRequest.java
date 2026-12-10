@@ -9,4 +9,5 @@ public record CreateOrderRequest(
     Integer pointsToUse,
     String invoiceTitle,
     String invoiceTaxNo,
-    List<Long> skuIds) {}
+    List<Long> skuIds,
+    Long tradeInQuoteId) {}
