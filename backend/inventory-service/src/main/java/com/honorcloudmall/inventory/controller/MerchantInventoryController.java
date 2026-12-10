@@ -31,9 +31,10 @@ public class MerchantInventoryController {
   @GetMapping("/low-stock")
   public ApiResponse<List<SkuStock>> lowStock(
       @RequestHeader(ServiceConstants.HEADER_USER_ID) Long userId,
+      @RequestParam(required = false) Long shopId,
       @RequestParam(defaultValue = "10") int threshold,
       @RequestParam(defaultValue = "50") int limit) {
-    RemoteShop shop = unwrap(productInternalClient.shopByOwner(userId), "店铺不可用");
+    RemoteShop shop = unwrap(productInternalClient.resolveShop(userId, shopId), "店铺不可用");
     if (shop == null || shop.getId() == null) {
       throw new BusinessException(ErrorCodes.NOT_FOUND, "尚未绑定店铺");
     }
@@ -43,7 +44,9 @@ public class MerchantInventoryController {
 
   private static <T> T unwrap(ApiResponse<T> resp, String msg) {
     if (resp == null || resp.code() != 0) {
-      throw new BusinessException(ErrorCodes.INTERNAL, msg);
+      int code = resp != null ? resp.code() : ErrorCodes.INTERNAL;
+      String text = resp != null && resp.message() != null ? resp.message() : msg;
+      throw new BusinessException(code, text);
     }
     return resp.data();
   }

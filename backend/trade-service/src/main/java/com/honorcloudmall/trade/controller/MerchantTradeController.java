@@ -41,17 +41,19 @@ public class MerchantTradeController {
   }
 
   @GetMapping("/stats")
-  public ApiResponse<MerchantStatsDto> stats(@RequestHeader(ServiceConstants.HEADER_USER_ID) Long userId) {
-    Long shopId = requireShopId(userId);
-    return ApiResponse.ok(tradeOrderService.merchantStats(shopId));
+  public ApiResponse<MerchantStatsDto> stats(
+      @RequestHeader(ServiceConstants.HEADER_USER_ID) Long userId,
+      @RequestParam(required = false) Long shopId) {
+    return ApiResponse.ok(tradeOrderService.merchantStats(requireShopId(userId, shopId)));
   }
 
   @GetMapping(value = "/export", produces = "text/csv;charset=UTF-8")
   public ResponseEntity<byte[]> export(
       @RequestHeader(ServiceConstants.HEADER_USER_ID) Long userId,
+      @RequestParam(required = false) Long shopId,
       @RequestParam(required = false) String status,
       @RequestParam(defaultValue = "2000") int limit) {
-    Long shopId = requireShopId(userId);
+    shopId = requireShopId(userId, shopId);
     String csv = tradeOrderService.merchantOrdersCsv(shopId, status, limit);
     byte[] bom = new byte[] {(byte) 0xEF, (byte) 0xBB, (byte) 0xBF};
     byte[] payload = csv.getBytes(StandardCharsets.UTF_8);
@@ -67,33 +69,33 @@ public class MerchantTradeController {
   @GetMapping
   public ApiResponse<PageResult<Order>> list(
       @RequestHeader(ServiceConstants.HEADER_USER_ID) Long userId,
+      @RequestParam(required = false) Long shopId,
       @RequestParam(required = false) String status,
       @RequestParam(defaultValue = "1") int page,
       @RequestParam(defaultValue = "10") int size) {
-    Long shopId = requireShopId(userId);
-    return ApiResponse.ok(tradeOrderService.merchantOrders(shopId, status, page, size));
+    return ApiResponse.ok(tradeOrderService.merchantOrders(requireShopId(userId, shopId), status, page, size));
   }
 
   @GetMapping("/{orderId}/fulfillments")
   public ApiResponse<List<OrderFulfillment>> fulfillments(
       @RequestHeader(ServiceConstants.HEADER_USER_ID) Long userId,
+      @RequestParam(required = false) Long shopId,
       @PathVariable Long orderId) {
-    Long shopId = requireShopId(userId);
-    return ApiResponse.ok(tradeOrderService.merchantFulfillments(shopId, orderId));
+    return ApiResponse.ok(tradeOrderService.merchantFulfillments(requireShopId(userId, shopId), orderId));
   }
 
   @PostMapping("/{orderId}/ship")
   public ApiResponse<Order> ship(
       @RequestHeader(ServiceConstants.HEADER_USER_ID) Long userId,
       @RequestHeader(ServiceConstants.HEADER_IDEMPOTENT_KEY) String idempotentKey,
+      @RequestParam(required = false) Long shopId,
       @PathVariable Long orderId,
       @Valid @RequestBody ShipOrderRequest request) {
-    Long shopId = requireShopId(userId);
-    return ApiResponse.ok(tradeOrderService.merchantShip(shopId, orderId, request, idempotentKey));
+    return ApiResponse.ok(tradeOrderService.merchantShip(requireShopId(userId, shopId), orderId, request, idempotentKey));
   }
 
-  private Long requireShopId(Long userId) {
-    RemoteShop shop = unwrap(productShopClient.shopByOwner(userId), "店铺信息不可用");
+  private Long requireShopId(Long userId, Long shopId) {
+    RemoteShop shop = unwrap(productShopClient.resolveShop(userId, shopId), "店铺信息不可用");
     if (shop == null || shop.getId() == null) {
       throw new BusinessException(ErrorCodes.NOT_FOUND, "尚未绑定店铺");
     }
@@ -102,7 +104,9 @@ public class MerchantTradeController {
 
   private <T> T unwrap(ApiResponse<T> response, String fallback) {
     if (response == null || response.code() != 0) {
-      throw new BusinessException(ErrorCodes.INTERNAL, fallback);
+      int code = response != null ? response.code() : ErrorCodes.INTERNAL;
+      String msg = response != null && response.message() != null ? response.message() : fallback;
+      throw new BusinessException(code, msg);
     }
     return response.data();
   }

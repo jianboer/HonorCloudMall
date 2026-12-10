@@ -16,20 +16,24 @@
 </template>
 
 <script setup>
-import { onMounted, reactive, ref } from 'vue'
+import { onMounted, onUnmounted, reactive, ref } from 'vue'
 import { ElMessage } from 'element-plus'
-import http from '../api'
+import http, { merchantShopParams } from '../api'
 
 const loading = ref(false)
 const banners = ref([])
 const form = reactive({ title: '', imageUrl: 'https://placehold.co/800x220', linkUrl: '/' })
 
-onMounted(load)
+onMounted(() => {
+  load()
+  window.addEventListener('merchant-shop-changed', load)
+})
+onUnmounted(() => window.removeEventListener('merchant-shop-changed', load))
 
 async function load() {
   loading.value = true
   try {
-    banners.value = await http.get('/merchant/banners')
+    banners.value = await http.get('/merchant/banners', { params: merchantShopParams() })
   } catch (e) {
     ElMessage.error(e.message)
   } finally {
@@ -38,7 +42,7 @@ async function load() {
 }
 
 async function add() {
-  await http.post('/merchant/banners', form)
+  await http.post('/merchant/banners', form, { params: merchantShopParams() })
   form.title = ''
   ElMessage.success('已添加')
   load()

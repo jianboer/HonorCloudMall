@@ -18,48 +18,45 @@
           />
           <el-button type="primary" size="default" @click="headerSearch">搜索</el-button>
         </div>
-        <el-menu
-          mode="horizontal"
-          :ellipsis="false"
-          router
-          class="nav-menu"
-          :default-active="activePath"
-          background-color="transparent"
-        >
-          <el-menu-item index="/">首页</el-menu-item>
-          <el-menu-item index="/categories">分类</el-menu-item>
-          <el-menu-item index="/shops">店铺</el-menu-item>
-          <el-menu-item index="/cart">购物车</el-menu-item>
-          <el-menu-item index="/orders">订单</el-menu-item>
-          <el-menu-item index="/seckill">秒杀</el-menu-item>
-          <el-menu-item index="/group-buy">拼团</el-menu-item>
-          <el-menu-item index="/coupons">领券</el-menu-item>
-          <el-menu-item index="/compare">对比</el-menu-item>
-          <el-menu-item index="/service">客服</el-menu-item>
-          <el-menu-item index="/innovation">智慧服务</el-menu-item>
-          <el-sub-menu index="more">
-            <template #title>更多</template>
-            <el-menu-item index="/member">会员</el-menu-item>
-            <el-menu-item index="/invoices">发票</el-menu-item>
-            <el-menu-item index="/wallet">钱包</el-menu-item>
-            <el-menu-item index="/favorites">收藏</el-menu-item>
-            <el-menu-item index="/brand-follows">品牌</el-menu-item>
-            <el-menu-item index="/footprints">足迹</el-menu-item>
-            <el-menu-item index="/aftersales">售后</el-menu-item>
-            <el-menu-item index="/notifications">消息</el-menu-item>
-            <el-menu-item index="/addresses">地址</el-menu-item>
-          </el-sub-menu>
-        </el-menu>
+        <nav class="nav-links">
+          <router-link
+            v-for="item in primaryNav"
+            :key="item.path"
+            :to="item.path"
+            class="nav-a"
+            :class="{ on: navOn(item.path) }"
+          >
+            {{ item.label }}
+            <em v-if="item.path === '/cart' && cartCount" class="nav-count">{{ cartCount > 99 ? '99+' : cartCount }}</em>
+          </router-link>
+          <el-dropdown trigger="click" @command="goNav">
+            <span class="nav-a nav-drop">活动</span>
+            <template #dropdown>
+              <el-dropdown-menu>
+                <el-dropdown-item v-for="item in activityNav" :key="item.path" :command="item.path">
+                  {{ item.label }}
+                </el-dropdown-item>
+              </el-dropdown-menu>
+            </template>
+          </el-dropdown>
+          <el-dropdown trigger="click" @command="goNav">
+            <span class="nav-a nav-drop">我的</span>
+            <template #dropdown>
+              <el-dropdown-menu>
+                <el-dropdown-item v-for="item in accountNav" :key="item.path" :command="item.path">
+                  {{ item.label }}
+                </el-dropdown-item>
+              </el-dropdown-menu>
+            </template>
+          </el-dropdown>
+        </nav>
         <div class="header-actions">
           <template v-if="token">
-            <el-badge :value="cartCount" :hidden="!cartCount" :max="99" class="icon-badge">
-              <el-button round size="small" @click="router.push('/cart')">购物车</el-button>
-            </el-badge>
             <el-badge :value="unreadCount" :hidden="!unreadCount" :max="99" class="icon-badge">
               <el-button round size="small" @click="router.push('/notifications')">消息</el-button>
             </el-badge>
             <el-button type="primary" plain round size="small" @click="goProfile">个人中心</el-button>
-            <el-button type="danger" plain round size="small" @click="logout">退出登录</el-button>
+            <el-button type="danger" plain round size="small" @click="logout">退出</el-button>
           </template>
           <el-button v-else type="primary" round size="small" @click="$router.push('/login')">
             登录 / 注册
@@ -92,8 +89,43 @@ const cartCount = ref(0)
 const unreadCount = ref(0)
 let badgeTimer = null
 const token = computed(() => localStorage.getItem('token'))
-const activePath = computed(() => route.path)
 const isLogin = computed(() => route.path === '/login')
+const primaryNav = [
+  { path: '/', label: '首页' },
+  { path: '/categories', label: '分类' },
+  { path: '/shops', label: '店铺' },
+  { path: '/cart', label: '购物车' },
+  { path: '/orders', label: '订单' }
+]
+const activityNav = [
+  { path: '/seckill', label: '秒杀' },
+  { path: '/group-buy', label: '拼团' },
+  { path: '/coupons', label: '领券' },
+  { path: '/compare', label: '对比' },
+  { path: '/innovation', label: '智慧服务' },
+  { path: '/service', label: '客服' }
+]
+const accountNav = [
+  { path: '/profile', label: '个人中心' },
+  { path: '/member', label: '会员' },
+  { path: '/wallet', label: '钱包' },
+  { path: '/invoices', label: '发票' },
+  { path: '/favorites', label: '收藏' },
+  { path: '/brand-follows', label: '品牌' },
+  { path: '/footprints', label: '足迹' },
+  { path: '/aftersales', label: '售后' },
+  { path: '/notifications', label: '消息' },
+  { path: '/addresses', label: '地址' }
+]
+
+function navOn(path) {
+  if (path === '/') return route.path === '/'
+  return route.path === path || route.path.startsWith(`${path}/`)
+}
+
+function goNav(path) {
+  router.push(path)
+}
 
 function goProfile() {
   router.push('/profile')
@@ -213,28 +245,59 @@ watch(() => route.path, refreshBadges)
   min-width: 0;
 }
 
-.nav-menu {
+.nav-links {
   flex: 1;
   min-width: 0;
-  max-width: calc(100% - 380px);
-  border-bottom: none !important;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  overflow-x: auto;
+  scrollbar-width: none;
 }
-
-.nav-menu :deep(.el-sub-menu .el-sub-menu__title) {
-  padding-right: 28px !important;
+.nav-links::-webkit-scrollbar {
+  display: none;
 }
-
-.nav-menu :deep(.el-menu-item),
-.nav-menu :deep(.el-sub-menu__title) {
+.nav-a {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 6px 10px;
+  border-radius: 8px;
+  color: #475569;
+  text-decoration: none;
   font-weight: 500;
-  color: #475569 !important;
-  border-bottom: 2px solid transparent !important;
+  font-size: 14px;
+  white-space: nowrap;
+  line-height: 1.2;
 }
-
-.nav-menu :deep(.el-menu-item.is-active) {
-  color: var(--hc-primary) !important;
-  border-bottom-color: var(--hc-primary) !important;
-  background: transparent !important;
+.nav-a.on {
+  color: var(--hc-primary);
+  background: rgba(37, 99, 235, 0.08);
+}
+.nav-drop {
+  cursor: pointer;
+  outline: none;
+}
+.nav-drop::after {
+  content: '';
+  width: 0;
+  height: 0;
+  margin-left: 4px;
+  border-left: 4px solid transparent;
+  border-right: 4px solid transparent;
+  border-top: 5px solid #94a3b8;
+}
+.nav-count {
+  min-width: 16px;
+  height: 16px;
+  padding: 0 4px;
+  border-radius: 999px;
+  background: #ef4444;
+  color: #fff;
+  font-style: normal;
+  font-size: 11px;
+  line-height: 16px;
+  text-align: center;
 }
 
 .header-actions {

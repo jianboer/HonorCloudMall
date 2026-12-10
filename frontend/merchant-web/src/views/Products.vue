@@ -27,7 +27,8 @@
         <span>本店商品</span>
         <span v-if="brands.length" class="brand-hint"> · 本店品牌 {{ brands.length }} 个</span>
       </template>
-      <el-table :data="products">
+      <el-empty v-if="!products.length" description="当前店铺还没有商品。请确认右上角选中的是你的店；新上线的店需要管理员把店主设成你的账号。" />
+      <el-table v-else :data="products">
         <el-table-column prop="id" label="ID" width="70" />
         <el-table-column prop="name" label="商品" />
         <el-table-column prop="brandId" label="品牌" width="80" />

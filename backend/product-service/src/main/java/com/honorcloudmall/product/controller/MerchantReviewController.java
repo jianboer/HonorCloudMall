@@ -17,6 +17,7 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 @RestController
@@ -32,21 +33,24 @@ public class MerchantReviewController {
   }
 
   @GetMapping
-  public ApiResponse<List<ProductReview>> list(@RequestHeader(ServiceConstants.HEADER_USER_ID) Long userId) {
-    return ApiResponse.ok(reviewService.listForMerchant(requireShopId(userId)));
+  public ApiResponse<List<ProductReview>> list(
+      @RequestHeader(ServiceConstants.HEADER_USER_ID) Long userId,
+      @RequestParam(required = false) Long shopId) {
+    return ApiResponse.ok(reviewService.listForMerchant(requireShopId(userId, shopId)));
   }
 
   @PostMapping("/{reviewId}/reply")
   public ApiResponse<Void> reply(
       @RequestHeader(ServiceConstants.HEADER_USER_ID) Long userId,
+      @RequestParam(required = false) Long shopId,
       @PathVariable Long reviewId,
       @RequestBody Map<String, String> body) {
-    reviewService.merchantReply(reviewId, requireShopId(userId), body.get("reply"));
+    reviewService.merchantReply(reviewId, requireShopId(userId, shopId), body.get("reply"));
     return ApiResponse.ok();
   }
 
-  private Long requireShopId(Long userId) {
-    Shop shop = mallCatalogService.shopByOwner(userId);
+  private Long requireShopId(Long userId, Long shopId) {
+    Shop shop = mallCatalogService.resolveOwnedShop(userId, shopId);
     if (shop == null || shop.getId() == null) {
       throw new BusinessException(ErrorCodes.NOT_FOUND, "尚未绑定店铺");
     }

@@ -41,9 +41,9 @@
 </template>
 
 <script setup>
-import { onMounted, reactive, ref } from 'vue'
+import { onMounted, onUnmounted, reactive, ref } from 'vue'
 import { ElMessage } from 'element-plus'
-import http, { newIdempotentKey } from '../api'
+import http, { merchantShopParams, newIdempotentKey } from '../api'
 
 const loading = ref(false)
 const orders = ref([])
@@ -54,13 +54,17 @@ const total = ref(0)
 const shipForm = reactive({})
 const fulfillments = reactive({})
 
-onMounted(load)
+onMounted(() => {
+  load()
+  window.addEventListener('merchant-shop-changed', load)
+})
+onUnmounted(() => window.removeEventListener('merchant-shop-changed', load))
 
 async function load() {
   loading.value = true
   try {
     const res = await http.get('/merchant/orders', {
-      params: { status: status.value || undefined, page: page.value, size: size.value }
+      params: merchantShopParams({ status: status.value || undefined, page: page.value, size: size.value })
     })
     orders.value = res.records || []
     total.value = res.total || 0
@@ -75,7 +79,7 @@ async function load() {
 }
 
 async function loadFf(orderId) {
-  const ff = await http.get(`/merchant/orders/${orderId}/fulfillments`)
+  const ff = await http.get(`/merchant/orders/${orderId}/fulfillments`, { params: merchantShopParams() })
   fulfillments[orderId] = ff?.[0] || { status: '未知' }
 }
 
@@ -84,7 +88,7 @@ async function ship(orderId) {
   await http.post(
     `/merchant/orders/${orderId}/ship`,
     { shippingCompany: f.company, trackingNo: f.tracking },
-    { headers: { 'X-Idempotent-Key': newIdempotentKey() } }
+    { params: merchantShopParams(), headers: { 'X-Idempotent-Key': newIdempotentKey() } }
   )
   ElMessage.success('已发货')
   load()
@@ -94,6 +98,8 @@ async function exportCsv() {
   const token = localStorage.getItem('merchant_token')
   const qs = new URLSearchParams()
   if (status.value) qs.set('status', status.value)
+  const shopParams = merchantShopParams()
+  if (shopParams.shopId) qs.set('shopId', String(shopParams.shopId))
   const res = await fetch(`/api/merchant/orders/export?${qs}`, {
     headers: token ? { Authorization: `Bearer ${token}` } : {}
   })

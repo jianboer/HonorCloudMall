@@ -9,12 +9,12 @@
 <script setup>
 import { ref } from 'vue'
 import { ElMessage } from 'element-plus'
-import http from '../api'
+import http, { merchantShopParams } from '../api'
 
 const keyword = ref('')
 
 async function add() {
-  await http.post('/merchant/hot-keywords', null, { params: { keyword: keyword.value } })
+  await http.post('/merchant/hot-keywords', null, { params: merchantShopParams({ keyword: keyword.value }) })
   keyword.value = ''
   ElMessage.success('已添加')
 }

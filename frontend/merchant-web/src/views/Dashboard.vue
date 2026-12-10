@@ -64,22 +64,28 @@
 </template>
 
 <script setup>
-import { onMounted, ref } from 'vue'
+import { onMounted, onUnmounted, ref } from 'vue'
 import { ElMessage } from 'element-plus'
-import http from '../api'
+import http, { merchantShopParams } from '../api'
 
 const loading = ref(false)
 const shop = ref(null)
 const stats = ref(null)
 const lowStock = ref([])
 
-onMounted(async () => {
+onMounted(() => {
+  load()
+  window.addEventListener('merchant-shop-changed', load)
+})
+onUnmounted(() => window.removeEventListener('merchant-shop-changed', load))
+
+async function load() {
   loading.value = true
   try {
     const [s, st, low] = await Promise.all([
-      http.get('/merchant/shop'),
-      http.get('/merchant/orders/stats'),
-      http.get('/inventory/merchant/low-stock', { params: { threshold: 10 } })
+      http.get('/merchant/shop', { params: merchantShopParams() }),
+      http.get('/merchant/orders/stats', { params: merchantShopParams() }),
+      http.get('/inventory/merchant/low-stock', { params: merchantShopParams({ threshold: 10 }) })
     ])
     shop.value = s
     stats.value = st
@@ -89,7 +95,7 @@ onMounted(async () => {
   } finally {
     loading.value = false
   }
-})
+}
 </script>
 
 <style scoped>

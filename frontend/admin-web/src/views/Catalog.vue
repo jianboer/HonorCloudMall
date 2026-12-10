@@ -25,19 +25,38 @@
         </el-table>
       </el-tab-pane>
       <el-tab-pane label="店铺">
+        <p class="shop-hint">店主必须选商家账号。上线后，只有该店主登录商家中心才能在右上角看到并切换这家店、管理店内商品。</p>
         <el-form label-width="80px" style="max-width:480px">
           <el-form-item label="名称"><el-input v-model="shopForm.name" /></el-form-item>
-          <el-form-item label="店主UID"><el-input v-model="shopForm.ownerUserId" /></el-form-item>
+          <el-form-item label="店主" required>
+            <el-select v-model="shopForm.ownerUserId" placeholder="选择商家账号" filterable style="width:100%">
+              <el-option
+                v-for="u in merchantUsers"
+                :key="u.id"
+                :label="`${u.username}（#${u.id}）`"
+                :value="u.id"
+              />
+            </el-select>
+          </el-form-item>
           <el-form-item label="简介"><el-input v-model="shopForm.intro" type="textarea" /></el-form-item>
           <el-button type="primary" @click="addShop">创建店铺</el-button>
         </el-form>
         <el-table :data="shops" style="margin-top:16px">
           <el-table-column prop="id" label="ID" width="60" />
           <el-table-column prop="name" label="店铺" />
-          <el-table-column prop="ownerUserId" label="店主" width="100" />
-          <el-table-column prop="status" label="状态" width="80" />
-          <el-table-column label="操作" width="180">
+          <el-table-column label="店主" min-width="140">
+            <template #default="{ row }">{{ ownerLabel(row.ownerUserId) }}</template>
+          </el-table-column>
+          <el-table-column label="状态" width="90">
             <template #default="{ row }">
+              <el-tag :type="row.status === 1 ? 'success' : 'info'" size="small">
+                {{ row.status === 1 ? '已上线' : '已下线' }}
+              </el-tag>
+            </template>
+          </el-table-column>
+          <el-table-column label="操作" width="240">
+            <template #default="{ row }">
+              <el-button size="small" @click="openBindOwner(row)">改店主</el-button>
               <el-button size="small" @click="auditShop(row.id, 1)">上线</el-button>
               <el-button size="small" type="danger" @click="auditShop(row.id, 0)">下线</el-button>
             </template>
@@ -72,6 +91,22 @@
       </el-tab-pane>
     </el-tabs>
 
+    <el-dialog v-model="ownerEditVisible" title="绑定店主" width="420px">
+      <p style="margin-top:0">店铺「{{ ownerEdit.name }}」绑定后，该商家登录即可在右上角切换到这家店。</p>
+      <el-select v-model="ownerEdit.ownerUserId" placeholder="选择商家账号" filterable style="width:100%">
+        <el-option
+          v-for="u in merchantUsers"
+          :key="u.id"
+          :label="`${u.username}（#${u.id}）`"
+          :value="u.id"
+        />
+      </el-select>
+      <template #footer>
+        <el-button @click="ownerEditVisible = false">取消</el-button>
+        <el-button type="primary" @click="saveOwner">保存</el-button>
+      </template>
+    </el-dialog>
+
     <el-dialog v-model="brandEditVisible" title="编辑品牌" width="400px">
       <el-form label-width="80px">
         <el-form-item label="名称"><el-input v-model="brandEdit.name" /></el-form-item>
@@ -104,7 +139,10 @@ const brandShopId = ref(null)
 const hotKw = ref('')
 const attrName = ref('')
 const attrValues = ref('')
-const shopForm = reactive({ name: '', ownerUserId: '', intro: '' })
+const shopForm = reactive({ name: '', ownerUserId: null, intro: '' })
+const merchantUsers = ref([])
+const ownerEditVisible = ref(false)
+const ownerEdit = reactive({ id: null, name: '', ownerUserId: null })
 const categoryTree = ref([])
 const catName = ref('')
 const catParentId = ref(0)
@@ -119,13 +157,24 @@ function shopLabel(shopId) {
   return s ? s.name : `#${shopId}`
 }
 
+function ownerLabel(userId) {
+  if (userId == null) return '未绑定'
+  const u = merchantUsers.value.find((x) => x.id === userId)
+  return u ? `${u.username}（#${u.id}）` : `#${userId}`
+}
+
 async function loadAll() {
   loading.value = true
   try {
     brands.value = await http.get('/products/admin/platform/brands')
     attrs.value = await http.get('/products/admin/platform/attrs')
-    const page = await http.get('/products/shops', { params: { page: 1, size: 50 } })
-    shops.value = page.records || []
+    shops.value = await http.get('/products/admin/platform/shops') || []
+    try {
+      const users = await http.get('/users/admin/list')
+      merchantUsers.value = (users || []).filter((u) => u.role === 'MERCHANT' || u.role === 'ADMIN')
+    } catch {
+      merchantUsers.value = []
+    }
     await loadTree()
   } catch (e) {
     ElMessage.error(e.message)
@@ -195,13 +244,43 @@ async function removeBrand(row) {
 }
 
 async function addShop() {
+  if (!shopForm.name?.trim()) {
+    ElMessage.warning('请填写店铺名称')
+    return
+  }
+  if (!shopForm.ownerUserId) {
+    ElMessage.warning('请选择店主，否则商家端切换栏看不到这家店')
+    return
+  }
   await http.post('/products/admin/platform/shops', {
-    name: shopForm.name,
-    ownerUserId: Number(shopForm.ownerUserId),
+    name: shopForm.name.trim(),
+    ownerUserId: shopForm.ownerUserId,
     intro: shopForm.intro,
     status: 1
   })
-  ElMessage.success('已创建')
+  shopForm.name = ''
+  shopForm.intro = ''
+  ElMessage.success('已创建并上线，店主登录商家中心即可看到')
+  loadAll()
+}
+
+function openBindOwner(row) {
+  ownerEdit.id = row.id
+  ownerEdit.name = row.name
+  ownerEdit.ownerUserId = row.ownerUserId ?? null
+  ownerEditVisible.value = true
+}
+
+async function saveOwner() {
+  if (!ownerEdit.ownerUserId) {
+    ElMessage.warning('请选择店主')
+    return
+  }
+  await http.post(`/products/admin/platform/shops/update?id=${ownerEdit.id}`, {
+    ownerUserId: ownerEdit.ownerUserId
+  })
+  ownerEditVisible.value = false
+  ElMessage.success('店主已更新，请让该商家刷新商家中心')
   loadAll()
 }
 
@@ -245,5 +324,11 @@ async function addAttr() {
   flex-wrap: wrap;
   align-items: center;
   gap: 4px;
+}
+.shop-hint {
+  margin: 0 0 12px;
+  color: var(--hc-muted);
+  font-size: 13px;
+  line-height: 1.5;
 }
 </style>

@@ -250,8 +250,41 @@ public class MallCatalogService {
   }
 
   public Long saveShop(Shop shop) {
+    if (shop.getOwnerUserId() == null || shop.getOwnerUserId() <= 0) {
+      throw new BusinessException(ErrorCodes.BAD_REQUEST, "请选择店主账号");
+    }
+    if (shop.getStatus() == null) {
+      shop.setStatus(1);
+    }
     shopMapper.insert(shop);
     return shop.getId();
+  }
+
+  public List<Shop> allShops() {
+    return shopMapper.selectList(new LambdaQueryWrapper<Shop>().orderByAsc(Shop::getId));
+  }
+
+  public void updateShop(Long id, Shop patch) {
+    Shop shop = shopMapper.selectById(id);
+    if (shop == null) {
+      throw new BusinessException(ErrorCodes.NOT_FOUND, "店铺不存在");
+    }
+    if (patch.getName() != null && !patch.getName().isBlank()) {
+      shop.setName(patch.getName().trim());
+    }
+    if (patch.getIntro() != null) {
+      shop.setIntro(patch.getIntro());
+    }
+    if (patch.getOwnerUserId() != null) {
+      if (patch.getOwnerUserId() <= 0) {
+        throw new BusinessException(ErrorCodes.BAD_REQUEST, "请选择店主账号");
+      }
+      shop.setOwnerUserId(patch.getOwnerUserId());
+    }
+    if (patch.getStatus() != null) {
+      shop.setStatus(patch.getStatus());
+    }
+    shopMapper.updateById(shop);
   }
 
   public void auditShop(Long shopId, int status) {

@@ -18,19 +18,23 @@
 </template>
 
 <script setup>
-import { onMounted, ref } from 'vue'
+import { onMounted, onUnmounted, ref } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
-import http from '../api'
+import http, { merchantShopParams } from '../api'
 
 const loading = ref(false)
 const rows = ref([])
 
-onMounted(load)
+onMounted(() => {
+  load()
+  window.addEventListener('merchant-shop-changed', load)
+})
+onUnmounted(() => window.removeEventListener('merchant-shop-changed', load))
 
 async function load() {
   loading.value = true
   try {
-    rows.value = await http.get('/merchant/reviews')
+    rows.value = await http.get('/merchant/reviews', { params: merchantShopParams() })
   } catch (e) {
     ElMessage.error(e.message)
   } finally {
@@ -40,7 +44,7 @@ async function load() {
 
 async function reply(row) {
   const { value } = await ElMessageBox.prompt('回复内容', `评价 #${row.id}`)
-  await http.post(`/merchant/reviews/${row.id}/reply`, { reply: value })
+  await http.post(`/merchant/reviews/${row.id}/reply`, { reply: value }, { params: merchantShopParams() })
   ElMessage.success('已回复')
   load()
 }

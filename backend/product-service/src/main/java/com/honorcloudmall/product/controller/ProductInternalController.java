@@ -31,6 +31,13 @@ public class ProductInternalController {
     return ApiResponse.ok(mallCatalogService.shopByOwner(userId));
   }
 
+  /** 校验店主后返回指定店铺；未传 shopId 时仅当该用户只有一家店才返回 */
+  @GetMapping("/shops/resolve")
+  public ApiResponse<Shop> resolveShop(
+      @RequestParam Long userId, @RequestParam(required = false) Long shopId) {
+    return ApiResponse.ok(mallCatalogService.resolveOwnedShop(userId, shopId));
+  }
+
   @PostMapping("/sales")
   public ApiResponse<Void> sales(@RequestParam Long skuId, @RequestParam int quantity) {
     catalogService.incrementSalesBySku(skuId, quantity);

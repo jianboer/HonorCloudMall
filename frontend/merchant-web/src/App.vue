@@ -25,11 +25,17 @@
             v-model="currentShopId"
             placeholder="切换店铺"
             size="small"
-            style="width:200px"
+            style="width:240px"
             @change="onShopChange"
           >
-            <el-option v-for="s in shops" :key="s.id" :label="s.name" :value="s.id" />
+            <el-option
+              v-for="s in shops"
+              :key="s.id"
+              :label="shopOptionLabel(s)"
+              :value="Number(s.id)"
+            />
           </el-select>
+          <span v-else-if="loggedIn" class="shop-missing">未绑定店铺，请管理员在店铺管理里指定店主</span>
           <el-button type="danger" plain size="small" @click="logout">退出</el-button>
         </div>
       </el-header>
@@ -42,7 +48,7 @@
 </template>
 
 <script setup>
-import { computed, onMounted, ref } from 'vue'
+import { computed, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import http, { getMerchantShopId, setMerchantShopId } from './api'
 
@@ -50,6 +56,7 @@ const route = useRoute()
 const router = useRouter()
 const sidebarW = 220
 const showShell = computed(() => route.path !== '/login')
+const loggedIn = computed(() => !!localStorage.getItem('merchant_token'))
 const navMenus = ref([])
 const shops = ref([])
 const currentShopId = ref(null)
@@ -64,6 +71,12 @@ onMounted(async () => {
   await loadShops()
 })
 
+watch(() => route.path, async (path) => {
+  if (path === '/login' || !localStorage.getItem('merchant_token')) return
+  if (!navMenus.value.length) await loadMenus()
+  await loadShops()
+})
+
 async function loadMenus() {
   if (!localStorage.getItem('merchant_token')) return
   try {
@@ -74,14 +87,22 @@ async function loadMenus() {
   }
 }
 
+function shopOptionLabel(shop) {
+  const state = shop.status === 1 ? '已上线' : '未上线'
+  return `${shop.name}（${state}）`
+}
+
 async function loadShops() {
   if (!localStorage.getItem('merchant_token')) return
   try {
-    shops.value = await http.get('/merchant/shops')
+    const list = await http.get('/merchant/shops')
+    shops.value = (list || []).map((s) => ({ ...s, id: Number(s.id) }))
     const saved = getMerchantShopId()
     const pick = shops.value.find((s) => s.id === saved)?.id ?? shops.value[0]?.id ?? null
+    const changed = pick !== currentShopId.value
     currentShopId.value = pick
     if (pick) setMerchantShopId(pick)
+    if (pick && (changed || !saved)) onShopChange(pick)
   } catch {
     shops.value = []
   }
@@ -167,6 +188,12 @@ function logout() {
 
 .topbar-title {
   font-weight: 600;
+}
+
+.shop-missing {
+  font-size: 12px;
+  color: #b45309;
+  max-width: 280px;
 }
 
 .main {

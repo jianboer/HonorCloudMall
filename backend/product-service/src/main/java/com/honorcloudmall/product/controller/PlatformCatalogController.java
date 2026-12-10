@@ -58,9 +58,20 @@ public class PlatformCatalogController {
     return ApiResponse.ok(mallCatalogService.brands());
   }
 
+  @GetMapping("/shops")
+  public ApiResponse<List<Shop>> shops() {
+    return ApiResponse.ok(mallCatalogService.allShops());
+  }
+
   @PostMapping("/shops")
   public ApiResponse<Long> shop(@RequestBody Shop shop) {
     return ApiResponse.ok(mallCatalogService.saveShop(shop));
+  }
+
+  @PostMapping("/shops/update")
+  public ApiResponse<Void> updateShop(@RequestParam Long id, @RequestBody Shop shop) {
+    mallCatalogService.updateShop(id, shop);
+    return ApiResponse.ok();
   }
 
   @PostMapping("/shops/audit")

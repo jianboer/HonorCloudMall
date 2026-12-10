@@ -14,6 +14,11 @@ public class ProductInternalClientFallback implements ProductInternalClient {
   }
 
   @Override
+  public ApiResponse<RemoteShop> resolveShop(Long userId, Long shopId) {
+    return ApiResponse.fail(ErrorCodes.INTERNAL, "商品服务暂不可用");
+  }
+
+  @Override
   public ApiResponse<List<Long>> skuIdsByShop(Long shopId) {
     return ApiResponse.fail(ErrorCodes.INTERNAL, "商品服务暂不可用");
   }
