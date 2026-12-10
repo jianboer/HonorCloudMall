@@ -69,7 +69,10 @@
               <h3>{{ agentProfile.agentName || '荣耀导购 Agent' }}</h3>
               <p class="hint">{{ agentProfile.focusSummary || '登录后可保存 Skill，让推荐更符合你的购物习惯。' }}</p>
             </div>
-            <el-button v-if="loggedIn" size="small" @click="openProfileDlg">编辑画像</el-button>
+            <div v-if="loggedIn" class="agent-head-actions">
+              <el-button size="small" @click="openPermDlg">权限设置</el-button>
+              <el-button size="small" @click="openProfileDlg">编辑画像</el-button>
+            </div>
           </div>
           <div v-if="loggedIn" class="skill-row">
             <span class="skill-label">我的 Skill</span>
@@ -118,6 +121,22 @@
             <el-button type="primary" @click="saveAgentProfile">保存</el-button>
           </template>
         </el-dialog>
+        <el-dialog v-model="permDlg" title="Agent 工具权限" width="520px">
+          <p class="hint">关闭后 Agent 将无法调用对应工具。下单、立即购买、模拟支付默认关闭，演示下单前请手动开启。</p>
+          <template v-for="group in permGroups" :key="group.name">
+            <h4 class="perm-cat">{{ group.name }}</h4>
+            <div v-for="p in group.items" :key="p.toolName" class="perm-row">
+              <div class="perm-text">
+                <span class="perm-label">{{ p.label }}</span>
+                <span class="hint">{{ p.description }}</span>
+              </div>
+              <el-switch v-model="p.enabled" />
+            </div>
+          </template>
+          <template #footer>
+            <el-button type="primary" @click="saveAgentPermissions">保存</el-button>
+          </template>
+        </el-dialog>
         <el-dialog v-model="skillDlg" title="添加 Skill" width="480px">
           <el-form label-width="90px">
             <el-form-item label="模板">
@@ -163,7 +182,7 @@
 </template>
 
 <script setup>
-import { onMounted, reactive, ref } from 'vue'
+import { computed, onMounted, reactive, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import http from '../api'
@@ -195,7 +214,17 @@ const agentProfile = reactive({ agentName: '荣耀导购 Agent', focusSummary: '
 const agentSkills = ref([])
 const skillTemplates = ref([])
 const profileDlg = ref(false)
+const permDlg = ref(false)
 const skillDlg = ref(false)
+const agentPermissions = ref([])
+const permGroups = computed(() => {
+  const map = {}
+  for (const p of agentPermissions.value) {
+    if (!map[p.category]) map[p.category] = []
+    map[p.category].push(p)
+  }
+  return Object.entries(map).map(([name, items]) => ({ name, items }))
+})
 const profileEdit = reactive({ agentName: '', focusSummary: '' })
 const skillForm = reactive({ skillCode: 'PRICE_FIRST', title: '', maxPrice: 2000, keyword: '手机', note: '' })
 
@@ -285,6 +314,20 @@ function openProfileDlg() {
   profileEdit.agentName = agentProfile.agentName
   profileEdit.focusSummary = agentProfile.focusSummary
   profileDlg.value = true
+}
+
+async function openPermDlg() {
+  if (!localStorage.getItem('token')) { router.push('/login'); return }
+  agentPermissions.value = await http.get('/search/agent/permissions')
+  permDlg.value = true
+}
+
+async function saveAgentPermissions() {
+  await http.post('/search/agent/permissions', {
+    permissions: agentPermissions.value.map((p) => ({ toolName: p.toolName, enabled: p.enabled }))
+  })
+  permDlg.value = false
+  ElMessage.success('Agent 权限已保存')
 }
 
 function openSkillDlg() {
@@ -398,6 +441,11 @@ async function claim(code) {
 .growth-bar { margin-bottom: 12px; display: flex; align-items: center; gap: 12px; }
 .agent-card { margin-bottom: 4px; }
 .agent-head { display: flex; align-items: flex-start; gap: 12px; justify-content: space-between; }
+.agent-head-actions { display: flex; flex-wrap: wrap; gap: 8px; flex-shrink: 0; }
+.perm-cat { margin: 12px 0 8px; font-size: 14px; }
+.perm-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 8px 0; border-bottom: 1px solid var(--el-border-color-lighter); }
+.perm-text { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.perm-label { font-size: 14px; font-weight: 500; }
 .agent-head h3 { margin: 0 0 4px; font-size: 18px; }
 .skill-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 12px; }
 .skill-label { font-size: 13px; color: var(--hc-muted); margin-right: 4px; }

@@ -1,41 +1,93 @@
 package com.honorcloudmall.search.service.agent;
 
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
+import java.util.stream.Collectors;
 import org.springframework.stereotype.Component;
 
 @Component
 public class AgentToolSchemas {
   public List<Map<String, Object>> openAiTools() {
-    return List.of(
-        fn("search_products", "搜索在售商品", Map.of(
-            "keyword", prop("string", "关键词"),
-            "maxPrice", prop("number", "最高价"),
-            "minPrice", prop("number", "最低价"),
-            "sort", prop("integer", "0相关1新品2销量3价升4价降"),
-            "limit", prop("integer", "条数最多10"))),
-        fn("get_product_detail", "查看商品详情与 SKU 列表（下单需要 skuId）", Map.of(
-            "productId", req("integer", "商品ID"))),
-        fn("list_addresses", "列出用户收货地址", Map.of()),
-        fn("list_cart", "查看购物车", Map.of()),
-        fn("add_to_cart", "加入购物车", Map.of(
-            "skuId", req("integer", "SKU ID"),
-            "quantity", prop("integer", "数量默认1"))),
-        fn("preview_cart_order", "购物车运费与应付试算", Map.of(
-            "addressId", prop("integer", "地址ID，可省略用默认"))),
-        fn("create_order_from_cart", "从购物车创建订单（未支付）", Map.of(
-            "addressId", prop("integer", "地址ID"),
-            "remark", prop("string", "备注"))),
-        fn("buy_now", "立即购买指定 SKU", Map.of(
-            "skuId", req("integer", "SKU ID"),
-            "quantity", prop("integer", "数量"),
-            "addressId", prop("integer", "地址ID"),
-            "remark", prop("string", "备注"))),
-        fn("list_orders", "我的订单列表", Map.of(
-            "status", prop("string", "CREATED/PAID/SHIPPED/COMPLETED 等"),
-            "page", prop("integer", "页码"))),
-        fn("pay_order", "模拟支付订单", Map.of(
-            "orderId", req("integer", "订单ID"))));
+    List<Map<String, Object>> tools = new ArrayList<>();
+    tools.add(fn("search_products", "搜索在售商品，返回 productId 与最低价", Map.of(
+        "keyword", prop("string", "关键词，可空"),
+        "maxPrice", prop("number", "最高价"),
+        "minPrice", prop("number", "最低价"),
+        "sort", prop("integer", "0相关 1新品 2销量 3价升 4价降"),
+        "limit", prop("integer", "条数最多10"))));
+    tools.add(fn("get_product_detail", "查看商品详情及全部 SKU（下单必须用返回的 skuId）", Map.of(
+        "productId", req("integer", "商品ID"))));
+    tools.add(fn("get_sku_info", "按 skuId 查询 SKU 价格与所属商品", Map.of(
+        "skuId", req("integer", "SKU ID"))));
+    tools.add(fn("list_scene_bundles", "列出场景购套装及包含的 skuId", Map.of()));
+    tools.add(fn("list_flash_deals", "当前限时购活动列表（含 flashItemId、skuId）", Map.of()));
+    tools.add(fn("list_seckill_deals", "当前秒杀活动列表（含 activityId、skuId）", Map.of()));
+    tools.add(fn("list_store_coupons", "商城可领取的优惠券", Map.of()));
+    tools.add(fn("list_my_coupons", "当前用户已领取的优惠券", Map.of()));
+    tools.add(fn("claim_coupon", "领取优惠券到账户", Map.of(
+        "code", req("string", "优惠券 code"))));
+    tools.add(fn("claim_flash_slot", "领取限时购抢购资格（下单前调用）", Map.of(
+        "flashItemId", req("integer", "限时购 itemId"))));
+    tools.add(fn("claim_seckill_slot", "领取秒杀资格（下单前调用）", Map.of(
+        "seckillActivityId", req("integer", "秒杀活动 id"))));
+    tools.add(fn("list_addresses", "列出用户收货地址", Map.of()));
+    tools.add(fn("list_cart", "查看购物车明细", Map.of()));
+    tools.add(fn("get_cart_count", "购物车 SKU 种类数", Map.of()));
+    tools.add(fn("add_to_cart", "加入购物车", Map.of(
+        "skuId", req("integer", "SKU ID"),
+        "quantity", prop("integer", "数量默认1"))));
+    tools.add(fn("update_cart_item", "修改购物车中 SKU 数量", Map.of(
+        "skuId", req("integer", "SKU ID"),
+        "quantity", req("integer", "新数量，0 表示删除"))));
+    tools.add(fn("remove_from_cart", "从购物车移除 SKU", Map.of(
+        "skuId", req("integer", "SKU ID"))));
+    tools.add(fn("preview_cart_order", "购物车订单试算运费与应付", Map.of(
+        "addressId", prop("integer", "地址ID，可省略"))));
+    tools.add(fn("create_order_from_cart", "从购物车创建待支付订单", Map.of(
+        "addressId", prop("integer", "地址ID"),
+        "remark", prop("string", "备注"))));
+    tools.add(fn("buy_now", "立即购买指定 SKU", Map.of(
+        "skuId", req("integer", "SKU ID"),
+        "quantity", prop("integer", "数量"),
+        "addressId", prop("integer", "地址ID"),
+        "remark", prop("string", "备注"))));
+    tools.add(fn("create_flash_order", "限时购下单（须先 claim_flash_slot）", Map.of(
+        "flashItemId", req("integer", "flashItemId"),
+        "addressId", prop("integer", "地址ID"),
+        "remark", prop("string", "备注"))));
+    tools.add(fn("create_seckill_order", "秒杀下单（须先 claim_seckill_slot）", Map.of(
+        "seckillActivityId", req("integer", "秒杀活动 id"),
+        "addressId", prop("integer", "地址ID"),
+        "remark", prop("string", "备注"))));
+    tools.add(fn("list_orders", "我的订单分页", Map.of(
+        "status", prop("string", "CREATED/PAID/SHIPPED/COMPLETED 等"),
+        "keyword", prop("string", "订单号关键字"),
+        "page", prop("integer", "页码"))));
+    tools.add(fn("get_order_detail", "订单详情含商品行", Map.of(
+        "orderId", req("integer", "订单ID"))));
+    tools.add(fn("track_order_logistics", "查询订单物流轨迹", Map.of(
+        "orderId", req("integer", "订单ID"))));
+    tools.add(fn("cancel_order", "取消订单", Map.of(
+        "orderId", req("integer", "订单ID"))));
+    tools.add(fn("confirm_order_receipt", "确认收货", Map.of(
+        "orderId", req("integer", "订单ID"))));
+    tools.add(fn("pay_order", "模拟支付订单", Map.of(
+        "orderId", req("integer", "订单ID"))));
+    return tools;
+  }
+
+  public List<Map<String, Object>> openAiTools(Set<String> allowedNames) {
+    if (allowedNames == null || allowedNames.isEmpty()) {
+      return List.of();
+    }
+    return openAiTools().stream()
+        .filter(t -> {
+          String name = String.valueOf(((Map<?, ?>) t.get("function")).get("name"));
+          return allowedNames.contains(name);
+        })
+        .collect(Collectors.toList());
   }
 
   public List<Map<String, Object>> toolCatalog() {

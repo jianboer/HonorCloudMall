@@ -4,6 +4,8 @@ import com.honorcloudmall.common.core.constants.ServiceConstants;
 import com.honorcloudmall.common.core.result.ApiResponse;
 import com.honorcloudmall.search.dto.AgentRunResponse;
 import com.honorcloudmall.search.dto.AgentSkillTemplateDto;
+import com.honorcloudmall.search.dto.AgentToolPermissionDto;
+import com.honorcloudmall.search.dto.AgentToolPermissionSaveRequest;
 import com.honorcloudmall.search.dto.ShoppingAgentChatRequest;
 import com.honorcloudmall.search.dto.ShoppingAgentChatResponse;
 import com.honorcloudmall.search.dto.ShoppingAgentProfileDto;
@@ -39,6 +41,19 @@ public class ShoppingAgentController {
   @GetMapping("/tools")
   public ApiResponse<List<Map<String, Object>>> tools() {
     return ApiResponse.ok(agentService.listTools());
+  }
+
+  @GetMapping("/permissions")
+  public ApiResponse<List<AgentToolPermissionDto>> permissions(
+      @RequestHeader(ServiceConstants.HEADER_USER_ID) Long userId) {
+    return ApiResponse.ok(agentService.getToolPermissions(userId));
+  }
+
+  @PostMapping("/permissions")
+  public ApiResponse<List<AgentToolPermissionDto>> savePermissions(
+      @RequestHeader(ServiceConstants.HEADER_USER_ID) Long userId,
+      @Valid @RequestBody AgentToolPermissionSaveRequest request) {
+    return ApiResponse.ok(agentService.saveToolPermissions(userId, request));
   }
 
   @PostMapping("/run")

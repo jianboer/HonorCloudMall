@@ -9,6 +9,8 @@ import com.honorcloudmall.search.domain.ShoppingAgentProfile;
 import com.honorcloudmall.search.domain.ShoppingAgentSkill;
 import com.honorcloudmall.search.dto.AgentRunResponse;
 import com.honorcloudmall.search.dto.AgentSkillTemplateDto;
+import com.honorcloudmall.search.dto.AgentToolPermissionDto;
+import com.honorcloudmall.search.dto.AgentToolPermissionSaveRequest;
 import com.honorcloudmall.search.dto.ShoppingAgentChatResponse;
 import com.honorcloudmall.search.dto.ShoppingAgentProfileDto;
 import com.honorcloudmall.search.dto.ShoppingAgentSkillDto;
@@ -17,11 +19,13 @@ import com.honorcloudmall.search.dto.ShoppingAssistantResponse;
 import com.honorcloudmall.search.mapper.ShoppingAgentProfileMapper;
 import com.honorcloudmall.search.mapper.ShoppingAgentSkillMapper;
 import com.honorcloudmall.search.service.AgentSkillApplicator.ApplyResult;
+import com.honorcloudmall.search.service.agent.AgentToolPermissionService;
 import com.honorcloudmall.search.service.agent.AgentToolSchemas;
 import com.honorcloudmall.search.service.agent.OpenAiAgentOrchestrator;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -41,6 +45,7 @@ public class ShoppingAgentService {
   private final AgentSkillApplicator skillApplicator;
   private final OpenAiAgentOrchestrator agentOrchestrator;
   private final AgentToolSchemas agentToolSchemas;
+  private final AgentToolPermissionService toolPermissionService;
   private final ObjectMapper objectMapper = new ObjectMapper();
 
   public ShoppingAgentService(
@@ -49,13 +54,15 @@ public class ShoppingAgentService {
       ShoppingAssistantService assistantService,
       AgentSkillApplicator skillApplicator,
       OpenAiAgentOrchestrator agentOrchestrator,
-      AgentToolSchemas agentToolSchemas) {
+      AgentToolSchemas agentToolSchemas,
+      AgentToolPermissionService toolPermissionService) {
     this.profileMapper = profileMapper;
     this.skillMapper = skillMapper;
     this.assistantService = assistantService;
     this.skillApplicator = skillApplicator;
     this.agentOrchestrator = agentOrchestrator;
     this.agentToolSchemas = agentToolSchemas;
+    this.toolPermissionService = toolPermissionService;
   }
 
   public List<AgentSkillTemplateDto> templates() {
@@ -64,6 +71,14 @@ public class ShoppingAgentService {
 
   public List<Map<String, Object>> listTools() {
     return agentToolSchemas.toolCatalog();
+  }
+
+  public List<AgentToolPermissionDto> getToolPermissions(Long userId) {
+    return toolPermissionService.listForUser(userId);
+  }
+
+  public List<AgentToolPermissionDto> saveToolPermissions(Long userId, AgentToolPermissionSaveRequest request) {
+    return toolPermissionService.save(userId, request);
   }
 
   public AgentRunResponse runAgent(Long userId, String query) {
@@ -75,7 +90,8 @@ public class ShoppingAgentService {
     List<ShoppingAgentSkill> skills = listEnabledSkills(userId);
     String skillCtx = skillApplicator.buildPromptContext(skills, profile.getFocusSummary());
     String name = profile.getAgentName() != null ? profile.getAgentName() : "荣耀导购 Agent";
-    return agentOrchestrator.run(userId, query.trim(), name, skillCtx);
+    Set<String> allowed = toolPermissionService.enabledToolNames(userId);
+    return agentOrchestrator.run(userId, query.trim(), name, skillCtx, allowed);
   }
 
   public ShoppingAgentChatResponse chat(Long userId, String query) {
