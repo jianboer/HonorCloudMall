@@ -33,7 +33,7 @@
 
 ## 工具型 Agent（大模型 + Function Calling）
 
-须登录且配置 `OPENAI_API_KEY`。`POST /api/search/agent/run` 仅暴露用户在 **权限设置** 中开启的工具；未在库中配置时使用目录默认值（浏览/购物车类开启，**购物车下单 / 立即购买 / 模拟支付** 默认关闭）。
+须登录且配置 `OPENAI_API_KEY`（环境变量或 `honor.ai.openai-api-key`）。`POST /api/search/agent/run` 仅暴露用户在 **权限设置** 中开启的工具；未在库中配置时使用目录默认值（浏览/购物车/**购物车下单 / 立即购买 / 模拟支付** 默认开启；秒杀/限时购下单、取消订单等默认关闭）。
 
 `GET/POST /api/search/agent/permissions`：每个工具一项开关，买家端「智慧服务 → 导购 Agent → 权限设置」。
 

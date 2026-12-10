@@ -93,7 +93,13 @@ public class OpenAiAgentOrchestrator {
       if (!message.has("tool_calls") || message.get("tool_calls").isEmpty()) {
         break;
       }
-      messages.add(objectMapper.convertValue(message, Map.class));
+      @SuppressWarnings("unchecked")
+      Map<String, Object> assistantMsg = objectMapper.convertValue(message, Map.class);
+      // 部分兼容网关不允许 content=null + tool_calls
+      if (assistantMsg.get("content") == null) {
+        assistantMsg.put("content", "");
+      }
+      messages.add(assistantMsg);
       for (JsonNode call : message.get("tool_calls")) {
         String id = call.path("id").asText();
         String name = call.path("function").path("name").asText();
@@ -102,7 +108,8 @@ public class OpenAiAgentOrchestrator {
         try {
           result = toolRunner.execute(name, args, userId);
         } catch (Exception ex) {
-          result = "{\"error\":\"" + ex.getMessage().replace("\"", "'") + "\"}";
+          String msg = ex.getMessage() != null ? ex.getMessage() : ex.getClass().getSimpleName();
+          result = "{\"error\":\"" + msg.replace("\"", "'") + "\"}";
         }
         steps.add(new AgentToolStepDto(name, args, truncate(result, 500)));
         messages.add(Map.of(

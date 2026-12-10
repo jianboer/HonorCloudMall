@@ -5,9 +5,12 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.stream.Collectors;
+import org.springframework.context.annotation.Primary;
 import org.springframework.stereotype.Component;
 
+/** 买家导购工具 schema；标为 Primary，避免与商家/平台子类注入冲突。 */
 @Component
+@Primary
 public class AgentToolSchemas {
   public List<Map<String, Object>> openAiTools() {
     List<Map<String, Object>> tools = new ArrayList<>();

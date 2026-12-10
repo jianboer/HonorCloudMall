@@ -92,7 +92,7 @@
         <el-input v-model="aiQuery" type="textarea" placeholder="例：2000以内、拍照好、能打游戏的" style="margin-top:12px" />
         <div class="agent-actions">
           <el-button type="primary" @click="askAi">Agent 推荐</el-button>
-          <el-button v-if="loggedIn" type="warning" @click="runAgent">Agent 执行（可下单）</el-button>
+          <el-button v-if="loggedIn" type="warning" :loading="agentRunning" @click="runAgent">Agent 执行（可下单）</el-button>
           <el-button v-if="loggedIn && aiSearched" @click="learnSkill">将本次需求存为 Skill</el-button>
         </div>
         <el-card v-if="agentSteps.length" shadow="never" class="agent-steps">
@@ -208,6 +208,7 @@ const aiSearched = ref(false)
 const aiAppliedSkills = ref([])
 const aiLastFilters = ref(null)
 const agentSteps = ref([])
+const agentRunning = ref(false)
 const growth = ref(null)
 const loggedIn = ref(!!localStorage.getItem('token'))
 const agentProfile = reactive({ agentName: '荣耀导购 Agent', focusSummary: '' })
@@ -379,15 +380,21 @@ async function runAgent() {
   }
   aiSearched.value = true
   agentSteps.value = []
+  agentRunning.value = true
   try {
-    const res = await http.post('/search/agent/run', { query: aiQuery.value.trim() })
+    // 工具型 Agent 可能多轮调模型，超时设长一点
+    const res = await http.post('/search/agent/run', { query: aiQuery.value.trim() }, { timeout: 180000 })
     aiMeta.value = res.reply
     aiMode.value = 'agent-tools'
     agentSteps.value = res.steps || []
     if (res.agentName) agentProfile.agentName = res.agentName
     ElMessage.success('Agent 已完成本轮执行')
   } catch (e) {
-    ElMessage.error(e.message)
+    const msg = e?.message || 'Agent 执行失败'
+    aiMeta.value = msg
+    ElMessage.error(msg)
+  } finally {
+    agentRunning.value = false
   }
 }
 

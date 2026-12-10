@@ -26,7 +26,12 @@ public class AgentToolPermissionService {
 
   public List<AgentToolPermissionDto> listForUser(Long userId) {
     requireUser(userId);
-    Map<String, Boolean> stored = loadStored(userId);
+    Map<String, Boolean> stored;
+    try {
+      stored = loadStored(userId);
+    } catch (Exception ex) {
+      stored = Map.of();
+    }
     List<AgentToolPermissionDto> out = new ArrayList<>();
     for (AgentToolCatalog.ToolDef def : AgentToolCatalog.all()) {
       boolean enabled = stored.containsKey(def.name()) ? stored.get(def.name()) : def.defaultEnabled();
@@ -39,7 +44,13 @@ public class AgentToolPermissionService {
     if (userId == null) {
       return Set.of();
     }
-    Map<String, Boolean> stored = loadStored(userId);
+    Map<String, Boolean> stored;
+    try {
+      stored = loadStored(userId);
+    } catch (Exception ex) {
+      // 未跑 migrate-v2.3 时退回目录默认，避免整次 /run 500
+      stored = Map.of();
+    }
     Set<String> names = new HashSet<>();
     for (AgentToolCatalog.ToolDef def : AgentToolCatalog.all()) {
       boolean enabled = stored.containsKey(def.name()) ? stored.get(def.name()) : def.defaultEnabled();
