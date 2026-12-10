@@ -4,6 +4,7 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.honorcloudmall.common.core.exception.BusinessException;
 import com.honorcloudmall.common.core.exception.ErrorCodes;
+import com.honorcloudmall.search.dto.AgentConversationMessage;
 import com.honorcloudmall.search.dto.AgentRunResponse;
 import com.honorcloudmall.search.dto.AgentToolStepDto;
 import java.net.URI;
@@ -14,6 +15,7 @@ import java.time.Duration;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import org.springframework.beans.factory.annotation.Value;
@@ -53,7 +55,12 @@ public class OpenAiAgentOrchestrator {
   }
 
   public AgentRunResponse run(
-      Long userId, String userMessage, String agentName, String skillContext, Set<String> allowedTools) {
+      Long userId,
+      String userMessage,
+      String agentName,
+      String skillContext,
+      Set<String> allowedTools,
+      List<AgentConversationMessage> history) {
     String systemPrompt = AgentSystemPrompts.shoppingAgent(agentName, skillContext, allowedTools);
     return runDelegated(
         userId,
@@ -62,7 +69,8 @@ public class OpenAiAgentOrchestrator {
         allowedTools,
         systemPrompt,
         toolSchemas,
-        toolExecutor::execute);
+        toolExecutor::execute,
+        history);
   }
 
   public AgentRunResponse runDelegated(
@@ -73,6 +81,19 @@ public class OpenAiAgentOrchestrator {
       String systemPrompt,
       AgentToolSchemas schemas,
       ToolRunner toolRunner) {
+    return runDelegated(
+        userId, userMessage, agentName, allowedTools, systemPrompt, schemas, toolRunner, List.of());
+  }
+
+  public AgentRunResponse runDelegated(
+      Long userId,
+      String userMessage,
+      String agentName,
+      Set<String> allowedTools,
+      String systemPrompt,
+      AgentToolSchemas schemas,
+      ToolRunner toolRunner,
+      List<AgentConversationMessage> history) {
     if (!isConfigured()) {
       throw new BusinessException(ErrorCodes.BAD_REQUEST, "须配置 OPENAI_API_KEY 才能使用工具型 Agent");
     }
@@ -81,6 +102,7 @@ public class OpenAiAgentOrchestrator {
     }
     List<Map<String, Object>> messages = new ArrayList<>();
     messages.add(Map.of("role", "system", "content", systemPrompt));
+    appendHistory(messages, history);
     messages.add(Map.of("role", "user", "content", userMessage));
     List<AgentToolStepDto> steps = new ArrayList<>();
     String reply = "";
@@ -154,6 +176,28 @@ public class OpenAiAgentOrchestrator {
       throw ex;
     } catch (Exception ex) {
       throw new BusinessException(ErrorCodes.INTERNAL, "大模型调用失败: " + ex.getMessage());
+    }
+  }
+
+  private static void appendHistory(List<Map<String, Object>> messages, List<AgentConversationMessage> history) {
+    if (history == null || history.isEmpty()) {
+      return;
+    }
+    int start = Math.max(0, history.size() - 12);
+    for (int i = start; i < history.size(); i++) {
+      AgentConversationMessage msg = history.get(i);
+      if (msg == null || msg.content() == null || msg.content().isBlank()) {
+        continue;
+      }
+      String role = msg.role() == null ? "user" : msg.role().trim().toLowerCase(Locale.ROOT);
+      if (!"user".equals(role) && !"assistant".equals(role) && !"system".equals(role)) {
+        role = "user";
+      }
+      // 系统提示已单独注入，忽略历史里的 system
+      if ("system".equals(role)) {
+        continue;
+      }
+      messages.add(Map.of("role", role, "content", truncate(msg.content().trim(), 2000)));
     }
   }
 

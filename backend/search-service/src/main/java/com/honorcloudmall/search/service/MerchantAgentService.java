@@ -7,6 +7,7 @@ import com.honorcloudmall.common.core.exception.BusinessException;
 import com.honorcloudmall.common.core.exception.ErrorCodes;
 import com.honorcloudmall.search.domain.MerchantAgentProfile;
 import com.honorcloudmall.search.domain.MerchantAgentSkill;
+import com.honorcloudmall.search.dto.AgentConversationMessage;
 import com.honorcloudmall.search.dto.AgentRunResponse;
 import com.honorcloudmall.search.dto.AgentSkillTemplateDto;
 import com.honorcloudmall.search.dto.AgentToolPermissionDto;
@@ -78,6 +79,11 @@ public class MerchantAgentService {
   }
 
   public AgentRunResponse runAgent(Long userId, String role, Long shopId, String query) {
+    return runAgent(userId, role, shopId, query, List.of());
+  }
+
+  public AgentRunResponse runAgent(
+      Long userId, String role, Long shopId, String query, List<AgentConversationMessage> history) {
     requireUser(userId);
     if (query == null || query.isBlank()) {
       throw new BusinessException(ErrorCodes.BAD_REQUEST, "请输入指令");
@@ -90,7 +96,7 @@ public class MerchantAgentService {
     try {
       AgentExecutionContext.set(new AgentExecutionContext.State(userId, role, shopId));
       return orchestrator.runDelegated(
-          userId, query.trim(), name, allowed, prompt, toolSchemas, toolExecutor::execute);
+          userId, query.trim(), name, allowed, prompt, toolSchemas, toolExecutor::execute, history);
     } finally {
       AgentExecutionContext.clear();
     }

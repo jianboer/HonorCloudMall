@@ -2,6 +2,7 @@ package com.honorcloudmall.search.service;
 
 import com.honorcloudmall.common.core.result.PageResult;
 import com.honorcloudmall.search.domain.SearchProductIndex;
+import com.honorcloudmall.search.dto.AgentConversationMessage;
 import com.honorcloudmall.search.dto.ShoppingAssistantResponse;
 import java.math.BigDecimal;
 import java.util.List;
@@ -34,14 +35,22 @@ public class ShoppingAssistantService {
   }
 
   public ShoppingAssistantResponse ask(String query, String skillPromptContext, Map<String, Object> preMergedFilters) {
+    return ask(query, skillPromptContext, preMergedFilters, List.of());
+  }
+
+  public ShoppingAssistantResponse ask(
+      String query,
+      String skillPromptContext,
+      Map<String, Object> preMergedFilters,
+      List<AgentConversationMessage> history) {
     Map<String, Object> filters;
     String mode;
     String explanation;
     try {
       if (openAiParser.isConfigured()) {
-        filters = openAiParser.parse(query, skillPromptContext);
+        filters = openAiParser.parse(query, skillPromptContext, history);
         mode = "agent-openai";
-        explanation = "导购 Agent 已结合您的偏好与大模型理解需求，并匹配在售商品。";
+        explanation = "导购 Agent 已结合对话上下文与偏好理解需求，并匹配在售商品。";
       } else {
         filters = ruleParser.parse(query);
         mode = "agent-rules";

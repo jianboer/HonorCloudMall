@@ -39,6 +39,8 @@ async function login() {
     if (data.role !== 'MERCHANT' && data.role !== 'ADMIN') throw new Error('需要商家账号')
     localStorage.setItem('merchant_token', data.token)
     if (data.refreshToken) localStorage.setItem('merchant_refresh_token', data.refreshToken)
+    if (data.userId != null) localStorage.setItem('userId', String(data.userId))
+    if (data.username) localStorage.setItem('username', data.username)
     ElMessage.success('登录成功')
     router.push('/')
   } catch (e) {

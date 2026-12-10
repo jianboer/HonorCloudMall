@@ -62,7 +62,7 @@ public class PlatformAgentController {
       @RequestHeader(ServiceConstants.HEADER_USER_ID) Long userId,
       @RequestHeader(ServiceConstants.HEADER_USER_ROLE) String role,
       @Valid @RequestBody RoleAgentRunRequest request) {
-    return ApiResponse.ok(agentService.runAgent(userId, role, request.query()));
+    return ApiResponse.ok(agentService.runAgent(userId, role, request.query(), request.history()));
   }
 
   @GetMapping("/profile")

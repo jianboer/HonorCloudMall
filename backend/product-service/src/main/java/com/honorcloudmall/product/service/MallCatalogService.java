@@ -103,8 +103,10 @@ public class MallCatalogService {
   public PageResult<Product> searchProducts(
       int page, int size, String keyword, Long categoryId, Long brandId, Long shopId,
       BigDecimal minPrice, BigDecimal maxPrice, String sort, boolean onlyApproved) {
-    LambdaQueryWrapper<Product> qw = new LambdaQueryWrapper<Product>().eq(Product::getStatus, 1);
+    LambdaQueryWrapper<Product> qw = new LambdaQueryWrapper<>();
+    // 商家后台（onlyApproved=false）需看到待上架/待审商品；前台仅看在售
     if (onlyApproved) {
+      qw.eq(Product::getStatus, 1);
       qw.and(w -> w.eq(Product::getAuditStatus, "APPROVED").or().isNull(Product::getAuditStatus));
     }
     if (keyword != null && !keyword.isBlank()) {
@@ -291,6 +293,9 @@ public class MallCatalogService {
     Shop shop = shopMapper.selectById(shopId);
     if (shop == null) {
       throw new BusinessException(ErrorCodes.NOT_FOUND, "店铺不存在");
+    }
+    if (status == 1 && (shop.getOwnerUserId() == null || shop.getOwnerUserId() <= 0)) {
+      throw new BusinessException(ErrorCodes.BAD_REQUEST, "请先绑定店主再上线，否则商家端切换栏看不到该店铺");
     }
     shop.setStatus(status);
     shopMapper.updateById(shop);

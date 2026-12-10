@@ -147,6 +147,16 @@ async function pushTurn(turn) {
   if (chatLogRef.value) chatLogRef.value.scrollTop = chatLogRef.value.scrollHeight
 }
 
+function buildLlmHistory() {
+  const out = []
+  for (const turn of history.value.slice(-8)) {
+    if (!turn?.query) continue
+    out.push({ role: 'user', content: turn.query })
+    if (turn.reply) out.push({ role: 'assistant', content: turn.reply })
+  }
+  return out
+}
+
 async function clearHistory() {
   try {
     await ElMessageBox.confirm('确定清空本机 Agent 对话记录？', '清空记录', { type: 'warning' })
@@ -293,7 +303,7 @@ async function run() {
   running.value = true
   try {
     currentShopId.value = getMerchantShopId()
-    const body = { query: q }
+    const body = { query: q, history: buildLlmHistory() }
     if (props.passShopId && currentShopId.value) body.shopId = currentShopId.value
     const res = await http.post(`${props.apiPrefix}/run`, body, { timeout: 300000 })
     if (res.agentName) profile.agentName = res.agentName

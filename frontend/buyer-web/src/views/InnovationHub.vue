@@ -286,6 +286,18 @@ async function pushAgentTurn(turn) {
   if (el) el.scrollTop = el.scrollHeight
 }
 
+/** 发给后端的多轮上下文（不含本轮即将发送的 query） */
+function buildLlmHistory() {
+  const out = []
+  const recent = agentHistory.value.slice(-8)
+  for (const turn of recent) {
+    if (!turn?.query) continue
+    out.push({ role: 'user', content: turn.query })
+    if (turn.reply) out.push({ role: 'assistant', content: turn.reply })
+  }
+  return out
+}
+
 async function clearAgentHistory() {
   try {
     await ElMessageBox.confirm('确定清空本机保存的导购对话记录？', '清空记录', { type: 'warning' })
@@ -582,7 +594,7 @@ async function runAgent() {
   }
   agentRunning.value = true
   try {
-    const res = await http.post('/search/agent/run', { query }, { timeout: 300000 })
+    const res = await http.post('/search/agent/run', { query, history: buildLlmHistory() }, { timeout: 300000 })
     if (res.agentName) agentProfile.agentName = res.agentName
     await pushAgentTurn({
       id: `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
@@ -642,7 +654,7 @@ async function askAi() {
   }
   agentChatting.value = true
   try {
-    const res = await http.post('/search/agent/chat', { query })
+    const res = await http.post('/search/agent/chat', { query, history: buildLlmHistory() })
     aiLastFilters.value = res.parsedFilters || null
     if (res.agentName) agentProfile.agentName = res.agentName
     await pushAgentTurn({

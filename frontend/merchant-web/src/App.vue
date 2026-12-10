@@ -25,17 +25,19 @@
             v-model="currentShopId"
             placeholder="切换店铺"
             size="small"
-            style="width:240px"
+            filterable
+            style="width:260px"
             @change="onShopChange"
           >
             <el-option
               v-for="s in shops"
               :key="s.id"
               :label="shopOptionLabel(s)"
-              :value="Number(s.id)"
+              :value="s.id"
             />
           </el-select>
-          <span v-else-if="loggedIn" class="shop-missing">未绑定店铺，请管理员在店铺管理里指定店主</span>
+          <span v-else-if="loggedIn" class="shop-missing">{{ shopHint }}</span>
+          <el-button v-if="loggedIn" size="small" :loading="shopsLoading" @click="loadShops">刷新店铺</el-button>
           <el-button type="danger" plain size="small" @click="logout">退出</el-button>
         </div>
       </el-header>
@@ -50,6 +52,7 @@
 <script setup>
 import { computed, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
+import { ElMessage } from 'element-plus'
 import http, { getMerchantShopId, setMerchantShopId } from './api'
 
 const route = useRoute()
@@ -60,6 +63,8 @@ const loggedIn = computed(() => !!localStorage.getItem('merchant_token'))
 const navMenus = ref([])
 const shops = ref([])
 const currentShopId = ref(null)
+const shopsLoading = ref(false)
+const shopHint = ref('未绑定店铺，请管理员在「商品目录→店铺」为你的账号指定店主')
 
 const pageTitle = computed(() => {
   const m = navMenus.value.find((x) => x.path === route.path)
@@ -94,29 +99,49 @@ function shopOptionLabel(shop) {
 
 async function loadShops() {
   if (!localStorage.getItem('merchant_token')) return
+  shopsLoading.value = true
   try {
     const list = await http.get('/merchant/shops')
-    shops.value = (list || []).map((s) => ({ ...s, id: Number(s.id) }))
+    shops.value = (list || []).map((s) => ({
+      ...s,
+      id: Number(s.id),
+      status: s.status == null ? 1 : Number(s.status)
+    }))
     const saved = getMerchantShopId()
     const pick = shops.value.find((s) => s.id === saved)?.id ?? shops.value[0]?.id ?? null
     const changed = pick !== currentShopId.value
     currentShopId.value = pick
-    if (pick) setMerchantShopId(pick)
-    if (pick && (changed || !saved)) onShopChange(pick)
-  } catch {
+    if (pick) {
+      setMerchantShopId(pick)
+      if (changed || !saved || Number(saved) !== Number(pick)) onShopChange(pick)
+      shopHint.value = ''
+    } else {
+      setMerchantShopId(null)
+      shopHint.value = '未绑定店铺：请管理员在平台「商品目录→店铺」把店主改成当前商家账号，并执行 migrate-v2.5.sql'
+    }
+  } catch (e) {
     shops.value = []
+    currentShopId.value = null
+    shopHint.value = e?.message || '店铺列表加载失败'
+    ElMessage.error(shopHint.value)
+  } finally {
+    shopsLoading.value = false
   }
 }
 
 function onShopChange(id) {
-  setMerchantShopId(id)
-  window.dispatchEvent(new CustomEvent('merchant-shop-changed', { detail: { shopId: id } }))
+  const sid = id == null ? null : Number(id)
+  setMerchantShopId(sid)
+  currentShopId.value = sid
+  window.dispatchEvent(new CustomEvent('merchant-shop-changed', { detail: { shopId: sid } }))
 }
 
 function logout() {
   localStorage.removeItem('merchant_token')
   localStorage.removeItem('merchant_refresh_token')
   localStorage.removeItem('merchant_menu_paths')
+  localStorage.removeItem('userId')
+  setMerchantShopId(null)
   router.push('/login')
 }
 </script>

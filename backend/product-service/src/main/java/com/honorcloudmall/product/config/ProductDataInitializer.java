@@ -137,6 +137,16 @@ public class ProductDataInitializer implements CommandLineRunner {
       shop.setStatus(1);
       shop.setIntro("官方授权数码与生活好物");
       shopMapper.insert(shop);
+    } else {
+      // 历史数据可能缺店主，导致商家端选择栏看不到已上线店铺
+      Shop flagship = shopMapper.selectOne(new LambdaQueryWrapper<Shop>().eq(Shop::getName, "荣耀官方旗舰店"));
+      if (flagship != null && (flagship.getOwnerUserId() == null || flagship.getOwnerUserId() <= 0)) {
+        flagship.setOwnerUserId(MERCHANT_USER_ID);
+        if (flagship.getStatus() == null) {
+          flagship.setStatus(1);
+        }
+        shopMapper.updateById(flagship);
+      }
     }
     if (brandMapper.selectCount(null) == 0) {
       brand("荣耀", "https://placehold.co/64?text=H");

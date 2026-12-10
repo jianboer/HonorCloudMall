@@ -189,7 +189,7 @@ function shopLabel(shopId) {
 
 function ownerLabel(userId) {
   if (userId == null) return '未绑定'
-  const u = merchantUsers.value.find((x) => x.id === userId)
+  const u = merchantUsers.value.find((x) => Number(x.id) === Number(userId))
   return u ? `${u.username}（#${u.id}）` : `#${userId}`
 }
 
@@ -320,8 +320,19 @@ async function saveOwner() {
 }
 
 async function auditShop(id, status) {
-  await http.post('/products/admin/platform/shops/audit', null, { params: { shopId: id, status } })
-  loadAll()
+  const shop = shops.value.find((s) => s.id === id)
+  if (status === 1 && (shop?.ownerUserId == null || shop.ownerUserId <= 0)) {
+    ElMessage.warning('请先「改店主」绑定商家账号，再上线；否则商家端选择栏看不到该店')
+    openBindOwner(shop || { id, name: `#${id}`, ownerUserId: null })
+    return
+  }
+  try {
+    await http.post('/products/admin/platform/shops/audit', null, { params: { shopId: id, status } })
+    ElMessage.success(status === 1 ? '已上线' : '已下线')
+    loadAll()
+  } catch (e) {
+    ElMessage.error(e.message || '操作失败')
+  }
 }
 
 async function addHot() {

@@ -60,14 +60,14 @@ public class ShoppingAgentController {
   public ApiResponse<AgentRunResponse> run(
       @RequestHeader(ServiceConstants.HEADER_USER_ID) Long userId,
       @Valid @RequestBody ShoppingAgentChatRequest request) {
-    return ApiResponse.ok(agentService.runAgent(userId, request.query()));
+    return ApiResponse.ok(agentService.runAgent(userId, request.query(), request.history()));
   }
 
   @PostMapping("/chat")
   public ApiResponse<ShoppingAgentChatResponse> chat(
       @RequestHeader(value = ServiceConstants.HEADER_USER_ID, required = false) Long userId,
       @Valid @RequestBody ShoppingAgentChatRequest request) {
-    return ApiResponse.ok(agentService.chat(userId, request.query()));
+    return ApiResponse.ok(agentService.chat(userId, request.query(), request.history()));
   }
 
   @GetMapping("/profile")

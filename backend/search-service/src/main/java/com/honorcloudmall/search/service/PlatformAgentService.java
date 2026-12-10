@@ -8,6 +8,7 @@ import com.honorcloudmall.common.core.exception.BusinessException;
 import com.honorcloudmall.common.core.exception.ErrorCodes;
 import com.honorcloudmall.search.domain.PlatformAgentProfile;
 import com.honorcloudmall.search.domain.PlatformAgentSkill;
+import com.honorcloudmall.search.dto.AgentConversationMessage;
 import com.honorcloudmall.search.dto.AgentRunResponse;
 import com.honorcloudmall.search.dto.AgentSkillTemplateDto;
 import com.honorcloudmall.search.dto.AgentToolPermissionDto;
@@ -78,6 +79,11 @@ public class PlatformAgentService {
   }
 
   public AgentRunResponse runAgent(Long userId, String role, String query) {
+    return runAgent(userId, role, query, List.of());
+  }
+
+  public AgentRunResponse runAgent(
+      Long userId, String role, String query, List<AgentConversationMessage> history) {
     requireUser(userId);
     if (query == null || query.isBlank()) {
       throw new BusinessException(ErrorCodes.BAD_REQUEST, "请输入指令");
@@ -91,7 +97,7 @@ public class PlatformAgentService {
     try {
       AgentExecutionContext.set(new AgentExecutionContext.State(userId, effectiveRole, null));
       return orchestrator.runDelegated(
-          userId, query.trim(), name, allowed, prompt, toolSchemas, toolExecutor::execute);
+          userId, query.trim(), name, allowed, prompt, toolSchemas, toolExecutor::execute, history);
     } finally {
       AgentExecutionContext.clear();
     }

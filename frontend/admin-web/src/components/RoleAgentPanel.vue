@@ -151,6 +151,16 @@ async function pushTurn(turn) {
   if (chatLogRef.value) chatLogRef.value.scrollTop = chatLogRef.value.scrollHeight
 }
 
+function buildLlmHistory() {
+  const out = []
+  for (const turn of history.value.slice(-8)) {
+    if (!turn?.query) continue
+    out.push({ role: 'user', content: turn.query })
+    if (turn.reply) out.push({ role: 'assistant', content: turn.reply })
+  }
+  return out
+}
+
 async function clearHistory() {
   try {
     await ElMessageBox.confirm('确定清空本机 Agent 对话记录？', '清空记录', { type: 'warning' })
@@ -289,7 +299,7 @@ async function run() {
   }
   running.value = true
   try {
-    const res = await http.post(`${props.apiPrefix}/run`, { query: q }, { timeout: 300000 })
+    const res = await http.post(`${props.apiPrefix}/run`, { query: q, history: buildLlmHistory() }, { timeout: 300000 })
     if (res.agentName) profile.agentName = res.agentName
     await pushTurn({
       id: `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,

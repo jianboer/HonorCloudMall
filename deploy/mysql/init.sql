@@ -270,7 +270,7 @@ INSERT INTO categories (id, parent_id, name, sort_order) VALUES
 ON DUPLICATE KEY UPDATE name = VALUES(name);
 INSERT INTO shops (id, name, logo_url, owner_user_id, self_operated, status, intro) VALUES
   (1, '荣耀官方旗舰店', 'https://placehold.co/80x80?text=Shop', 3, 0, 1, '官方授权数码与生活好物')
-ON DUPLICATE KEY UPDATE name = VALUES(name);
+ON DUPLICATE KEY UPDATE name = VALUES(name), owner_user_id = VALUES(owner_user_id), status = VALUES(status);
 INSERT INTO brands (id, name, logo_url) VALUES
   (1, '荣耀', 'https://placehold.co/64?text=H'),
   (2, '日用百选', 'https://placehold.co/64?text=D'),

@@ -7,6 +7,7 @@ import com.honorcloudmall.common.core.exception.BusinessException;
 import com.honorcloudmall.common.core.exception.ErrorCodes;
 import com.honorcloudmall.search.domain.ShoppingAgentProfile;
 import com.honorcloudmall.search.domain.ShoppingAgentSkill;
+import com.honorcloudmall.search.dto.AgentConversationMessage;
 import com.honorcloudmall.search.dto.AgentRunResponse;
 import com.honorcloudmall.search.dto.AgentSkillTemplateDto;
 import com.honorcloudmall.search.dto.AgentToolPermissionDto;
@@ -82,6 +83,10 @@ public class ShoppingAgentService {
   }
 
   public AgentRunResponse runAgent(Long userId, String query) {
+    return runAgent(userId, query, List.of());
+  }
+
+  public AgentRunResponse runAgent(Long userId, String query, List<AgentConversationMessage> history) {
     requireUser(userId);
     if (query == null || query.isBlank()) {
       throw new BusinessException(ErrorCodes.BAD_REQUEST, "请输入指令");
@@ -91,16 +96,20 @@ public class ShoppingAgentService {
     String skillCtx = skillApplicator.buildPromptContext(skills, profile.getFocusSummary());
     String name = profile.getAgentName() != null ? profile.getAgentName() : "荣耀导购 Agent";
     Set<String> allowed = toolPermissionService.enabledToolNames(userId);
-    return agentOrchestrator.run(userId, query.trim(), name, skillCtx, allowed);
+    return agentOrchestrator.run(userId, query.trim(), name, skillCtx, allowed, history);
   }
 
   public ShoppingAgentChatResponse chat(Long userId, String query) {
+    return chat(userId, query, List.of());
+  }
+
+  public ShoppingAgentChatResponse chat(Long userId, String query, List<AgentConversationMessage> history) {
     ShoppingAgentProfile profile = userId != null ? loadOrCreateProfile(userId) : null;
     List<ShoppingAgentSkill> skills =
         userId != null ? listEnabledSkills(userId) : List.of();
     String focus = profile != null ? profile.getFocusSummary() : null;
     String skillCtx = skillApplicator.buildPromptContext(skills, focus);
-    ShoppingAssistantResponse parsed = assistantService.ask(query, skillCtx, Map.of());
+    ShoppingAssistantResponse parsed = assistantService.ask(query, skillCtx, Map.of(), history);
     ApplyResult merged = skillApplicator.mergeIntoFilters(parsed.parsedFilters(), skills);
     ShoppingAssistantResponse core = assistantService.searchOnly(
         query, merged.filters(), parsed.mode(), parsed.explanation());
