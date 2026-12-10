@@ -49,9 +49,10 @@ public class RbacDataInitializer implements CommandLineRunner {
     platformIds.add(menu(0L, "用户管理", "/users", "PLATFORM", 9));
     platformIds.add(menu(0L, "营销", "/promotions", "PLATFORM", 10));
     platformIds.add(menu(0L, "售后", "/aftersale", "PLATFORM", 11));
-    platformIds.add(menu(0L, "Outbox", "/outbox", "PLATFORM", 12));
-    platformIds.add(menu(0L, "全员通知", "/broadcast", "PLATFORM", 13));
-    platformIds.add(menu(0L, "操作审计", "/audit-logs", "PLATFORM", 14));
+    platformIds.add(menu(0L, "订单客服", "/consult", "PLATFORM", 12));
+    platformIds.add(menu(0L, "Outbox", "/outbox", "PLATFORM", 13));
+    platformIds.add(menu(0L, "全员通知", "/broadcast", "PLATFORM", 14));
+    platformIds.add(menu(0L, "操作审计", "/audit-logs", "PLATFORM", 15));
 
     List<Long> merchantIds = new ArrayList<>();
     merchantIds.add(menu(0L, "我的店铺", "/", "MERCHANT", 1));

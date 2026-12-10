@@ -43,6 +43,7 @@
         <el-button v-if="detail.order.status === 'PAID'" type="warning" @click="cancel">取消并退款</el-button>
         <el-button v-if="detail.order.status === 'SHIPPED'" type="success" @click="confirm">确认收货</el-button>
         <el-button v-if="detail.order.trackingNo" @click="goLogistics">查看物流地图</el-button>
+        <el-button v-if="showConsult" type="primary" plain @click="contactCs">联系客服</el-button>
         <el-button v-if="canAftersale" @click="openAftersale">申请售后</el-button>
         <el-button v-if="canInvoice" @click="showInvoice = true">补开发票</el-button>
         <el-button v-if="canBuyAgain" @click="buyAgain">再次购买</el-button>
@@ -103,6 +104,11 @@ const canAftersale = computed(() => {
 const canBuyAgain = computed(() => {
   const s = detail.value?.order?.status
   return s && ['COMPLETED', 'CANCELLED', 'SHIPPED', 'PAID'].includes(s)
+})
+
+const showConsult = computed(() => {
+  const s = detail.value?.order?.status
+  return s && s !== 'CREATED'
 })
 
 onMounted(async () => {
@@ -193,6 +199,26 @@ async function goProductReview(skuId) {
     if (sku?.productId) router.push(`/products/${sku.productId}`)
   } catch (e) {
     ElMessage.error(e.message || '无法打开商品页')
+  }
+}
+
+async function contactCs() {
+  const orderId = Number(route.params.id)
+  if (!orderId) return
+  try {
+    const existing = await http.get('/aftersale/consults/by-order', { params: { orderId } })
+    if (existing) {
+      router.push(`/consults/${existing}`)
+      return
+    }
+    const opened = await http.post('/aftersale/consults', {
+      orderId,
+      subject: `订单 ${detail.value?.order?.orderNo} 咨询`,
+      content: ''
+    })
+    router.push(`/consults/${opened.thread.id}`)
+  } catch (e) {
+    ElMessage.error(e.message || '无法打开客服会话')
   }
 }
 

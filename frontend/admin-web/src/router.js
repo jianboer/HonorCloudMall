@@ -14,6 +14,7 @@ import Outbox from './views/Outbox.vue'
 import Broadcast from './views/Broadcast.vue'
 import Invoices from './views/Invoices.vue'
 import Audit from './views/Audit.vue'
+import OrderConsult from './views/OrderConsult.vue'
 
 const router = createRouter({
   history: createWebHistory(import.meta.env.BASE_URL),
@@ -29,6 +30,7 @@ const router = createRouter({
     { path: '/users', component: Users },
     { path: '/promotions', component: Promotions },
     { path: '/aftersale', component: AfterSale },
+    { path: '/consult', component: OrderConsult },
     { path: '/outbox', component: Outbox },
     { path: '/broadcast', component: Broadcast },
     { path: '/invoices', component: Invoices },

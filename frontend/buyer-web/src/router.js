@@ -31,6 +31,8 @@ import CustomerService from './views/CustomerService.vue'
 import GroupBuy from './views/GroupBuy.vue'
 import ProductAlerts from './views/ProductAlerts.vue'
 import InnovationHub from './views/InnovationHub.vue'
+import OrderConsults from './views/OrderConsults.vue'
+import OrderConsultChat from './views/OrderConsultChat.vue'
 
 const router = createRouter({
   history: createWebHistory(),
@@ -58,6 +60,8 @@ const router = createRouter({
     { path: '/favorites', component: Favorites },
     { path: '/footprints', component: Footprints },
     { path: '/aftersales', component: AfterSales },
+    { path: '/consults', component: OrderConsults },
+    { path: '/consults/:id', component: OrderConsultChat },
     { path: '/orders/:id', component: OrderDetail },
     { path: '/orders/:orderId/logistics', component: Logistics },
     { path: '/invoices', component: Invoices },

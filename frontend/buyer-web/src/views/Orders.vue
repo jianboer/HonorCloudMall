@@ -29,8 +29,9 @@
       <el-table-column prop="status" label="状态" />
       <el-table-column prop="trackingNo" label="物流单号" />
       <el-table-column prop="receiverAddress" label="收货地址" show-overflow-tooltip />
-      <el-table-column label="操作" width="320">
+      <el-table-column label="操作" width="380">
         <template #default="{ row }">
+          <el-button v-if="row.status !== 'CREATED'" size="small" plain @click="contactCs(row)">客服</el-button>
           <el-button v-if="row.status === 'CREATED'" size="small" type="primary" @click="pay(row.id)">支付</el-button>
           <el-button v-if="row.status === 'CREATED'" size="small" @click="cancel(row.id)">取消</el-button>
           <el-button v-if="row.status === 'PAID'" size="small" type="warning" @click="cancel(row.id)">取消并退款</el-button>
@@ -162,6 +163,23 @@ async function buyAgain(row) {
     router.push('/cart')
   } catch (e) {
     ElMessage.error(e.message)
+  }
+}
+
+async function contactCs(row) {
+  try {
+    const existing = await http.get('/aftersale/consults/by-order', { params: { orderId: row.id } })
+    if (existing) {
+      router.push(`/consults/${existing}`)
+      return
+    }
+    const opened = await http.post('/aftersale/consults', {
+      orderId: row.id,
+      subject: `订单 ${row.orderNo} 咨询`
+    })
+    router.push(`/consults/${opened.thread.id}`)
+  } catch (e) {
+    ElMessage.error(e.message || '无法打开客服')
   }
 }
 

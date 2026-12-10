@@ -11,4 +11,9 @@ public class TradeOrderClientFallback implements TradeOrderClient {
   public ApiResponse<TradeOrderClient.Eligibility> eligibility(Map<String, Object> body) {
     return ApiResponse.fail(ErrorCodes.INTERNAL, "交易服务暂不可用");
   }
+
+  @Override
+  public ApiResponse<TradeOrderClient.ConsultSnapshot> consultSnapshot(Long orderId, Long userId) {
+    return ApiResponse.fail(ErrorCodes.INTERNAL, "交易服务暂不可用");
+  }
 }

@@ -486,6 +486,30 @@ CREATE TABLE IF NOT EXISTS after_sale_status_logs (
   KEY idx_asl_request (request_id)
 );
 
+CREATE TABLE IF NOT EXISTS order_consult_threads (
+  id BIGINT PRIMARY KEY AUTO_INCREMENT,
+  order_id BIGINT NOT NULL,
+  order_no VARCHAR(32) NOT NULL,
+  user_id BIGINT NOT NULL,
+  status VARCHAR(20) NOT NULL DEFAULT 'WAITING',
+  subject VARCHAR(128) DEFAULT NULL,
+  last_message_at DATETIME DEFAULT NULL,
+  created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  UNIQUE KEY uk_order_user (order_id, user_id),
+  KEY idx_status_time (status, last_message_at)
+);
+
+CREATE TABLE IF NOT EXISTS order_consult_messages (
+  id BIGINT PRIMARY KEY AUTO_INCREMENT,
+  thread_id BIGINT NOT NULL,
+  sender_role VARCHAR(16) NOT NULL,
+  sender_id BIGINT NOT NULL,
+  content VARCHAR(2000) NOT NULL,
+  created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  KEY idx_thread_id (thread_id)
+);
+
 USE honor_promotion;
 CREATE TABLE IF NOT EXISTS seckill_activities (
   id BIGINT PRIMARY KEY AUTO_INCREMENT,

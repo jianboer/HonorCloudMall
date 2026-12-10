@@ -3,6 +3,7 @@ package com.honorcloudmall.trade.controller;
 import com.honorcloudmall.common.core.result.ApiResponse;
 import com.honorcloudmall.trade.domain.OrderItem;
 import com.honorcloudmall.trade.dto.AftersaleEligibilityDto;
+import com.honorcloudmall.trade.dto.OrderConsultSnapshotDto;
 import com.honorcloudmall.trade.service.TradeOrderService;
 import java.math.BigDecimal;
 import java.util.List;
@@ -12,6 +13,7 @@ import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 @RestController
@@ -26,6 +28,12 @@ public class TradeInternalController {
   @GetMapping("/orders/{orderId}/items")
   public ApiResponse<List<OrderItem>> orderItems(@PathVariable Long orderId) {
     return ApiResponse.ok(tradeOrderService.orderItems(orderId));
+  }
+
+  @GetMapping("/orders/{orderId}/consult-snapshot")
+  public ApiResponse<OrderConsultSnapshotDto> consultSnapshot(
+      @PathVariable Long orderId, @RequestParam Long userId) {
+    return ApiResponse.ok(tradeOrderService.consultSnapshot(userId, orderId));
   }
 
   @PostMapping("/aftersale-eligibility")

@@ -18,9 +18,10 @@
           <p class="contact-line">平台客服热线（演示）：<b>400-888-6688</b></p>
           <p class="contact-line">服务时间：9:00 — 22:00</p>
           <el-alert type="info" :closable="false" show-icon style="margin:12px 0">
-            课设演示环境暂无实时 IM，售后与订单问题请优先在「消息通知」查看，或在订单页发起售后。
+            订单问题可在订单详情点击「联系客服」，与平台在线沟通并自动关联物流状态；客服回复将推送到「消息通知」。
           </el-alert>
-          <el-button type="primary" @click="$router.push('/notifications')">消息中心</el-button>
+          <el-button type="primary" @click="$router.push('/consults')">订单客服记录</el-button>
+          <el-button @click="$router.push('/notifications')">消息中心</el-button>
           <el-button @click="$router.push('/aftersales')">我的售后</el-button>
         </el-card>
         <el-card shadow="never" style="margin-top:16px">

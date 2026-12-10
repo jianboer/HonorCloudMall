@@ -114,6 +114,7 @@ const accountNav = [
   { path: '/brand-follows', label: '品牌' },
   { path: '/footprints', label: '足迹' },
   { path: '/aftersales', label: '售后' },
+  { path: '/consults', label: '订单客服' },
   { path: '/notifications', label: '消息' },
   { path: '/addresses', label: '地址' }
 ]

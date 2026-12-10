@@ -39,6 +39,7 @@ import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.honorcloudmall.trade.dto.DirectOrderRequest;
 import com.honorcloudmall.trade.dto.LogisticsNodeDto;
 import com.honorcloudmall.trade.dto.LogisticsTraceDto;
+import com.honorcloudmall.trade.dto.OrderConsultSnapshotDto;
 import com.honorcloudmall.trade.dto.MerchantStatsDto;
 import com.honorcloudmall.trade.dto.OrderDetailDto;
 import com.honorcloudmall.trade.dto.OrderPreviewDto;
@@ -788,6 +789,42 @@ public class TradeOrderService {
   public OrderDetailDto detail(Long userId, Long orderId) {
     Order order = requireUserOrder(userId, orderId);
     return new OrderDetailDto(order, orderItems(orderId));
+  }
+
+  public OrderConsultSnapshotDto consultSnapshot(Long userId, Long orderId) {
+    Order order = requireUserOrder(userId, orderId);
+    String logisticsLatest = buildLogisticsLatest(userId, orderId, order);
+    String receiver = (nullToEmpty(order.getReceiverName()) + " " + nullToEmpty(order.getReceiverPhone()) + " "
+        + nullToEmpty(order.getReceiverAddress())).trim();
+    return new OrderConsultSnapshotDto(
+        order.getId(),
+        order.getOrderNo(),
+        order.getStatus(),
+        order.getTrackingNo(),
+        order.getShippingCompany(),
+        logisticsLatest,
+        receiver,
+        order.getPayAmount());
+  }
+
+  private String buildLogisticsLatest(Long userId, Long orderId, Order order) {
+    if (order.getTrackingNo() == null || order.getTrackingNo().isBlank()) {
+      return "暂无物流单号";
+    }
+    try {
+      LogisticsTraceDto trace = logistics(userId, orderId);
+      if (trace.nodes() != null && !trace.nodes().isEmpty()) {
+        LogisticsNodeDto last = trace.nodes().get(trace.nodes().size() - 1);
+        return last.description() + "（" + last.location() + "）";
+      }
+    } catch (BusinessException ex) {
+      return ex.getMessage();
+    }
+    return "物流信息查询中";
+  }
+
+  private static String nullToEmpty(String s) {
+    return s != null ? s : "";
   }
 
   public List<OrderStatusLog> statusLogs(Long userId, Long orderId) {

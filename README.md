@@ -95,8 +95,8 @@ git checkout tyf
 
 | 目录 | 开发端口 | 角色 | 主要能力（tyf） |
 |------|----------|------|------------------|
-| [frontend/buyer-web](frontend/buyer-web) | 5173 | 买家 | 首页/店铺/购物车/优惠券/秒杀/钱包/会员/积分商城/订单/发票/物流/售后/401 自动 Refresh |
-| [frontend/admin-web](frontend/admin-web) | 5174 | 平台 | 看板与健康聚合、商品/库存/低库存明细、订单 CSV、发货、营销/秒杀、售后、Outbox 与补偿运维、审计日志 |
+| [frontend/buyer-web](frontend/buyer-web) | 5173 | 买家 | 首页/店铺/购物车/优惠券/秒杀/钱包/会员/积分商城/订单/**订单客服**、发票/物流/售后/401 自动 Refresh |
+| [frontend/admin-web](frontend/admin-web) | 5174 | 平台 | 看板与健康聚合、商品/库存/低库存明细、订单 CSV、发货、营销/秒杀、售后、**订单客服**、Outbox 与补偿运维、审计日志 |
 | [frontend/merchant-web](frontend/merchant-web) | 5175 | 商家 | 数据中心、商品/轮播/热搜、**本店发货**、订单 CSV、低库存 |
 | [frontend/miniapp](frontend/miniapp) | — | 买家 | 购物车结算、支付、消息、发票、Refresh（微信开发者工具） |
 

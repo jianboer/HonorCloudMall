@@ -185,5 +185,13 @@
 | GET | `/api/inventory/admin/low-stock` | 低库存 SKU 列表（管理员） |
 | GET | `/api/inventory/admin/low-stock/count` | 低库存 SKU 数量 |
 | POST | `/api/aftersale/requests` | 买家售后申请 |
+| POST | `/api/aftersale/consults` | 买家发起/进入订单客服会话（关联 orderId） |
+| GET | `/api/aftersale/consults/mine` | 买家咨询列表 |
+| GET | `/api/aftersale/consults/{id}` | 会话详情（含订单/物流快照与消息） |
+| POST | `/api/aftersale/consults/{id}/messages` | 买家发送消息 |
+| GET | `/api/aftersale/admin/consults` | 平台客服队列（ADMIN） |
+| POST | `/api/aftersale/admin/consults/{id}/messages` | 客服回复（触发站内通知） |
+
+订单客服与可选 Chatwoot 旁路说明见 [CHATWOOT_INTEGRATION.md](./CHATWOOT_INTEGRATION.md)。
 
 工程化细节见 [ENGINEERING.md](./ENGINEERING.md)。
