@@ -19,6 +19,8 @@
 | GET/POST | `/api/search/agent/skills` | 保存/列出 Skill（须登录） |
 | DELETE | `/api/search/agent/skills?id=` | 删除 Skill |
 | POST | `/api/search/agent/skills/learn` | 从本轮对话学习为 Skill |
+| GET | `/api/search/agent/tools` | Agent 可调用的工具目录 |
+| POST | `/api/search/agent/run` | 工具型 Agent（搜购下单，须登录 + OpenAI） |
 
 详见 [SHOPPING_AGENT.md](./SHOPPING_AGENT.md)。
 

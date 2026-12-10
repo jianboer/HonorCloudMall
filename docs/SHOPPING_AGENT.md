@@ -30,6 +30,21 @@
 
 旧接口 `POST /api/search/assistant/ask` 仍可用（无 Skill）。
 
+## 工具型 Agent（大模型 + Function Calling）
+
+须登录且配置 `OPENAI_API_KEY`。`POST /api/search/agent/run` 由大模型按需调用工具，例如：
+
+| 工具 | 能力 |
+|------|------|
+| `search_products` | 搜索商品 |
+| `get_product_detail` | 商品与 SKU 列表 |
+| `list_addresses` / `list_cart` | 地址、购物车 |
+| `add_to_cart` / `preview_cart_order` | 加购、试算 |
+| `create_order_from_cart` / `buy_now` | 下单 |
+| `list_orders` / `pay_order` | 查单、模拟支付 |
+
+`GET /api/search/agent/tools` 返回工具目录。买家端「Agent 执行（可下单）」走该接口。
+
 ## 数据库
 
 `honor_search.shopping_agent_profiles` / `shopping_agent_skills` — 见 `migrate-v2.2.sql`。

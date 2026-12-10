@@ -89,8 +89,18 @@
         <el-input v-model="aiQuery" type="textarea" placeholder="例：2000以内、拍照好、能打游戏的" style="margin-top:12px" />
         <div class="agent-actions">
           <el-button type="primary" @click="askAi">Agent 推荐</el-button>
+          <el-button v-if="loggedIn" type="warning" @click="runAgent">Agent 执行（可下单）</el-button>
           <el-button v-if="loggedIn && aiSearched" @click="learnSkill">将本次需求存为 Skill</el-button>
         </div>
+        <el-card v-if="agentSteps.length" shadow="never" class="agent-steps">
+          <template #header>工具调用记录</template>
+          <el-timeline>
+            <el-timeline-item v-for="(s, i) in agentSteps" :key="i" :timestamp="s.tool">
+              <p class="hint">{{ s.arguments }}</p>
+              <pre class="step-result">{{ s.resultSummary }}</pre>
+            </el-timeline-item>
+          </el-timeline>
+        </el-card>
         <p v-if="aiAppliedSkills.length" class="hint">本轮应用：{{ aiAppliedSkills.join('、') }}</p>
         <p v-if="aiMeta" class="hint">{{ aiMeta }}<span v-if="aiMode">（{{ aiMode }}）</span></p>
         <el-empty v-if="aiSearched && !aiRecs.length" description="暂无匹配商品" />
@@ -178,6 +188,7 @@ const aiMode = ref('')
 const aiSearched = ref(false)
 const aiAppliedSkills = ref([])
 const aiLastFilters = ref(null)
+const agentSteps = ref([])
 const growth = ref(null)
 const loggedIn = ref(!!localStorage.getItem('token'))
 const agentProfile = reactive({ agentName: '荣耀导购 Agent', focusSummary: '' })
@@ -320,6 +331,26 @@ async function saveAgentProfile() {
 watch profile - need to open profile dialog with edit values - add @click handler:
 profileDlg open sets profileEdit from agentProfile
 
+async function runAgent() {
+  if (!localStorage.getItem('token')) { router.push('/login'); return }
+  if (!aiQuery.value?.trim()) {
+    ElMessage.warning('请描述要做的事，例如：把 sku 101 加入购物车并下单支付')
+    return
+  }
+  aiSearched.value = true
+  agentSteps.value = []
+  try {
+    const res = await http.post('/search/agent/run', { query: aiQuery.value.trim() })
+    aiMeta.value = res.reply
+    aiMode.value = 'agent-tools'
+    agentSteps.value = res.steps || []
+    if (res.agentName) agentProfile.agentName = res.agentName
+    ElMessage.success('Agent 已完成本轮执行')
+  } catch (e) {
+    ElMessage.error(e.message)
+  }
+}
+
 async function askAi() {
   if (!aiQuery.value?.trim()) {
     ElMessage.warning('请先描述您的需求')
@@ -370,5 +401,7 @@ async function claim(code) {
 .agent-head h3 { margin: 0 0 4px; font-size: 18px; }
 .skill-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 12px; }
 .skill-label { font-size: 13px; color: var(--hc-muted); margin-right: 4px; }
-.agent-actions { display: flex; gap: 8px; margin-top: 8px; }
+.agent-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+.agent-steps { margin-top: 12px; }
+.step-result { margin: 4px 0 0; font-size: 12px; white-space: pre-wrap; color: var(--hc-muted); }
 </style>

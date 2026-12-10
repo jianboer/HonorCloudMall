@@ -2,6 +2,7 @@ package com.honorcloudmall.search.controller;
 
 import com.honorcloudmall.common.core.constants.ServiceConstants;
 import com.honorcloudmall.common.core.result.ApiResponse;
+import com.honorcloudmall.search.dto.AgentRunResponse;
 import com.honorcloudmall.search.dto.AgentSkillTemplateDto;
 import com.honorcloudmall.search.dto.ShoppingAgentChatRequest;
 import com.honorcloudmall.search.dto.ShoppingAgentChatResponse;
@@ -33,6 +34,18 @@ public class ShoppingAgentController {
   @GetMapping("/templates")
   public ApiResponse<List<AgentSkillTemplateDto>> templates() {
     return ApiResponse.ok(agentService.templates());
+  }
+
+  @GetMapping("/tools")
+  public ApiResponse<List<Map<String, Object>>> tools() {
+    return ApiResponse.ok(agentService.listTools());
+  }
+
+  @PostMapping("/run")
+  public ApiResponse<AgentRunResponse> run(
+      @RequestHeader(ServiceConstants.HEADER_USER_ID) Long userId,
+      @Valid @RequestBody ShoppingAgentChatRequest request) {
+    return ApiResponse.ok(agentService.runAgent(userId, request.query()));
   }
 
   @PostMapping("/chat")

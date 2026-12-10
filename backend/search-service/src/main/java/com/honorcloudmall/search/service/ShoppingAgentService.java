@@ -7,6 +7,7 @@ import com.honorcloudmall.common.core.exception.BusinessException;
 import com.honorcloudmall.common.core.exception.ErrorCodes;
 import com.honorcloudmall.search.domain.ShoppingAgentProfile;
 import com.honorcloudmall.search.domain.ShoppingAgentSkill;
+import com.honorcloudmall.search.dto.AgentRunResponse;
 import com.honorcloudmall.search.dto.AgentSkillTemplateDto;
 import com.honorcloudmall.search.dto.ShoppingAgentChatResponse;
 import com.honorcloudmall.search.dto.ShoppingAgentProfileDto;
@@ -16,6 +17,8 @@ import com.honorcloudmall.search.dto.ShoppingAssistantResponse;
 import com.honorcloudmall.search.mapper.ShoppingAgentProfileMapper;
 import com.honorcloudmall.search.mapper.ShoppingAgentSkillMapper;
 import com.honorcloudmall.search.service.AgentSkillApplicator.ApplyResult;
+import com.honorcloudmall.search.service.agent.AgentToolSchemas;
+import com.honorcloudmall.search.service.agent.OpenAiAgentOrchestrator;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -36,21 +39,43 @@ public class ShoppingAgentService {
   private final ShoppingAgentSkillMapper skillMapper;
   private final ShoppingAssistantService assistantService;
   private final AgentSkillApplicator skillApplicator;
+  private final OpenAiAgentOrchestrator agentOrchestrator;
+  private final AgentToolSchemas agentToolSchemas;
   private final ObjectMapper objectMapper = new ObjectMapper();
 
   public ShoppingAgentService(
       ShoppingAgentProfileMapper profileMapper,
       ShoppingAgentSkillMapper skillMapper,
       ShoppingAssistantService assistantService,
-      AgentSkillApplicator skillApplicator) {
+      AgentSkillApplicator skillApplicator,
+      OpenAiAgentOrchestrator agentOrchestrator,
+      AgentToolSchemas agentToolSchemas) {
     this.profileMapper = profileMapper;
     this.skillMapper = skillMapper;
     this.assistantService = assistantService;
     this.skillApplicator = skillApplicator;
+    this.agentOrchestrator = agentOrchestrator;
+    this.agentToolSchemas = agentToolSchemas;
   }
 
   public List<AgentSkillTemplateDto> templates() {
     return TEMPLATES;
+  }
+
+  public List<Map<String, Object>> listTools() {
+    return agentToolSchemas.toolCatalog();
+  }
+
+  public AgentRunResponse runAgent(Long userId, String query) {
+    requireUser(userId);
+    if (query == null || query.isBlank()) {
+      throw new BusinessException(ErrorCodes.BAD_REQUEST, "请输入指令");
+    }
+    ShoppingAgentProfile profile = loadOrCreateProfile(userId);
+    List<ShoppingAgentSkill> skills = listEnabledSkills(userId);
+    String skillCtx = skillApplicator.buildPromptContext(skills, profile.getFocusSummary());
+    String name = profile.getAgentName() != null ? profile.getAgentName() : "荣耀导购 Agent";
+    return agentOrchestrator.run(userId, query.trim(), name, skillCtx);
   }
 
   public ShoppingAgentChatResponse chat(Long userId, String query) {
