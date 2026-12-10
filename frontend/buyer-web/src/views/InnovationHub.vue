@@ -371,9 +371,6 @@ async function saveAgentProfile() {
   ElMessage.success('画像已更新')
 }
 
-watch profile - need to open profile dialog with edit values - add @click handler:
-profileDlg open sets profileEdit from agentProfile
-
 async function runAgent() {
   if (!localStorage.getItem('token')) { router.push('/login'); return }
   if (!aiQuery.value?.trim()) {
