@@ -173,6 +173,7 @@
 | POST | `/api/trade/admin/orders/{id}/ship` | 整单发货 |
 | GET | `/api/aftersale/admin/requests` | 售后列表 |
 | GET | `/api/users/admin/list` | 用户列表 |
+| POST | `/api/users/admin` | 创建买家/商家账号（ADMIN，body：username、password、role） |
 | RBAC | `/api/users/admin/rbac/**` | 角色 / 菜单 / 授权 |
 | 商品审核 | `/api/products/admin/**` | 待审商品、分类等 |
 

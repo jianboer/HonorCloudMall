@@ -25,7 +25,9 @@
         </el-table>
       </el-tab-pane>
       <el-tab-pane label="店铺">
-        <p class="shop-hint">店主必须选商家账号。上线后，只有该店主登录商家中心才能在右上角看到并切换这家店、管理店内商品。</p>
+        <p class="shop-hint">
+          店主必须选商家账号（无账号时先到侧栏「用户管理」创建商家）。上线后，该店主登录商家中心即可切换店铺并管理商品。
+        </p>
         <el-form label-width="80px" style="max-width:480px">
           <el-form-item label="名称"><el-input v-model="shopForm.name" /></el-form-item>
           <el-form-item label="店主" required>

@@ -1,7 +1,9 @@
 package com.honorcloudmall.identity.service;
 
+import com.honorcloudmall.common.core.constants.ServiceConstants;
 import com.honorcloudmall.common.core.exception.BusinessException;
 import com.honorcloudmall.common.core.exception.ErrorCodes;
+import com.honorcloudmall.identity.dto.AdminUserCreateRequest;
 import com.honorcloudmall.identity.domain.User;
 import com.honorcloudmall.identity.dto.UserProfileResponse;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
@@ -57,6 +59,28 @@ public class UserService {
     User user = requireUser(userId);
     user.setStatus(status);
     userMapper.updateById(user);
+  }
+
+  public Long createByAdmin(AdminUserCreateRequest request) {
+    Long count = userMapper.selectCount(new LambdaQueryWrapper<User>().eq(User::getUsername, request.username()));
+    if (count != null && count > 0) {
+      throw new BusinessException(ErrorCodes.CONFLICT, "用户名已存在");
+    }
+    String role = request.role().trim();
+    if (!ServiceConstants.ROLE_MERCHANT.equals(role) && !ServiceConstants.ROLE_BUYER.equals(role)) {
+      throw new BusinessException(ErrorCodes.BAD_REQUEST, "角色仅支持 BUYER 或 MERCHANT");
+    }
+    User user = new User();
+    user.setUsername(request.username().trim());
+    user.setPasswordHash(passwordEncoder.encode(request.password()));
+    user.setNickname(
+        request.nickname() != null && !request.nickname().isBlank()
+            ? request.nickname().trim()
+            : request.username().trim());
+    user.setRole(role);
+    user.setStatus(1);
+    userMapper.insert(user);
+    return user.getId();
   }
 
   private User requireUser(Long userId) {
