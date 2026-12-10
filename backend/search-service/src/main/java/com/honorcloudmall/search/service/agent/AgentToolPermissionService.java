@@ -84,25 +84,33 @@ public class AgentToolPermissionService {
     if (request == null || request.permissions() == null) {
       throw new BusinessException(ErrorCodes.BAD_REQUEST, "权限列表不能为空");
     }
-    for (AgentToolPermissionSaveRequest.Item item : request.permissions()) {
-      if (!AgentToolCatalog.isKnown(item.toolName())) {
-        throw new BusinessException(ErrorCodes.BAD_REQUEST, "未知工具: " + item.toolName());
-      }
-      ShoppingAgentToolPermission row = permissionMapper.selectOne(new LambdaQueryWrapper<ShoppingAgentToolPermission>()
-          .eq(ShoppingAgentToolPermission::getUserId, userId)
-          .eq(ShoppingAgentToolPermission::getToolName, item.toolName()));
-      if (row == null) {
-        row = new ShoppingAgentToolPermission();
-        row.setUserId(userId);
-        row.setToolName(item.toolName());
-        row.setEnabled(item.enabled() ? 1 : 0);
-        permissionMapper.insert(row);
-      } else {
-        row.setEnabled(item.enabled() ? 1 : 0);
-        permissionMapper.update(row, new LambdaQueryWrapper<ShoppingAgentToolPermission>()
+    try {
+      for (AgentToolPermissionSaveRequest.Item item : request.permissions()) {
+        if (!AgentToolCatalog.isKnown(item.toolName())) {
+          throw new BusinessException(ErrorCodes.BAD_REQUEST, "未知工具: " + item.toolName());
+        }
+        ShoppingAgentToolPermission row = permissionMapper.selectOne(new LambdaQueryWrapper<ShoppingAgentToolPermission>()
             .eq(ShoppingAgentToolPermission::getUserId, userId)
             .eq(ShoppingAgentToolPermission::getToolName, item.toolName()));
+        if (row == null) {
+          row = new ShoppingAgentToolPermission();
+          row.setUserId(userId);
+          row.setToolName(item.toolName());
+          row.setEnabled(item.enabled() ? 1 : 0);
+          permissionMapper.insert(row);
+        } else {
+          row.setEnabled(item.enabled() ? 1 : 0);
+          permissionMapper.update(row, new LambdaQueryWrapper<ShoppingAgentToolPermission>()
+              .eq(ShoppingAgentToolPermission::getUserId, userId)
+              .eq(ShoppingAgentToolPermission::getToolName, item.toolName()));
+        }
       }
+    } catch (BusinessException ex) {
+      throw ex;
+    } catch (Exception ex) {
+      throw new BusinessException(
+          ErrorCodes.BAD_REQUEST,
+          "无法保存权限，请先在 honor_search 执行 deploy/mysql/migrate-v2.3.sql 并重启 search-service");
     }
     return listForUser(userId);
   }

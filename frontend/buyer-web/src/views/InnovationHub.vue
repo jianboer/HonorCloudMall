@@ -112,7 +112,7 @@
             <ProductCard :cover-url="p.coverUrl" :name="p.name" :subtitle="p.subtitle" :price="p.minPrice" @click="router.push(`/products/${p.productId || p.id}`)" />
           </el-col>
         </el-row>
-        <el-dialog v-model="profileDlg" title="Agent 画像" width="420px">
+        <el-dialog v-model="profileDlg" title="Agent 画像" width="420px" append-to-body>
           <el-form label-width="80px">
             <el-form-item label="名称"><el-input v-model="profileEdit.agentName" /></el-form-item>
             <el-form-item label="购物偏好"><el-input v-model="profileEdit.focusSummary" type="textarea" placeholder="如：学生党、看重性价比、常买数码" /></el-form-item>
@@ -121,23 +121,27 @@
             <el-button type="primary" @click="saveAgentProfile">保存</el-button>
           </template>
         </el-dialog>
-        <el-dialog v-model="permDlg" title="Agent 工具权限" width="520px">
-          <p class="hint">关闭后 Agent 将无法调用对应工具。下单、立即购买、模拟支付默认关闭，演示下单前请手动开启。</p>
-          <template v-for="group in permGroups" :key="group.name">
-            <h4 class="perm-cat">{{ group.name }}</h4>
-            <div v-for="p in group.items" :key="p.toolName" class="perm-row">
-              <div class="perm-text">
-                <span class="perm-label">{{ p.label }}</span>
-                <span class="hint">{{ p.description }}</span>
+        <el-dialog v-model="permDlg" title="Agent 工具权限" width="520px" append-to-body>
+          <p class="hint">关闭后 Agent 将无法调用对应工具。普通下单与模拟支付默认开启；秒杀/限时购等敏感操作默认关闭。</p>
+          <div v-loading="permLoading">
+            <el-empty v-if="!permLoading && !agentPermissions.length" description="暂无权限项，请确认已登录且 search-service 正常" />
+            <template v-for="group in permGroups" :key="group.name">
+              <h4 class="perm-cat">{{ group.name }}</h4>
+              <div v-for="p in group.items" :key="p.toolName" class="perm-row">
+                <div class="perm-text">
+                  <span class="perm-label">{{ p.label }}</span>
+                  <span class="hint">{{ p.description }}</span>
+                </div>
+                <el-switch v-model="p.enabled" />
               </div>
-              <el-switch v-model="p.enabled" />
-            </div>
-          </template>
+            </template>
+          </div>
           <template #footer>
-            <el-button type="primary" @click="saveAgentPermissions">保存</el-button>
+            <el-button @click="permDlg = false">取消</el-button>
+            <el-button type="primary" :disabled="!agentPermissions.length" @click="saveAgentPermissions">保存</el-button>
           </template>
         </el-dialog>
-        <el-dialog v-model="skillDlg" title="添加 Skill" width="480px">
+        <el-dialog v-model="skillDlg" title="添加 Skill" width="480px" append-to-body>
           <el-form label-width="90px">
             <el-form-item label="模板">
               <el-select v-model="skillForm.skillCode" style="width:100%" @change="applyTemplate">
@@ -216,8 +220,19 @@ const agentSkills = ref([])
 const skillTemplates = ref([])
 const profileDlg = ref(false)
 const permDlg = ref(false)
+const permLoading = ref(false)
 const skillDlg = ref(false)
 const agentPermissions = ref([])
+const FALLBACK_PERMS = [
+  { toolName: 'search_products', label: '搜索商品', category: '浏览', description: '按关键词/价格搜索', enabled: true },
+  { toolName: 'get_product_detail', label: '商品与 SKU 详情', category: '浏览', description: '查看 skuId', enabled: true },
+  { toolName: 'list_cart', label: '查看购物车', category: '购物车', description: '购物车明细', enabled: true },
+  { toolName: 'add_to_cart', label: '加入购物车', category: '购物车', description: '加购 SKU', enabled: true },
+  { toolName: 'create_order_from_cart', label: '购物车下单', category: '下单', description: '创建待支付订单', enabled: true },
+  { toolName: 'buy_now', label: '立即购买', category: '下单', description: '直接下单', enabled: true },
+  { toolName: 'pay_order', label: '模拟支付', category: '支付', description: 'MOCK 支付', enabled: true },
+  { toolName: 'list_orders', label: '我的订单', category: '订单', description: '订单列表', enabled: true }
+]
 const permGroups = computed(() => {
   const map = {}
   for (const p of agentPermissions.value) {
@@ -319,16 +334,30 @@ function openProfileDlg() {
 
 async function openPermDlg() {
   if (!localStorage.getItem('token')) { router.push('/login'); return }
-  agentPermissions.value = await http.get('/search/agent/permissions')
+  // 先打开弹窗，避免接口失败时看起来「点不开」
   permDlg.value = true
+  permLoading.value = true
+  try {
+    const list = await http.get('/search/agent/permissions')
+    agentPermissions.value = Array.isArray(list) ? list : FALLBACK_PERMS
+  } catch (e) {
+    agentPermissions.value = FALLBACK_PERMS.map((p) => ({ ...p }))
+    ElMessage.warning((e?.message || '权限接口不可用') + '，已显示本地默认项；保存前请执行 migrate-v2.3 并重启 search-service')
+  } finally {
+    permLoading.value = false
+  }
 }
 
 async function saveAgentPermissions() {
-  await http.post('/search/agent/permissions', {
-    permissions: agentPermissions.value.map((p) => ({ toolName: p.toolName, enabled: p.enabled }))
-  })
-  permDlg.value = false
-  ElMessage.success('Agent 权限已保存')
+  try {
+    await http.post('/search/agent/permissions', {
+      permissions: agentPermissions.value.map((p) => ({ toolName: p.toolName, enabled: !!p.enabled }))
+    })
+    permDlg.value = false
+    ElMessage.success('Agent 权限已保存')
+  } catch (e) {
+    ElMessage.error(e?.message || '保存失败（请确认已执行 migrate-v2.3.sql）')
+  }
 }
 
 function openSkillDlg() {
@@ -382,15 +411,18 @@ async function runAgent() {
   agentSteps.value = []
   agentRunning.value = true
   try {
-    // 工具型 Agent 可能多轮调模型，超时设长一点
-    const res = await http.post('/search/agent/run', { query: aiQuery.value.trim() }, { timeout: 180000 })
+    // 多轮工具调用可能较久；超时过短会出现「跑到一半 Request failed/timeout」
+    const res = await http.post('/search/agent/run', { query: aiQuery.value.trim() }, { timeout: 300000 })
     aiMeta.value = res.reply
     aiMode.value = 'agent-tools'
     agentSteps.value = res.steps || []
     if (res.agentName) agentProfile.agentName = res.agentName
     ElMessage.success('Agent 已完成本轮执行')
   } catch (e) {
-    const msg = e?.message || 'Agent 执行失败'
+    let msg = e?.message || 'Agent 执行失败'
+    if (/timeout/i.test(msg) || /Network Error/i.test(msg) || /^Request failed/i.test(msg)) {
+      msg = `${msg}。Agent 执行较久，请确认 OPENAI_API_KEY、网关已重启，并尽量缩短指令（如「把 sku 101 加入购物车」）`
+    }
     aiMeta.value = msg
     ElMessage.error(msg)
   } finally {

@@ -20,7 +20,7 @@ spring:
           enabled: false
       httpclient:
         connect-timeout: 10000
-        response-timeout: 180s
+        response-timeout: 300s
       globalcors:
         cors-configurations:
           '[/**]':

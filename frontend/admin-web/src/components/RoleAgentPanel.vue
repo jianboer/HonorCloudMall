@@ -123,8 +123,13 @@ async function saveProfile() {
 }
 
 async function openPermDlg() {
-  permissions.value = await http.get(`${props.apiPrefix}/permissions`)
   permDlg.value = true
+  try {
+    permissions.value = await http.get(`${props.apiPrefix}/permissions`)
+  } catch (e) {
+    permissions.value = []
+    ElMessage.warning(e?.message || '权限加载失败')
+  }
 }
 
 async function savePerms() {

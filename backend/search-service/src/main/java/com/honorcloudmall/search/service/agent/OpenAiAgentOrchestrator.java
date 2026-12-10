@@ -21,7 +21,8 @@ import org.springframework.stereotype.Component;
 
 @Component
 public class OpenAiAgentOrchestrator {
-  private static final int MAX_STEPS = 12;
+  /** 控制轮次，避免整次 /run 超过网关/前端超时 */
+  private static final int MAX_STEPS = 6;
 
   private final AgentToolExecutor toolExecutor;
   private final AgentToolSchemas toolSchemas;
