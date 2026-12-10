@@ -9,5 +9,7 @@ public record ProductSaveRequest(
     @NotBlank String name,
     String subtitle,
     String coverUrl,
-  List<SkuSaveRequest> skus
+    Long shopId,
+    Long brandId,
+    List<SkuSaveRequest> skus
 ) {}

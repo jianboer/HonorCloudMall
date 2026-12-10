@@ -11,6 +11,26 @@ const http = axios.create({
 export function newIdempotentKey() {
   return crypto.randomUUID()
 }
+
+const SHOP_KEY = 'merchant_shop_id'
+
+export function getMerchantShopId() {
+  const raw = localStorage.getItem(SHOP_KEY)
+  if (!raw) return null
+  const n = Number(raw)
+  return Number.isFinite(n) ? n : null
+}
+
+export function setMerchantShopId(id) {
+  if (id == null) localStorage.removeItem(SHOP_KEY)
+  else localStorage.setItem(SHOP_KEY, String(id))
+}
+
+/** 多店铺商家接口统一带上 shopId */
+export function merchantShopParams(extra = {}) {
+  const shopId = getMerchantShopId()
+  return shopId ? { ...extra, shopId } : extra
+}
 const TOKEN_KEY = 'merchant_token'
 const REFRESH_KEY = 'merchant_refresh_token'
 

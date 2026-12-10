@@ -8,6 +8,7 @@ import com.honorcloudmall.common.core.result.PageResult;
 import com.honorcloudmall.product.client.dto.RemoteCatalogProduct;
 import com.honorcloudmall.product.domain.Brand;
 import com.honorcloudmall.product.domain.Category;
+import com.honorcloudmall.product.domain.HomeProductPick;
 import com.honorcloudmall.product.domain.HotKeyword;
 import com.honorcloudmall.product.domain.NavEntry;
 import com.honorcloudmall.product.domain.Product;
@@ -16,6 +17,7 @@ import com.honorcloudmall.product.domain.SpecAttr;
 import com.honorcloudmall.product.domain.SpecAttrValue;
 import com.honorcloudmall.product.dto.CategoryTreeNode;
 import com.honorcloudmall.product.mapper.BrandMapper;
+import com.honorcloudmall.product.mapper.HomeProductPickMapper;
 import com.honorcloudmall.product.mapper.CategoryMapper;
 import com.honorcloudmall.product.mapper.HotKeywordMapper;
 import com.honorcloudmall.product.mapper.NavEntryMapper;
@@ -41,6 +43,7 @@ public class MallCatalogService {
   private final SpecAttrMapper specAttrMapper;
   private final SpecAttrValueMapper specAttrValueMapper;
   private final SearchIndexNotifyService searchIndexNotifyService;
+  private final HomeProductPickMapper homeProductPickMapper;
 
   public MallCatalogService(
       CategoryMapper categoryMapper,
@@ -51,7 +54,8 @@ public class MallCatalogService {
       NavEntryMapper navEntryMapper,
       SpecAttrMapper specAttrMapper,
       SpecAttrValueMapper specAttrValueMapper,
-      SearchIndexNotifyService searchIndexNotifyService) {
+      SearchIndexNotifyService searchIndexNotifyService,
+      HomeProductPickMapper homeProductPickMapper) {
     this.categoryMapper = categoryMapper;
     this.productMapper = productMapper;
     this.shopMapper = shopMapper;
@@ -61,6 +65,7 @@ public class MallCatalogService {
     this.specAttrMapper = specAttrMapper;
     this.specAttrValueMapper = specAttrValueMapper;
     this.searchIndexNotifyService = searchIndexNotifyService;
+    this.homeProductPickMapper = homeProductPickMapper;
   }
 
   public List<CategoryTreeNode> categoryTree() {
@@ -172,11 +177,76 @@ public class MallCatalogService {
     return brandMapper.selectList(null);
   }
 
-  public Long saveBrand(String name) {
+  public Long saveBrand(String name, Long shopId, String logoUrl) {
+    if (name == null || name.isBlank()) {
+      throw new BusinessException(ErrorCodes.BAD_REQUEST, "品牌名称不能为空");
+    }
     Brand b = new Brand();
-    b.setName(name);
+    b.setName(name.trim());
+    b.setShopId(shopId);
+    if (logoUrl != null) {
+      b.setLogoUrl(logoUrl);
+    }
     brandMapper.insert(b);
     return b.getId();
+  }
+
+  public void updateBrand(Long id, String name, Long shopId, String logoUrl) {
+    if (name == null || name.isBlank()) {
+      throw new BusinessException(ErrorCodes.BAD_REQUEST, "品牌名称不能为空");
+    }
+    Brand b = brandMapper.selectById(id);
+    if (b == null) {
+      throw new BusinessException(ErrorCodes.NOT_FOUND, "品牌不存在");
+    }
+    b.setName(name.trim());
+    if (shopId != null) {
+      b.setShopId(shopId);
+    }
+    if (logoUrl != null) {
+      b.setLogoUrl(logoUrl);
+    }
+    brandMapper.updateById(b);
+  }
+
+  public void deleteBrand(Long id) {
+    Brand b = brandMapper.selectById(id);
+    if (b == null) {
+      throw new BusinessException(ErrorCodes.NOT_FOUND, "品牌不存在");
+    }
+    Long used = productMapper.selectCount(new LambdaQueryWrapper<Product>().eq(Product::getBrandId, id));
+    if (used != null && used > 0) {
+      throw new BusinessException(ErrorCodes.CONFLICT, "品牌下仍有商品，无法删除");
+    }
+    brandMapper.deleteById(id);
+  }
+
+  public List<Brand> brandsForShop(Long shopId) {
+    LambdaQueryWrapper<Brand> qw = new LambdaQueryWrapper<>();
+    if (shopId != null) {
+      qw.and(w -> w.eq(Brand::getShopId, shopId).or().isNull(Brand::getShopId));
+    }
+    qw.orderByAsc(Brand::getId);
+    List<Brand> listed = brandMapper.selectList(qw);
+    if (shopId != null) {
+      List<Long> fromProducts = productMapper.selectList(new LambdaQueryWrapper<Product>()
+              .eq(Product::getShopId, shopId)
+              .isNotNull(Product::getBrandId)
+              .select(Product::getBrandId))
+          .stream()
+          .map(Product::getBrandId)
+          .distinct()
+          .toList();
+      for (Long brandId : fromProducts) {
+        if (listed.stream().noneMatch(b -> b.getId().equals(brandId))) {
+          Brand extra = brandMapper.selectById(brandId);
+          if (extra != null) {
+            listed.add(extra);
+          }
+        }
+      }
+    }
+    return listed;
   }
 
   public Long saveShop(Shop shop) {
@@ -226,7 +296,48 @@ public class MallCatalogService {
   }
 
   public Shop shopByOwner(Long userId) {
-    return shopMapper.selectOne(new LambdaQueryWrapper<Shop>().eq(Shop::getOwnerUserId, userId));
+    return shopMapper.selectOne(new LambdaQueryWrapper<Shop>().eq(Shop::getOwnerUserId, userId).last("LIMIT 1"));
+  }
+
+  public List<Shop> shopsByOwner(Long userId) {
+    return shopMapper.selectList(new LambdaQueryWrapper<Shop>()
+        .eq(Shop::getOwnerUserId, userId)
+        .orderByAsc(Shop::getId));
+  }
+
+  public Shop resolveOwnedShop(Long userId, Long shopId) {
+    if (shopId != null) {
+      Shop shop = shopMapper.selectById(shopId);
+      if (shop == null || !userId.equals(shop.getOwnerUserId())) {
+        throw new BusinessException(ErrorCodes.FORBIDDEN, "无权操作该店铺");
+      }
+      return shop;
+    }
+    List<Shop> shops = shopsByOwner(userId);
+    if (shops.isEmpty()) {
+      return null;
+    }
+    if (shops.size() > 1) {
+      throw new BusinessException(ErrorCodes.BAD_REQUEST, "您拥有多个店铺，请指定 shopId");
+    }
+    return shops.get(0);
+  }
+
+  public void markNewArrival(Long productId) {
+    if (productId == null) {
+      return;
+    }
+    Long exists = homeProductPickMapper.selectCount(new LambdaQueryWrapper<HomeProductPick>()
+        .eq(HomeProductPick::getPickType, "NEW")
+        .eq(HomeProductPick::getProductId, productId));
+    if (exists != null && exists > 0) {
+      return;
+    }
+    HomeProductPick pick = new HomeProductPick();
+    pick.setProductId(productId);
+    pick.setPickType("NEW");
+    pick.setSortOrder(0);
+    homeProductPickMapper.insert(pick);
   }
 
   public Long saveCategory(String name, Long parentId, Integer sortOrder) {
@@ -264,6 +375,7 @@ public class MallCatalogService {
     productMapper.updateById(p);
     if (pass && p.getStatus() != null && p.getStatus() == 1) {
       searchIndexNotifyService.syncProduct(productId);
+      markNewArrival(productId);
     } else {
       searchIndexNotifyService.removeProduct(productId);
     }

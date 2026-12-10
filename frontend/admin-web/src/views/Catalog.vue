@@ -2,13 +2,26 @@
   <div v-loading="loading">
     <el-tabs>
       <el-tab-pane label="品牌">
-        <el-form inline>
-          <el-input v-model="brandName" placeholder="品牌名" style="width:200px" />
-          <el-button type="primary" @click="addBrand">新增品牌</el-button>
+        <el-form inline class="brand-form">
+          <el-input v-model="brandName" placeholder="品牌名" style="width:160px" />
+          <el-select v-model="brandShopId" placeholder="所属店铺" clearable style="width:200px;margin-left:8px">
+            <el-option label="平台通用" :value="null" />
+            <el-option v-for="s in shops" :key="s.id" :label="s.name" :value="s.id" />
+          </el-select>
+          <el-button type="primary" style="margin-left:8px" @click="addBrand">新增品牌</el-button>
         </el-form>
         <el-table :data="brands" style="margin-top:12px">
           <el-table-column prop="id" label="ID" width="80" />
           <el-table-column prop="name" label="名称" />
+          <el-table-column label="店铺" width="120">
+            <template #default="{ row }">{{ shopLabel(row.shopId) }}</template>
+          </el-table-column>
+          <el-table-column label="操作" width="160">
+            <template #default="{ row }">
+              <el-button link type="primary" @click="openEditBrand(row)">编辑</el-button>
+              <el-button link type="danger" @click="removeBrand(row)">删除</el-button>
+            </template>
+          </el-table-column>
         </el-table>
       </el-tab-pane>
       <el-tab-pane label="店铺">
@@ -58,12 +71,28 @@
         </el-table>
       </el-tab-pane>
     </el-tabs>
+
+    <el-dialog v-model="brandEditVisible" title="编辑品牌" width="400px">
+      <el-form label-width="80px">
+        <el-form-item label="名称"><el-input v-model="brandEdit.name" /></el-form-item>
+        <el-form-item label="店铺">
+          <el-select v-model="brandEdit.shopId" clearable style="width:100%">
+            <el-option label="平台通用" :value="null" />
+            <el-option v-for="s in shops" :key="s.id" :label="s.name" :value="s.id" />
+          </el-select>
+        </el-form-item>
+      </el-form>
+      <template #footer>
+        <el-button @click="brandEditVisible = false">取消</el-button>
+        <el-button type="primary" @click="saveBrandEdit">保存</el-button>
+      </template>
+    </el-dialog>
   </div>
 </template>
 
 <script setup>
 import { onMounted, reactive, ref } from 'vue'
-import { ElMessage } from 'element-plus'
+import { ElMessage, ElMessageBox } from 'element-plus'
 import http from '../api'
 
 const loading = ref(false)
@@ -71,6 +100,7 @@ const brands = ref([])
 const shops = ref([])
 const attrs = ref([])
 const brandName = ref('')
+const brandShopId = ref(null)
 const hotKw = ref('')
 const attrName = ref('')
 const attrValues = ref('')
@@ -78,8 +108,16 @@ const shopForm = reactive({ name: '', ownerUserId: '', intro: '' })
 const categoryTree = ref([])
 const catName = ref('')
 const catParentId = ref(0)
+const brandEditVisible = ref(false)
+const brandEdit = reactive({ id: null, name: '', shopId: null })
 
 onMounted(loadAll)
+
+function shopLabel(shopId) {
+  if (shopId == null) return '平台通用'
+  const s = shops.value.find((x) => x.id === shopId)
+  return s ? s.name : `#${shopId}`
+}
 
 async function loadAll() {
   loading.value = true
@@ -102,9 +140,58 @@ async function rebuildSearch() {
 }
 
 async function addBrand() {
-  await http.post('/products/admin/platform/brands', null, { params: { name: brandName.value } })
-  brandName.value = ''
-  loadAll()
+  if (!brandName.value?.trim()) {
+    ElMessage.warning('品牌名称不能为空')
+    return
+  }
+  try {
+    await http.post('/products/admin/platform/brands', {
+      name: brandName.value.trim(),
+      shopId: brandShopId.value
+    })
+    brandName.value = ''
+    brandShopId.value = null
+    ElMessage.success('已创建')
+    loadAll()
+  } catch (e) {
+    ElMessage.error(e.message)
+  }
+}
+
+function openEditBrand(row) {
+  brandEdit.id = row.id
+  brandEdit.name = row.name
+  brandEdit.shopId = row.shopId ?? null
+  brandEditVisible.value = true
+}
+
+async function saveBrandEdit() {
+  if (!brandEdit.name?.trim()) {
+    ElMessage.warning('品牌名称不能为空')
+    return
+  }
+  try {
+    await http.post(`/products/admin/platform/brands/update?id=${brandEdit.id}`, {
+      name: brandEdit.name.trim(),
+      shopId: brandEdit.shopId
+    })
+    brandEditVisible.value = false
+    ElMessage.success('已更新')
+    loadAll()
+  } catch (e) {
+    ElMessage.error(e.message)
+  }
+}
+
+async function removeBrand(row) {
+  try {
+    await ElMessageBox.confirm(`确定删除品牌「${row.name}」？`, '提示', { type: 'warning' })
+    await http.delete('/products/admin/platform/brands', { params: { id: row.id } })
+    ElMessage.success('已删除')
+    loadAll()
+  } catch (e) {
+    if (e !== 'cancel') ElMessage.error(e.message || String(e))
+  }
 }
 
 async function addShop() {
@@ -151,3 +238,12 @@ async function addAttr() {
   loadAll()
 }
 </script>
+
+<style scoped>
+.brand-form {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+}
+</style>

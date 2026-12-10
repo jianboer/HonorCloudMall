@@ -46,7 +46,7 @@
     <el-card style="margin-top:20px">
       <template #header>本店低库存 SKU（&lt;10）</template>
       <el-table :data="lowStock" size="small" stripe>
-        <el-table-column prop="skuId" label="SKU" width="100" />
+        <el-table-column prop="skuId" label="sku_id" width="100" />
         <el-table-column prop="available" label="可用" />
         <el-table-column prop="locked" label="锁定" />
       </el-table>

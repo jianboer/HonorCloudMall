@@ -19,7 +19,19 @@
     <el-container class="content-col">
       <el-header class="topbar" height="56px">
         <div class="topbar-title">{{ pageTitle }}</div>
-        <el-button type="danger" plain size="small" @click="logout">退出</el-button>
+        <div class="topbar-right">
+          <el-select
+            v-if="shops.length"
+            v-model="currentShopId"
+            placeholder="切换店铺"
+            size="small"
+            style="width:200px"
+            @change="onShopChange"
+          >
+            <el-option v-for="s in shops" :key="s.id" :label="s.name" :value="s.id" />
+          </el-select>
+          <el-button type="danger" plain size="small" @click="logout">退出</el-button>
+        </div>
       </el-header>
       <el-main class="main">
         <router-view />
@@ -32,20 +44,25 @@
 <script setup>
 import { computed, onMounted, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import http from './api'
+import http, { getMerchantShopId, setMerchantShopId } from './api'
 
 const route = useRoute()
 const router = useRouter()
 const sidebarW = 220
 const showShell = computed(() => route.path !== '/login')
 const navMenus = ref([])
+const shops = ref([])
+const currentShopId = ref(null)
 
 const pageTitle = computed(() => {
   const m = navMenus.value.find((x) => x.path === route.path)
   return m?.title || '商家中心'
 })
 
-onMounted(loadMenus)
+onMounted(async () => {
+  await loadMenus()
+  await loadShops()
+})
 
 async function loadMenus() {
   if (!localStorage.getItem('merchant_token')) return
@@ -55,6 +72,24 @@ async function loadMenus() {
   } catch {
     navMenus.value = []
   }
+}
+
+async function loadShops() {
+  if (!localStorage.getItem('merchant_token')) return
+  try {
+    shops.value = await http.get('/merchant/shops')
+    const saved = getMerchantShopId()
+    const pick = shops.value.find((s) => s.id === saved)?.id ?? shops.value[0]?.id ?? null
+    currentShopId.value = pick
+    if (pick) setMerchantShopId(pick)
+  } catch {
+    shops.value = []
+  }
+}
+
+function onShopChange(id) {
+  setMerchantShopId(id)
+  window.dispatchEvent(new CustomEvent('merchant-shop-changed', { detail: { shopId: id } }))
 }
 
 function logout() {
@@ -122,6 +157,12 @@ function logout() {
   padding: 0 24px;
   background: var(--hc-surface);
   border-bottom: 1px solid #ccfbf1;
+}
+
+.topbar-right {
+  display: flex;
+  align-items: center;
+  gap: 12px;
 }
 
 .topbar-title {

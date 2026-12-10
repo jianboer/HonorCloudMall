@@ -6,6 +6,11 @@
         <el-form-item label="名称"><el-input v-model="form.name" /></el-form-item>
         <el-form-item label="副标题"><el-input v-model="form.subtitle" /></el-form-item>
         <el-form-item label="分类ID"><el-input v-model.number="form.categoryId" /></el-form-item>
+        <el-form-item label="品牌">
+          <el-select v-model="form.brandId" placeholder="本店品牌" clearable style="width:100%">
+            <el-option v-for="b in brands" :key="b.id" :label="b.name" :value="b.id" />
+          </el-select>
+        </el-form-item>
         <el-form-item label="封面">
           <el-input v-model="form.coverUrl" placeholder="URL 或本地上传" />
           <el-upload :show-file-list="false" :http-request="uploadCover" accept="image/*" style="margin-top:8px">
@@ -18,35 +23,51 @@
       </el-form>
     </el-card>
     <el-card>
-      <template #header>本店商品</template>
+      <template #header>
+        <span>本店商品</span>
+        <span v-if="brands.length" class="brand-hint"> · 本店品牌 {{ brands.length }} 个</span>
+      </template>
       <el-table :data="products">
         <el-table-column prop="id" label="ID" width="70" />
         <el-table-column prop="name" label="商品" />
+        <el-table-column prop="brandId" label="品牌" width="80" />
         <el-table-column prop="minPrice" label="最低价" width="100" />
         <el-table-column prop="salesCount" label="销量" width="80" />
+        <el-table-column prop="auditStatus" label="审核" width="90" />
       </el-table>
     </el-card>
   </div>
 </template>
 
 <script setup>
-import { onMounted, reactive, ref } from 'vue'
+import { onMounted, onUnmounted, reactive, ref } from 'vue'
 import { ElMessage } from 'element-plus'
-import http from '../api'
+import http, { merchantShopParams } from '../api'
 
 const loading = ref(false)
 const products = ref([])
+const brands = ref([])
 const skuName = ref('默认规格')
 const skuPrice = ref('99')
-const form = reactive({ name: '', subtitle: '', categoryId: 1, coverUrl: 'https://placehold.co/400' })
+const form = reactive({ name: '', subtitle: '', categoryId: 1, brandId: null, coverUrl: 'https://placehold.co/400' })
 
-onMounted(load)
+onMounted(() => {
+  load()
+  window.addEventListener('merchant-shop-changed', load)
+})
+onUnmounted(() => {
+  window.removeEventListener('merchant-shop-changed', load)
+})
 
 async function load() {
   loading.value = true
   try {
-    const page = await http.get('/merchant/products')
+    const [page, brandList] = await Promise.all([
+      http.get('/merchant/products', { params: merchantShopParams({ page: 1, size: 50 }) }),
+      http.get('/merchant/brands', { params: merchantShopParams() })
+    ])
     products.value = page.records || []
+    brands.value = brandList || []
   } catch (e) {
     ElMessage.error(e.message)
   } finally {
@@ -65,9 +86,18 @@ async function uploadCover({ file }) {
 async function publish() {
   await http.post('/merchant/products', {
     ...form,
+    brandId: form.brandId || null,
     skus: [{ skuName: skuName.value, price: Number(skuPrice.value), attrsJson: '{}' }]
-  })
-  ElMessage.success('已发布')
+  }, { params: merchantShopParams() })
+  ElMessage.success('已发布，待平台审核通过后将在商城展示')
   load()
 }
 </script>
+
+<style scoped>
+.brand-hint {
+  font-size: 13px;
+  color: var(--hc-muted);
+  font-weight: normal;
+}
+</style>

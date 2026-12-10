@@ -10,7 +10,7 @@
       >
         <span class="seckill-badge">秒杀</span>
         <h3 class="seckill-title">{{ row.title }}</h3>
-        <p class="seckill-meta">SKU #{{ row.skuId }}</p>
+        <p class="seckill-meta">sku_id {{ row.skuId }}</p>
         <p class="seckill-price">
           <span class="label">秒杀价</span>
           <span class="amount">¥{{ row.seckillPrice }}</span>

@@ -97,9 +97,10 @@ public class ProductCatalogService {
   @Transactional
   public Long saveProduct(ProductSaveRequest request) {
     ProductSaveRequest ignored = request;
-    Long shopId = 1L;
+    Long shopId = ignored.shopId() != null ? ignored.shopId() : 1L;
     Product product = new Product();
     product.setShopId(shopId);
+    product.setBrandId(ignored.brandId());
     product.setCategoryId(ignored.categoryId());
     product.setName(ignored.name());
     product.setSubtitle(ignored.subtitle());
@@ -123,6 +124,7 @@ public class ProductCatalogService {
         skuMapper.insert(sku);
       }
     }
+    searchIndexNotifyService.syncProduct(product.getId());
     return product.getId();
   }
 
@@ -130,6 +132,7 @@ public class ProductCatalogService {
   public Long saveProductForShop(Long shopId, ProductSaveRequest request) {
     Product product = new Product();
     product.setShopId(shopId);
+    product.setBrandId(request.brandId());
     product.setCategoryId(request.categoryId());
     product.setName(request.name());
     product.setSubtitle(request.subtitle());

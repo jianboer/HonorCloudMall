@@ -67,7 +67,8 @@ public class HomeContentService {
   }
 
   public List<Product> newProducts(int limit) {
-    return productsByPick("NEW", limit, false);
+    List<Product> curated = productsByPick("NEW", limit, false);
+    return mergeWithLatestOnSale(curated, limit);
   }
 
   public List<Product> recommendProducts(int limit) {
@@ -165,5 +166,32 @@ public class HomeContentService {
     return new LambdaQueryWrapper<Product>()
         .eq(Product::getStatus, 1)
         .and(w -> w.eq(Product::getAuditStatus, "APPROVED").or().isNull(Product::getAuditStatus));
+  }
+
+  /** 编辑推荐优先，其余坑位用最新上架商品补足 */
+  private List<Product> mergeWithLatestOnSale(List<Product> curated, int limit) {
+    Set<Long> seen = new LinkedHashSet<>();
+    List<Product> out = new ArrayList<>();
+    for (Product p : curated) {
+      if (out.size() >= limit) {
+        break;
+      }
+      if (seen.add(p.getId())) {
+        out.add(p);
+      }
+    }
+    if (out.size() < limit) {
+      List<Product> latest = productMapper.selectList(
+          onSaleQuery().orderByDesc(Product::getCreatedAt).orderByDesc(Product::getId).last("LIMIT " + limit * 3));
+      for (Product p : latest) {
+        if (out.size() >= limit) {
+          break;
+        }
+        if (seen.add(p.getId())) {
+          out.add(p);
+        }
+      }
+    }
+    return out;
   }
 }

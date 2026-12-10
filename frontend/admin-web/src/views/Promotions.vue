@@ -34,13 +34,13 @@
     <h3>进行中秒杀</h3>
     <el-table :data="ongoingSeckill" size="small" style="margin-bottom:16px">
       <el-table-column prop="title" label="活动" />
-      <el-table-column prop="skuId" label="SKU" width="80" />
+      <el-table-column prop="skuId" label="sku_id" width="88" />
       <el-table-column prop="seckillPrice" label="秒杀价" width="90" />
       <el-table-column prop="soldCount" label="已售" width="80" />
     </el-table>
     <h3>发布秒杀</h3>
     <el-form :model="seckill" label-width="100px" style="max-width:640px">
-      <el-form-item label="SKU"><el-input-number v-model="seckill.skuId" :min="1" /></el-form-item>
+      <el-form-item label="sku_id"><el-input-number v-model="seckill.skuId" :min="1" /></el-form-item>
       <el-form-item label="标题"><el-input v-model="seckill.title" /></el-form-item>
       <el-form-item label="秒杀价"><el-input-number v-model="seckill.seckillPrice" :min="0" /></el-form-item>
       <el-form-item label="库存"><el-input-number v-model="seckill.stockLimit" :min="1" /></el-form-item>

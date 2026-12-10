@@ -45,7 +45,6 @@
             <el-menu-item index="/brand-follows">品牌</el-menu-item>
             <el-menu-item index="/footprints">足迹</el-menu-item>
             <el-menu-item index="/aftersales">售后</el-menu-item>
-            <el-menu-item index="/profile">个人中心</el-menu-item>
             <el-menu-item index="/notifications">消息</el-menu-item>
             <el-menu-item index="/addresses">地址</el-menu-item>
           </el-sub-menu>
@@ -216,7 +215,12 @@ watch(() => route.path, refreshBadges)
 .nav-menu {
   flex: 1;
   min-width: 0;
+  max-width: calc(100% - 380px);
   border-bottom: none !important;
+}
+
+.nav-menu :deep(.el-sub-menu .el-sub-menu__title) {
+  padding-right: 28px !important;
 }
 
 .nav-menu :deep(.el-menu-item),
@@ -237,6 +241,8 @@ watch(() => route.path, refreshBadges)
   display: flex;
   align-items: center;
   gap: 8px;
+  margin-left: auto;
+  padding-left: 8px;
 }
 .icon-badge :deep(.el-badge__content) {
   border: none;

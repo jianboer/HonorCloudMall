@@ -8,6 +8,7 @@ import com.honorcloudmall.product.domain.Product;
 import com.honorcloudmall.product.domain.Shop;
 import com.honorcloudmall.product.domain.SpecAttr;
 import com.honorcloudmall.product.domain.SpecAttrValue;
+import com.honorcloudmall.product.dto.BrandSaveRequest;
 import com.honorcloudmall.product.dto.CategorySaveRequest;
 import com.honorcloudmall.product.dto.CategoryTreeNode;
 import com.honorcloudmall.product.service.MallCatalogService;
@@ -34,8 +35,22 @@ public class PlatformCatalogController {
   }
 
   @PostMapping("/brands")
-  public ApiResponse<Long> brand(@RequestParam String name) {
-    return ApiResponse.ok(mallCatalogService.saveBrand(name));
+  public ApiResponse<Long> brand(@Valid @RequestBody BrandSaveRequest request) {
+    return ApiResponse.ok(mallCatalogService.saveBrand(request.name(), request.shopId(), request.logoUrl()));
+  }
+
+  @PostMapping("/brands/update")
+  public ApiResponse<Void> updateBrand(
+      @RequestParam Long id,
+      @Valid @RequestBody BrandSaveRequest request) {
+    mallCatalogService.updateBrand(id, request.name(), request.shopId(), request.logoUrl());
+    return ApiResponse.ok();
+  }
+
+  @DeleteMapping("/brands")
+  public ApiResponse<Void> deleteBrand(@RequestParam Long id) {
+    mallCatalogService.deleteBrand(id);
+    return ApiResponse.ok();
   }
 
   @GetMapping("/brands")

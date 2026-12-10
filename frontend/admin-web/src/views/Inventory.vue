@@ -9,7 +9,7 @@
           <el-button @click="query">查询</el-button>
         </el-form>
         <el-descriptions v-if="stock" :column="2" border style="margin-top: 16px">
-          <el-descriptions-item label="SKU">{{ stock.skuId }}</el-descriptions-item>
+          <el-descriptions-item label="sku_id">{{ stock.skuId }}</el-descriptions-item>
           <el-descriptions-item label="可用">{{ stock.available }}</el-descriptions-item>
           <el-descriptions-item label="锁定">{{ stock.locked }}</el-descriptions-item>
         </el-descriptions>

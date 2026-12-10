@@ -102,7 +102,9 @@ public class ProductController {
   @PostMapping("/admin/save")
   @RequireRole(ServiceConstants.ROLE_ADMIN)
   public ApiResponse<Long> save(@Valid @RequestBody ProductSaveRequest request) {
-    return ApiResponse.ok(catalogService.saveProduct(request));
+    Long id = catalogService.saveProduct(request);
+    mallCatalogService.markNewArrival(id);
+    return ApiResponse.ok(id);
   }
 
   @PostMapping("/admin/{id}/status")
