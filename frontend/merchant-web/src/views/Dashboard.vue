@@ -60,6 +60,8 @@
       </el-descriptions>
       <p class="foot-hint">数据按本店商品参与的订单实时汇总。</p>
     </el-card>
+
+    <RoleAgentPanel api-prefix="/search/agent/merchant" title="店铺 Agent" />
   </div>
 </template>
 
@@ -67,6 +69,7 @@
 import { onMounted, onUnmounted, ref } from 'vue'
 import { ElMessage } from 'element-plus'
 import http, { merchantShopParams } from '../api'
+import RoleAgentPanel from '../components/RoleAgentPanel.vue'
 
 const loading = ref(false)
 const shop = ref(null)

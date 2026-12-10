@@ -55,6 +55,20 @@
 
 `GET /api/search/agent/tools` 返回工具目录。买家端「Agent 执行（可下单）」走该接口。
 
+## 商家 / 平台 Agent（同一套 OpenAI 配置）
+
+| 角色 | API 前缀 | 前端 |
+|------|----------|------|
+| 商家 | `/api/search/agent/merchant/**` | 商家后台首页「店铺 Agent」 |
+| 平台管理员 | `/api/search/agent/platform/**` | 管理后台首页「平台运营 Agent」 |
+
+工具、Skill 模板、System Prompt 与买家端完全隔离；共用 `OpenAiAgentOrchestrator` 与 `honor.ai.openai-*` 配置。
+
+商家工具示例：`list_my_shops`、`get_shop_dashboard`、`list_shop_orders`、`ship_shop_order`（默认关）等。  
+平台工具示例：`platform_trade_stats`、`platform_pending_products`、`platform_audit_product`（默认关）、`platform_refund_aftersale`（默认关）等。
+
 ## 数据库
 
-`honor_search.shopping_agent_profiles` / `shopping_agent_skills` — 见 `migrate-v2.2.sql`；`shopping_agent_tool_permissions` — 见 `migrate-v2.3.sql`。
+- 买家：`shopping_agent_*` — `migrate-v2.2.sql`、`migrate-v2.3.sql`
+- 商家：`merchant_agent_*` — `migrate-v2.4.sql`
+- 平台：`platform_agent_*` — `migrate-v2.4.sql`

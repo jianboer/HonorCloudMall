@@ -1,0 +1,199 @@
+<template>
+  <el-card shadow="never" class="agent-card">
+    <div class="agent-head">
+      <div>
+        <h3>{{ profile.agentName || title }}</h3>
+        <p class="hint">{{ profile.focusSummary || '配置 Skill 与权限后，用自然语言处理审核、售后与运维。' }}</p>
+      </div>
+      <div class="agent-actions-top">
+        <el-button size="small" @click="openPermDlg">权限</el-button>
+        <el-button size="small" @click="openProfileDlg">画像</el-button>
+        <el-button size="small" type="primary" plain @click="openSkillDlg">+ Skill</el-button>
+      </div>
+    </div>
+    <div class="skill-row">
+      <el-tag v-for="s in skills" :key="s.id" closable @close="removeSkill(s.id)">{{ s.title }}</el-tag>
+    </div>
+    <el-input v-model="query" type="textarea" placeholder="例：查看待审商品并汇总售后待审批" style="margin-top:8px" />
+    <el-button type="primary" style="margin-top:8px" :loading="running" @click="run">Agent 执行</el-button>
+    <el-card v-if="steps.length" shadow="never" class="agent-steps">
+      <template #header>工具步骤</template>
+      <el-timeline>
+        <el-timeline-item v-for="(s, i) in steps" :key="i" :timestamp="s.tool">
+          <pre class="step-pre">{{ s.arguments }}
+{{ s.resultSummary }}</pre>
+        </el-timeline-item>
+      </el-timeline>
+    </el-card>
+    <p v-if="reply" class="hint reply">{{ reply }}</p>
+
+    <el-dialog v-model="profileDlg" title="Agent 画像" width="420px">
+      <el-form label-width="80px">
+        <el-form-item label="名称"><el-input v-model="profileEdit.agentName" /></el-form-item>
+        <el-form-item label="备注"><el-input v-model="profileEdit.focusSummary" type="textarea" /></el-form-item>
+      </el-form>
+      <template #footer><el-button type="primary" @click="saveProfile">保存</el-button></template>
+    </el-dialog>
+    <el-dialog v-model="permDlg" title="工具权限" width="520px">
+      <template v-for="group in permGroups" :key="group.name">
+        <h4 class="perm-cat">{{ group.name }}</h4>
+        <div v-for="p in group.items" :key="p.toolName" class="perm-row">
+          <span>{{ p.label }}</span>
+          <el-switch v-model="p.enabled" />
+        </div>
+      </template>
+      <template #footer><el-button type="primary" @click="savePerms">保存</el-button></template>
+    </el-dialog>
+    <el-dialog v-model="skillDlg" title="添加 Skill" width="440px">
+      <el-form label-width="80px">
+        <el-form-item label="模板">
+          <el-select v-model="skillForm.skillCode" style="width:100%" @change="applyTpl">
+            <el-option v-for="t in templates" :key="t.skillCode" :label="t.title" :value="t.skillCode" />
+          </el-select>
+        </el-form-item>
+        <el-form-item label="名称"><el-input v-model="skillForm.title" /></el-form-item>
+        <el-form-item v-if="skillForm.skillCode === 'CUSTOM'" label="说明">
+          <el-input v-model="skillForm.note" type="textarea" />
+        </el-form-item>
+      </el-form>
+      <template #footer><el-button type="primary" @click="saveSkill">保存</el-button></template>
+    </el-dialog>
+  </el-card>
+</template>
+
+<script setup>
+import { computed, onMounted, reactive, ref } from 'vue'
+import { ElMessage } from 'element-plus'
+import http from '../api'
+
+const props = defineProps({
+  apiPrefix: { type: String, required: true },
+  title: { type: String, default: '平台 Agent' }
+})
+
+const profile = reactive({ agentName: '', focusSummary: '' })
+const profileEdit = reactive({ agentName: '', focusSummary: '' })
+const skills = ref([])
+const templates = ref([])
+const permissions = ref([])
+const query = ref('')
+const reply = ref('')
+const steps = ref([])
+const running = ref(false)
+const profileDlg = ref(false)
+const permDlg = ref(false)
+const skillDlg = ref(false)
+const skillForm = reactive({ skillCode: 'AUDIT_STRICT', title: '', note: '' })
+
+const permGroups = computed(() => {
+  const map = {}
+  for (const p of permissions.value) {
+    if (!map[p.category]) map[p.category] = []
+    map[p.category].push(p)
+  }
+  return Object.entries(map).map(([name, items]) => ({ name, items }))
+})
+
+onMounted(load)
+
+async function load() {
+  try {
+    templates.value = await http.get(`${props.apiPrefix}/templates`)
+    const p = await http.get(`${props.apiPrefix}/profile`)
+    profile.agentName = p.agentName
+    profile.focusSummary = p.focusSummary || ''
+    skills.value = await http.get(`${props.apiPrefix}/skills`)
+  } catch (e) {
+    ElMessage.error(e.message || 'Agent 加载失败')
+  }
+}
+
+function openProfileDlg() {
+  profileEdit.agentName = profile.agentName
+  profileEdit.focusSummary = profile.focusSummary
+  profileDlg.value = true
+}
+
+async function saveProfile() {
+  const p = await http.post(`${props.apiPrefix}/profile`, profileEdit)
+  profile.agentName = p.agentName
+  profile.focusSummary = p.focusSummary || ''
+  profileDlg.value = false
+  ElMessage.success('已保存')
+}
+
+async function openPermDlg() {
+  permissions.value = await http.get(`${props.apiPrefix}/permissions`)
+  permDlg.value = true
+}
+
+async function savePerms() {
+  await http.post(`${props.apiPrefix}/permissions`, {
+    permissions: permissions.value.map((p) => ({ toolName: p.toolName, enabled: p.enabled }))
+  })
+  permDlg.value = false
+  ElMessage.success('权限已保存')
+}
+
+function openSkillDlg() {
+  applyTpl()
+  skillDlg.value = true
+}
+
+function applyTpl() {
+  const t = templates.value.find((x) => x.skillCode === skillForm.skillCode)
+  skillForm.title = t?.title || skillForm.skillCode
+}
+
+async function saveSkill() {
+  const config = skillForm.skillCode === 'CUSTOM' ? { note: skillForm.note } : {}
+  await http.post(`${props.apiPrefix}/skills`, {
+    skillCode: skillForm.skillCode,
+    title: skillForm.title,
+    config,
+    enabled: true
+  })
+  skillDlg.value = false
+  skills.value = await http.get(`${props.apiPrefix}/skills`)
+  ElMessage.success('Skill 已保存')
+}
+
+async function removeSkill(id) {
+  await http.delete(`${props.apiPrefix}/skills`, { params: { id } })
+  skills.value = await http.get(`${props.apiPrefix}/skills`)
+}
+
+async function run() {
+  if (!query.value?.trim()) {
+    ElMessage.warning('请输入指令')
+    return
+  }
+  running.value = true
+  steps.value = []
+  reply.value = ''
+  try {
+    const res = await http.post(`${props.apiPrefix}/run`, { query: query.value.trim() })
+    reply.value = res.reply
+    steps.value = res.steps || []
+    if (res.agentName) profile.agentName = res.agentName
+  } catch (e) {
+    ElMessage.error(e.message)
+  } finally {
+    running.value = false
+  }
+}
+</script>
+
+<style scoped>
+.agent-card { margin-top: 16px; }
+.agent-head { display: flex; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+.agent-head h3 { margin: 0 0 4px; }
+.hint { font-size: 13px; color: var(--hc-muted, #666); }
+.agent-actions-top { display: flex; gap: 8px; flex-wrap: wrap; }
+.skill-row { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+.agent-steps { margin-top: 12px; }
+.step-pre { font-size: 12px; white-space: pre-wrap; margin: 0; }
+.reply { margin-top: 8px; }
+.perm-cat { margin: 8px 0 4px; font-size: 14px; }
+.perm-row { display: flex; justify-content: space-between; align-items: center; padding: 6px 0; }
+</style>

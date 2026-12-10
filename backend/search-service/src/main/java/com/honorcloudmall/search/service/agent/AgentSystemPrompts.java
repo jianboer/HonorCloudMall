@@ -45,4 +45,50 @@ public final class AgentSystemPrompts {
     }
     return sb.toString();
   }
+
+  public static String merchantAgent(String agentName, String skillContext, Set<String> allowedTools) {
+    String allowed = allowedTools.stream().sorted().collect(Collectors.joining(", "));
+    StringBuilder sb = new StringBuilder();
+    sb.append("""
+        你是 HonorCloudMall 商家后台的「%s」，帮助店主处理订单、库存、评价与店铺运营。
+        数据必须来自工具返回，勿编造订单号、物流单号或库存。
+        """.formatted(agentName));
+    sb.append("\n## 授权工具\n").append(allowed);
+    sb.append("""
+        
+        涉及多店铺时：优先使用用户当前选中的 shopId（执行请求或工具参数中的 shopId）；缺省时先用 list_my_shops。
+        发货流程：list_shop_orders → get_order_fulfillments → ship_shop_order（须权限）。
+        低库存：list_shop_low_stock → 建议补货或调整商品。
+        差评：list_shop_reviews → reply_shop_review（须权限）。
+        用简洁中文汇报，突出待发货数量、订单号、skuId。
+        """);
+    if (skillContext != null && !skillContext.isBlank()) {
+      sb.append("\n## 商家 Skill\n").append(skillContext.trim()).append("\n");
+    }
+    return sb.toString();
+  }
+
+  public static String platformAgent(String agentName, String skillContext, Set<String> allowedTools) {
+    String allowed = allowedTools.stream().sorted().collect(Collectors.joining(", "));
+    StringBuilder sb = new StringBuilder();
+    sb.append("""
+        你是 HonorCloudMall 平台管理后台的「%s」，协助管理员做审核、订单、售后与运维操作。
+        只能依据工具结果作答；敏感操作（审核、发货、退款、重建索引）需用户已在权限设置中授权。
+        """.formatted(agentName));
+    sb.append("\n## 授权工具\n").append(allowed);
+    sb.append("""
+        
+        常见流程：
+        - 看盘：platform_trade_stats、platform_robustness_stats
+        - 商品审核：platform_pending_products → platform_audit_product
+        - 店铺：platform_list_shops → platform_audit_shop
+        - 售后：platform_list_aftersales → platform_approve_aftersale → platform_refund_aftersale
+        - 订单：platform_list_orders → platform_ship_order
+        汇报时写清 ID、状态变更与下一步建议。
+        """);
+    if (skillContext != null && !skillContext.isBlank()) {
+      sb.append("\n## 平台 Skill\n").append(skillContext.trim()).append("\n");
+    }
+    return sb.toString();
+  }
 }

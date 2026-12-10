@@ -46,8 +46,32 @@ public class OpenAiAgentOrchestrator {
     return apiKey != null && !apiKey.isBlank();
   }
 
+  @FunctionalInterface
+  public interface ToolRunner {
+    String execute(String toolName, String argumentsJson, Long userId);
+  }
+
   public AgentRunResponse run(
       Long userId, String userMessage, String agentName, String skillContext, Set<String> allowedTools) {
+    String systemPrompt = AgentSystemPrompts.shoppingAgent(agentName, skillContext, allowedTools);
+    return runDelegated(
+        userId,
+        userMessage,
+        agentName,
+        allowedTools,
+        systemPrompt,
+        toolSchemas,
+        toolExecutor::execute);
+  }
+
+  public AgentRunResponse runDelegated(
+      Long userId,
+      String userMessage,
+      String agentName,
+      Set<String> allowedTools,
+      String systemPrompt,
+      AgentToolSchemas schemas,
+      ToolRunner toolRunner) {
     if (!isConfigured()) {
       throw new BusinessException(ErrorCodes.BAD_REQUEST, "须配置 OPENAI_API_KEY 才能使用工具型 Agent");
     }
@@ -55,14 +79,12 @@ public class OpenAiAgentOrchestrator {
       throw new BusinessException(ErrorCodes.BAD_REQUEST, "请在 Agent 权限设置中至少开启一项工具");
     }
     List<Map<String, Object>> messages = new ArrayList<>();
-    messages.add(Map.of(
-        "role", "system",
-        "content", AgentSystemPrompts.shoppingAgent(agentName, skillContext, allowedTools)));
+    messages.add(Map.of("role", "system", "content", systemPrompt));
     messages.add(Map.of("role", "user", "content", userMessage));
     List<AgentToolStepDto> steps = new ArrayList<>();
     String reply = "";
     for (int step = 0; step < MAX_STEPS; step++) {
-      JsonNode choice = chatCompletion(messages, allowedTools);
+      JsonNode choice = chatCompletion(messages, allowedTools, schemas);
       JsonNode message = choice.path("message");
       String finish = choice.path("finish_reason").asText("");
       if (message.hasNonNull("content")) {
@@ -78,7 +100,7 @@ public class OpenAiAgentOrchestrator {
         String args = call.path("function").path("arguments").asText("");
         String result;
         try {
-          result = toolExecutor.execute(name, args, userId);
+          result = toolRunner.execute(name, args, userId);
         } catch (Exception ex) {
           result = "{\"error\":\"" + ex.getMessage().replace("\"", "'") + "\"}";
         }
@@ -95,15 +117,15 @@ public class OpenAiAgentOrchestrator {
     if (reply.isBlank()) {
       reply = steps.isEmpty() ? "暂时无法完成请求，请换个说法试试。" : "已执行相关操作，请查看步骤结果。";
     }
-    return new AgentRunResponse(agentName, reply, steps, toolSchemas.toolCatalog());
+    return new AgentRunResponse(agentName, reply, steps, schemas.toolCatalog());
   }
 
-  private JsonNode chatCompletion(List<Map<String, Object>> messages, Set<String> allowedTools) {
+  private JsonNode chatCompletion(List<Map<String, Object>> messages, Set<String> allowedTools, AgentToolSchemas schemas) {
     try {
       Map<String, Object> body = new HashMap<>();
       body.put("model", model);
       body.put("messages", messages);
-      body.put("tools", toolSchemas.openAiTools(allowedTools));
+      body.put("tools", schemas.openAiTools(allowedTools));
       body.put("tool_choice", "auto");
       body.put("temperature", 0.2);
       String json = objectMapper.writeValueAsString(body);

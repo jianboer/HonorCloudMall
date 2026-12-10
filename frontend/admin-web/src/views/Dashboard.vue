@@ -63,6 +63,8 @@
       </el-descriptions>
     </el-card>
 
+    <RoleAgentPanel api-prefix="/search/agent/platform" title="平台运营 Agent" />
+
     <el-card style="margin-top:20px">
       <template #header>关于本后台</template>
       <p style="margin:0 0 8px;line-height:1.7;color:var(--hc-muted)">
@@ -78,6 +80,7 @@
 <script setup>
 import { onMounted, reactive, ref } from 'vue'
 import http from '../api'
+import RoleAgentPanel from '../components/RoleAgentPanel.vue'
 
 const stats = reactive({ orderCount: 0, createdCount: 0, paidCount: 0, shippedCount: 0, completedCount: 0 })
 const lowStockCount = ref(0)

@@ -98,7 +98,7 @@ public class AgentToolSchemas {
         .toList();
   }
 
-  private static Map<String, Object> fn(String name, String description, Map<String, Object> properties) {
+  protected static Map<String, Object> fn(String name, String description, Map<String, Object> properties) {
     List<String> required = properties.entrySet().stream()
         .filter(e -> e.getValue() instanceof Map<?, ?> m && Boolean.TRUE.equals(m.get("x-required")))
         .map(Map.Entry::getKey)
@@ -129,11 +129,11 @@ public class AgentToolSchemas {
     return Map.of("type", "function", "function", function);
   }
 
-  private static Map<String, Object> prop(String type, String description) {
+  protected static Map<String, Object> prop(String type, String description) {
     return Map.of("type", type, "description", description);
   }
 
-  private static Map<String, Object> req(String type, String description) {
+  protected static Map<String, Object> req(String type, String description) {
     return Map.of("type", type, "description", description, "x-required", true);
   }
 }
