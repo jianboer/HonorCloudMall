@@ -105,6 +105,8 @@
 | GET | `/api/promotions/seckill/ongoing` | 进行中秒杀（公开） |
 | POST | `/api/promotions/seckill/{id}/claim` | 抢购名额（须登录；Redis 库存 + 幂等） |
 | POST | `/api/trade/orders/seckill` | 核销资格并创建秒杀价订单 body `{ seckillActivityId, addressId? }` |
+| POST | `/api/promotions/flash/items/{itemId}/claim` | 抢占限时购名额（须登录） |
+| POST | `/api/trade/orders/flash` | 核销资格并创建限时购订单 body `{ flashItemId, addressId? }` |
 | POST | `/api/promotions/seckill/admin/save` | 管理端发布秒杀 |
 | GET | `/api/promotions/flash/ongoing` | 进行中限时购（公开） |
 | POST | `/api/promotions/flash/admin/save` | 管理端发布限时购 |
@@ -137,6 +139,8 @@
 | POST | `/api/trade/payments/mock/callback` | 模拟支付回调 body `{ "orderNo": "O..." }` |
 | GET | `/api/trade/settings/return-address` | 平台退货地址（公开，售后页展示） |
 | POST | `/api/trade/settings/admin/return-address` | 管理端更新退货地址 body `{ "value": "..." }` |
+| GET | `/api/trade/settings/order-auto-confirm-days` | 发货后自动确认收货天数（默认 7） |
+| POST | `/api/trade/settings/admin/order-auto-confirm-days` | 管理端配置 body `{ "value": "7" }` |
 
 订单字段补充：`shippingFee`、`pointsUsed`、`expireAt`（未支付超时自动取消）。
 

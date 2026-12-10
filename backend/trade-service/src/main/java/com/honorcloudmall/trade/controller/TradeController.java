@@ -17,6 +17,7 @@ import com.honorcloudmall.trade.dto.CartUpdateRequest;
 import com.honorcloudmall.trade.dto.CreateOrderRequest;
 import com.honorcloudmall.trade.dto.DirectOrderRequest;
 import com.honorcloudmall.trade.dto.GroupBuyOrderRequest;
+import com.honorcloudmall.trade.dto.FlashOrderRequest;
 import com.honorcloudmall.trade.dto.SeckillOrderRequest;
 import com.honorcloudmall.trade.dto.LogisticsTraceDto;
 import com.honorcloudmall.trade.dto.OrderDetailDto;
@@ -115,6 +116,14 @@ public class TradeController {
       @RequestHeader(value = HEADER_IDEMPOTENT_KEY, required = false) String idempotentKey,
       @Valid @RequestBody SeckillOrderRequest request) {
     return ApiResponse.ok(tradeOrderService.createSeckillOrder(userId, request, idempotentKey));
+  }
+
+  @PostMapping("/orders/flash")
+  public ApiResponse<OrderDetailDto> flashOrder(
+      @RequestHeader(ServiceConstants.HEADER_USER_ID) Long userId,
+      @RequestHeader(value = HEADER_IDEMPOTENT_KEY, required = false) String idempotentKey,
+      @Valid @RequestBody FlashOrderRequest request) {
+    return ApiResponse.ok(tradeOrderService.createFlashOrder(userId, request, idempotentKey));
   }
 
   @PostMapping("/cart/preview")

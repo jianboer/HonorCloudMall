@@ -61,6 +61,10 @@
     <h3>平台退货地址</h3>
     <el-input v-model="returnAddress" type="textarea" :rows="2" placeholder="买家售后页展示" style="max-width:640px" />
     <el-button type="primary" style="margin-top:8px" @click="saveReturnAddress">保存退货地址</el-button>
+    <h3 style="margin-top:20px">发货后自动确认收货（天）</h3>
+    <el-input-number v-model="autoConfirmDays" :min="1" :max="30" />
+    <el-button type="primary" style="margin-left:8px" @click="saveAutoConfirmDays">保存</el-button>
+    <p style="color:var(--hc-muted);font-size:13px">已发货超过该天数未手动确认时，trade 定时任务自动完成订单。</p>
     <el-divider />
     <h3>发布秒杀</h3>
     <el-form :model="seckill" label-width="100px" style="max-width:640px">
@@ -92,6 +96,7 @@ const times = defaultCouponTimes()
 const ongoingSeckill = ref([])
 const ongoingFlash = ref([])
 const returnAddress = ref('')
+const autoConfirmDays = ref(7)
 const fullRules = ref([])
 const fullRule = reactive({ title: '满300减50', minAmount: 300, reductionAmount: 50 })
 
@@ -101,6 +106,7 @@ onMounted(async () => {
     ongoingFlash.value = await http.get('/promotions/flash/ongoing')
     fullRules.value = await http.get('/promotions/full-reduction/rules')
     returnAddress.value = await http.get('/trade/settings/return-address')
+    autoConfirmDays.value = await http.get('/trade/settings/order-auto-confirm-days')
   } catch { /* ignore */ }
 })
 
@@ -161,6 +167,11 @@ async function saveFlash() {
 async function saveReturnAddress() {
   await http.post('/trade/settings/admin/return-address', { value: returnAddress.value })
   ElMessage.success('退货地址已更新')
+}
+
+async function saveAutoConfirmDays() {
+  await http.post('/trade/settings/admin/order-auto-confirm-days', { value: String(autoConfirmDays.value) })
+  ElMessage.success('自动确认收货天数已更新')
 }
 
 async function saveSeckill() {

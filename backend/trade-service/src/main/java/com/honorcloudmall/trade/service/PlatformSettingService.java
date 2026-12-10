@@ -17,6 +17,19 @@ public class PlatformSettingService {
     return row != null ? row.getSettingValue() : null;
   }
 
+  public int getInt(String key, int defaultValue) {
+    String raw = get(key);
+    if (raw == null || raw.isBlank()) {
+      return defaultValue;
+    }
+    try {
+      int v = Integer.parseInt(raw.trim());
+      return v > 0 ? v : defaultValue;
+    } catch (NumberFormatException ex) {
+      return defaultValue;
+    }
+  }
+
   public void set(String key, String value) {
     PlatformSetting row = mapper.selectById(key);
     if (row == null) {

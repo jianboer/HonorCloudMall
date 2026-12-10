@@ -8,6 +8,7 @@ import com.honorcloudmall.trade.domain.OutboxMessage;
 import com.honorcloudmall.trade.mapper.OrderMapper;
 import com.honorcloudmall.trade.mapper.OutboxMessageMapper;
 import com.honorcloudmall.trade.service.PayPostTaskService;
+import com.honorcloudmall.trade.service.PlatformSettingService;
 import com.honorcloudmall.trade.service.TradeOrderService;
 import java.time.LocalDateTime;
 import java.util.List;
@@ -24,18 +25,21 @@ public class OrderMaintenanceJob {
   private final OutboxMessageMapper outboxMapper;
   private final RabbitTemplate rabbitTemplate;
   private final PayPostTaskService payPostTaskService;
+  private final PlatformSettingService platformSettingService;
 
   public OrderMaintenanceJob(
       OrderMapper orderMapper,
       TradeOrderService tradeOrderService,
       OutboxMessageMapper outboxMapper,
       RabbitTemplate rabbitTemplate,
-      PayPostTaskService payPostTaskService) {
+      PayPostTaskService payPostTaskService,
+      PlatformSettingService platformSettingService) {
     this.orderMapper = orderMapper;
     this.tradeOrderService = tradeOrderService;
     this.outboxMapper = outboxMapper;
     this.rabbitTemplate = rabbitTemplate;
     this.payPostTaskService = payPostTaskService;
+    this.platformSettingService = platformSettingService;
   }
 
   @Scheduled(fixedDelay = 60_000)
@@ -45,6 +49,20 @@ public class OrderMaintenanceJob {
         .lt(Order::getExpireAt, LocalDateTime.now()));
     for (Order order : expired) {
       tradeOrderService.systemCancel(order.getId());
+    }
+  }
+
+  @Scheduled(fixedDelay = 120_000)
+  public void autoConfirmShippedOrders() {
+    int days = platformSettingService.getInt("order_auto_confirm_days", 7);
+    LocalDateTime shippedBefore = LocalDateTime.now().minusDays(days);
+    List<Order> stale = orderMapper.selectList(new LambdaQueryWrapper<Order>()
+        .eq(Order::getStatus, OrderStatus.SHIPPED)
+        .isNotNull(Order::getShippedAt)
+        .lt(Order::getShippedAt, shippedBefore)
+        .last("LIMIT 100"));
+    for (Order order : stale) {
+      tradeOrderService.systemConfirmReceive(order.getId());
     }
   }
 

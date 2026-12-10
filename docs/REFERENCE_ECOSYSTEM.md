@@ -21,5 +21,6 @@
 
 - mall4cloud 级 **分布式事务**（Seata）与 **独立支付/结算** 服务
 - mall-search 同款 **Elasticsearch** 集群（当前为 search-service 内置索引）
-- 营销 **限时购下单价** 与 trade 结算联动（当前限时购展示 + 跳转商品页）
+- ~~营销限时购下单~~（v2.1：`claim` + `POST /trade/orders/flash` 核销）
+- ~~自动确认收货~~（`order_auto_confirm_days` + `OrderMaintenanceJob`）
 - yudao **工作流** 审批（售后/调价）

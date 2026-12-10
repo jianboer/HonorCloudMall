@@ -23,6 +23,7 @@ import com.honorcloudmall.trade.client.dto.RemoteAddress;
 import com.honorcloudmall.trade.client.dto.RemoteProductDetail;
 import com.honorcloudmall.trade.client.dto.RemoteSku;
 import com.honorcloudmall.trade.client.dto.RemoteStock;
+import com.honorcloudmall.trade.client.dto.FlashOrderContext;
 import com.honorcloudmall.trade.client.dto.SeckillOrderContext;
 import com.honorcloudmall.trade.domain.CartItem;
 import com.honorcloudmall.trade.domain.Order;
@@ -44,6 +45,7 @@ import com.honorcloudmall.trade.dto.MerchantStatsDto;
 import com.honorcloudmall.trade.dto.OrderDetailDto;
 import com.honorcloudmall.trade.dto.OrderPreviewDto;
 import com.honorcloudmall.trade.dto.GroupBuyOrderRequest;
+import com.honorcloudmall.trade.dto.FlashOrderRequest;
 import com.honorcloudmall.trade.dto.SeckillOrderRequest;
 import com.honorcloudmall.trade.client.dto.GroupBuyOrderContext;
 import com.honorcloudmall.trade.dto.ShipOrderRequest;
@@ -545,6 +547,79 @@ public class TradeOrderService {
   }
 
   @Transactional
+  public OrderDetailDto createFlashOrder(Long userId, FlashOrderRequest request, String idempotentKey) {
+    requireIdempotentKey(idempotentKey, "限时购下单");
+    if (request == null || request.flashItemId() == null) {
+      throw new BusinessException(ErrorCodes.BAD_REQUEST, "限时购条目无效");
+    }
+    String idemScope = "trade:flash:" + userId;
+    Duration idemTtl = Duration.ofHours(24);
+    if (!idempotentService.accept(idemScope, idempotentKey, idemTtl)) {
+      String cached = idempotentService.getStoredResult(idemScope, idempotentKey);
+      if (cached != null) {
+        Order order = orderMapper.selectById(Long.valueOf(cached));
+        if (order != null) {
+          return new OrderDetailDto(order, orderItems(order.getId()));
+        }
+      }
+      throw new BusinessException(ErrorCodes.CONFLICT, "请勿重复提交限时购订单");
+    }
+    Map<String, Object> consumeBody = new HashMap<>();
+    consumeBody.put("userId", userId);
+    consumeBody.put("flashItemId", request.flashItemId());
+    FlashOrderContext ctx =
+        unwrap(promotionClient.consumeFlash(consumeBody), "限时购资格无效或已过期");
+    RemoteSku sku = unwrap(productClient.getSku(ctx.getSkuId()), "商品服务不可用");
+    RemoteStock stock = unwrap(inventoryClient.getStock(ctx.getSkuId()), "库存服务不可用");
+    if (stock.getAvailable() < 1) {
+      throw new BusinessException(ErrorCodes.CONFLICT, "商品库存不足");
+    }
+    RemoteProductDetail product = unwrap(productClient.getProduct(sku.getProductId()), "商品信息不可用");
+    BigDecimal linePrice = ctx.getFlashPrice();
+    BigDecimal shippingFee = linePrice.compareTo(FREE_SHIPPING_THRESHOLD) >= 0
+        ? BigDecimal.ZERO
+        : SHIPPING_PER_SHOP;
+    BigDecimal pay = linePrice;
+
+    Order order = new Order();
+    order.setOrderNo(SnowflakeIdGenerator.nextOrderNo());
+    order.setUserId(userId);
+    order.setTotalAmount(linePrice);
+    order.setDiscountAmount(BigDecimal.ZERO);
+    order.setPayAmount(pay.add(shippingFee));
+    order.setShippingFee(shippingFee);
+    order.setPointsUsed(0);
+    order.setStatus(OrderStatus.CREATED);
+    order.setRemark(request.remark() != null ? request.remark() : "FLASH:" + ctx.getFlashItemId());
+    order.setExpireAt(LocalDateTime.now().plusMinutes(ORDER_EXPIRE_MINUTES));
+    applyAddress(order, userId, request.addressId());
+    orderMapper.insert(order);
+    logStatus(order.getId(), null, OrderStatus.CREATED, "buyer", "创建限时购订单");
+
+    OrderItem item = new OrderItem();
+    item.setOrderId(order.getId());
+    item.setSkuId(ctx.getSkuId());
+    item.setProductName(product.getName());
+    item.setSkuName(sku.getSkuName() != null ? sku.getSkuName() : ctx.getTitle());
+    item.setPrice(linePrice);
+    item.setQuantity(1);
+    item.setShopId(product.getShopId());
+    orderItemMapper.insert(item);
+
+    if (product.getShopId() != null) {
+      OrderFulfillment ff = new OrderFulfillment();
+      ff.setOrderId(order.getId());
+      ff.setShopId(product.getShopId());
+      ff.setStatus("WAIT_SHIP");
+      fulfillmentMapper.insert(ff);
+    }
+    OrderDetailDto result = new OrderDetailDto(order, List.of(item));
+    idempotentService.storeResult(idemScope, idempotentKey, String.valueOf(order.getId()), idemTtl);
+    notifyUser(userId, "限时购订单已创建", "订单 " + order.getOrderNo() + " 请在 30 分钟内完成支付");
+    return result;
+  }
+
+  @Transactional
   public OrderDetailDto createGroupBuyOrder(Long userId, GroupBuyOrderRequest request, String idempotentKey) {
     requireIdempotentKey(idempotentKey, "拼团下单");
     if (request == null || request.teamId() == null) {
@@ -756,6 +831,25 @@ public class TradeOrderService {
     tradeInService.fulfillOnOrderCompleted(order);
     enqueueOrderCompleted(order);
     return order;
+  }
+
+  @Transactional
+  public void systemConfirmReceive(Long orderId) {
+    Order order = orderMapper.selectById(orderId);
+    if (order == null || !OrderStatus.SHIPPED.equals(order.getStatus())) {
+      return;
+    }
+    if (order.getShippedAt() == null) {
+      return;
+    }
+    String from = order.getStatus();
+    order.setStatus(OrderStatus.COMPLETED);
+    order.setCompletedAt(LocalDateTime.now());
+    orderMapper.updateById(order);
+    logStatus(order.getId(), from, OrderStatus.COMPLETED, "system", "超时自动确认收货");
+    tradeInService.fulfillOnOrderCompleted(order);
+    enqueueOrderCompleted(order);
+    notifyUser(order.getUserId(), "订单已完成", "订单 " + order.getOrderNo() + " 已自动确认收货");
   }
 
   public PageResult<Order> listOrders(Long userId, String status, String keyword, int page, int size) {

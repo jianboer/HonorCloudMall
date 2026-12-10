@@ -32,4 +32,16 @@ public class PlatformSettingController {
     platformSettingService.set("return_address", body.getOrDefault("value", ""));
     return ApiResponse.ok();
   }
+
+  @GetMapping("/order-auto-confirm-days")
+  public ApiResponse<Integer> orderAutoConfirmDays() {
+    return ApiResponse.ok(platformSettingService.getInt("order_auto_confirm_days", 7));
+  }
+
+  @PostMapping("/admin/order-auto-confirm-days")
+  @RequireRole(ServiceConstants.ROLE_ADMIN)
+  public ApiResponse<Void> saveOrderAutoConfirmDays(@RequestBody Map<String, String> body) {
+    platformSettingService.set("order_auto_confirm_days", body.getOrDefault("value", "7"));
+    return ApiResponse.ok();
+  }
 }
