@@ -80,7 +80,7 @@
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
-import http from './api'
+import http, { clearAuth } from './api'
 
 const route = useRoute()
 const router = useRouter()
@@ -134,8 +134,7 @@ function goProfile() {
 }
 
 function logout() {
-  localStorage.removeItem('token')
-  localStorage.removeItem('refresh_token')
+  clearAuth()
   router.push('/login')
 }
 

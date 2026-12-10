@@ -62,7 +62,7 @@
 import { computed, onMounted, reactive, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
-import http from '../api'
+import http, { clearAuth } from '../api'
 import PageHeader from '../components/PageHeader.vue'
 
 const router = useRouter()
@@ -138,8 +138,7 @@ async function changePwd() {
 }
 
 function logout() {
-  localStorage.removeItem('token')
-  localStorage.removeItem('refresh_token')
+  clearAuth()
   router.push('/login')
 }
 </script>

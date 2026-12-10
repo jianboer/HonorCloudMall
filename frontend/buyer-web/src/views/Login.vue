@@ -28,7 +28,7 @@
 import { reactive, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { ElMessage, ElMessageBox } from 'element-plus'
-import http from '../api'
+import http, { saveAuthSession } from '../api'
 
 const router = useRouter()
 const loading = ref(false)
@@ -38,8 +38,7 @@ async function login() {
   loading.value = true
   try {
     const data = await http.post('/auth/login', form)
-    localStorage.setItem('token', data.token)
-    if (data.refreshToken) localStorage.setItem('refresh_token', data.refreshToken)
+    saveAuthSession(data)
     const offline = JSON.parse(localStorage.getItem('offline_cart') || '[]')
     if (offline.length) {
       await http.post('/trade/cart/merge', { lines: offline })
@@ -65,8 +64,7 @@ async function register() {
   loading.value = true
   try {
     const data = await http.post('/auth/register', { ...form, nickname: form.username })
-    localStorage.setItem('token', data.token)
-    if (data.refreshToken) localStorage.setItem('refresh_token', data.refreshToken)
+    saveAuthSession(data)
     ElMessage.success('注册并登录成功')
     router.push('/')
   } catch (e) {

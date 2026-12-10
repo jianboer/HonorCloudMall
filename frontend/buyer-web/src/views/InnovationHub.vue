@@ -208,10 +208,10 @@ function requireLogin() {
 
 function handleAuthError(e) {
   const msg = e?.message || ''
-  if (/登录|未登录|过期|401/i.test(msg)) {
+  if (/登录|未登录|过期|401|X-User-Id|令牌无效/i.test(msg)) {
     clearAuth()
     loggedIn.value = false
-    ElMessage.error(msg || '登录已过期，请重新登录')
+    ElMessage.error(msg.includes('X-User-Id') ? '登录状态无效，请重新登录' : (msg || '登录已过期，请重新登录'))
     router.push('/login')
     return true
   }
@@ -370,13 +370,19 @@ async function openPermDlg() {
       return
     }
     agentPermissions.value = FALLBACK_PERMS.map((p) => ({ ...p }))
-    ElMessage.warning((e?.message || '权限接口不可用') + '，已显示本地默认项；保存前请执行 migrate-v2.3 并重启 search-service')
+    const tip = e?.message || '权限接口不可用'
+    if (/migrate|表|Table|doesn't exist|不存在/i.test(tip)) {
+      ElMessage.warning(`${tip}；请执行 deploy/mysql/migrate-v2.3.sql 并重启 search-service`)
+    } else {
+      ElMessage.warning(`${tip}；已显示本地默认项，保存前请确认已登录且 search-service 正常`)
+    }
   } finally {
     permLoading.value = false
   }
 }
 
 async function saveAgentPermissions() {
+  if (!requireLogin()) return
   try {
     await http.post('/search/agent/permissions', {
       permissions: agentPermissions.value.map((p) => ({ toolName: p.toolName, enabled: !!p.enabled }))
@@ -385,7 +391,7 @@ async function saveAgentPermissions() {
     ElMessage.success('Agent 权限已保存')
   } catch (e) {
     if (handleAuthError(e)) return
-    ElMessage.error(e?.message || '保存失败（请确认已执行 migrate-v2.3.sql）')
+    ElMessage.error(e?.message || '保存失败（请确认已执行 migrate-v2.3.sql 并重启 search-service）')
   }
 }
 
@@ -442,11 +448,25 @@ async function removeSkill(id) {
 }
 
 async function saveAgentProfile() {
-  const p = await http.post('/search/agent/profile', profileEdit)
-  agentProfile.agentName = p.agentName
-  agentProfile.focusSummary = p.focusSummary || ''
-  profileDlg.value = false
-  ElMessage.success('画像已更新')
+  if (!requireLogin()) return
+  const name = (profileEdit.agentName || '').trim()
+  if (!name) {
+    ElMessage.warning('请填写 Agent 名称')
+    return
+  }
+  try {
+    const p = await http.post('/search/agent/profile', {
+      agentName: name,
+      focusSummary: (profileEdit.focusSummary || '').trim()
+    })
+    agentProfile.agentName = p.agentName
+    agentProfile.focusSummary = p.focusSummary || ''
+    profileDlg.value = false
+    ElMessage.success('画像已更新')
+  } catch (e) {
+    if (handleAuthError(e)) return
+    ElMessage.error(e?.message || '画像保存失败')
+  }
 }
 
 async function runAgent() {

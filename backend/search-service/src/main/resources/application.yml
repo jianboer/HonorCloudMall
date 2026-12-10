@@ -27,6 +27,9 @@ mybatis-plus:
   configuration:
     map-underscore-to-camel-case: true
 honor:
+  jwt:
+    secret: honorcloudmall-jwt-secret-change-in-production-32chars
+    expire-seconds: 86400
   ai:
     openai-api-key: ${OPENAI_API_KEY:}
     openai-base-url: ${OPENAI_BASE_URL:https://api.openai.com/v1}
