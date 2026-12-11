@@ -15,13 +15,19 @@ import com.honorcloudmall.trade.dto.CartMergeRequest;
 import com.honorcloudmall.trade.dto.CartLineDto;
 import com.honorcloudmall.trade.dto.CartUpdateRequest;
 import com.honorcloudmall.trade.dto.CreateOrderRequest;
+import com.honorcloudmall.trade.dto.DeliveryConflictRequest;
+import com.honorcloudmall.trade.dto.DeliveryConflictResult;
 import com.honorcloudmall.trade.dto.DirectOrderRequest;
+import com.honorcloudmall.trade.dto.DuplicateCheckRequest;
+import com.honorcloudmall.trade.dto.DuplicateCheckResult;
 import com.honorcloudmall.trade.dto.GroupBuyOrderRequest;
 import com.honorcloudmall.trade.dto.FlashOrderRequest;
 import com.honorcloudmall.trade.dto.SeckillOrderRequest;
 import com.honorcloudmall.trade.dto.LogisticsTraceDto;
 import com.honorcloudmall.trade.dto.OrderDetailDto;
 import com.honorcloudmall.trade.dto.OrderPreviewDto;
+import com.honorcloudmall.trade.dto.SpecSwapInfoDto;
+import com.honorcloudmall.trade.dto.SwapSpecRequest;
 import com.honorcloudmall.trade.service.TradeOrderService;
 import jakarta.validation.Valid;
 import java.util.List;
@@ -131,6 +137,37 @@ public class TradeController {
       @RequestHeader(ServiceConstants.HEADER_USER_ID) Long userId,
       @RequestBody(required = false) CreateOrderRequest request) {
     return ApiResponse.ok(tradeOrderService.previewOrder(userId, request));
+  }
+
+  @PostMapping("/checkout/duplicate-check")
+  public ApiResponse<DuplicateCheckResult> duplicateCheck(
+      @RequestHeader(ServiceConstants.HEADER_USER_ID) Long userId,
+      @RequestBody DuplicateCheckRequest request) {
+    return ApiResponse.ok(tradeOrderService.checkDuplicateOrders(userId, request));
+  }
+
+  @PostMapping("/checkout/delivery-conflicts")
+  public ApiResponse<DeliveryConflictResult> deliveryConflicts(
+      @RequestHeader(ServiceConstants.HEADER_USER_ID) Long userId,
+      @RequestBody(required = false) DeliveryConflictRequest request) {
+    return ApiResponse.ok(tradeOrderService.checkDeliveryConflicts(userId, request));
+  }
+
+  @GetMapping("/orders/{orderId}/items/{itemId}/spec-swap")
+  public ApiResponse<SpecSwapInfoDto> specSwapInfo(
+      @RequestHeader(ServiceConstants.HEADER_USER_ID) Long userId,
+      @PathVariable Long orderId,
+      @PathVariable Long itemId) {
+    return ApiResponse.ok(tradeOrderService.specSwapInfo(userId, orderId, itemId));
+  }
+
+  @PostMapping("/orders/{orderId}/items/{itemId}/spec-swap")
+  public ApiResponse<OrderDetailDto> swapSpec(
+      @RequestHeader(ServiceConstants.HEADER_USER_ID) Long userId,
+      @PathVariable Long orderId,
+      @PathVariable Long itemId,
+      @Valid @RequestBody SwapSpecRequest request) {
+    return ApiResponse.ok(tradeOrderService.swapOrderItemSpec(userId, orderId, itemId, request));
   }
 
   @PostMapping("/orders")

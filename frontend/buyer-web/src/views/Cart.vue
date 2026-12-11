@@ -156,6 +156,67 @@
             <el-checkbox v-model="lateCompensation">开通慢必赔（超时赔 50 积分）</el-checkbox>
           </div>
 
+          <el-alert
+            v-if="duplicateResult?.hasDuplicates"
+            class="insight-alert"
+            type="warning"
+            :closable="false"
+            show-icon
+            :title="duplicateResult.summary"
+          >
+            <div v-for="h in duplicateResult.hits.slice(0, 3)" :key="`${h.orderId}-${h.skuId}`" class="insight-line">
+              <span>{{ h.productName }} · {{ h.skuName }}（{{ h.status }}）</span>
+              <el-button link type="primary" size="small" @click="router.push(`/orders/${h.orderId}`)">看原单</el-button>
+            </div>
+          </el-alert>
+
+          <div class="settle-block">
+            <div class="delivery-label">期望送达日（可选）</div>
+            <el-date-picker
+              v-model="preferredDeliveryDate"
+              type="date"
+              value-format="YYYY-MM-DD"
+              placeholder="不选则按标准/闲时达估算"
+              style="width:100%"
+              :disabled-date="disablePastDelivery"
+            />
+          </div>
+          <el-alert
+            v-if="deliveryConflict"
+            class="insight-alert"
+            :type="deliveryConflict.conflict ? 'error' : 'success'"
+            :closable="false"
+            show-icon
+            :title="deliveryConflict.summary"
+          >
+            <div v-if="deliveryConflict.upcoming?.length" class="insight-line muted">
+              近期送达：
+              <el-tag
+                v-for="s in deliveryConflict.upcoming.slice(0, 5)"
+                :key="s.orderId"
+                size="small"
+                :type="s.estimatedDate === deliveryConflict.thisOrderEta ? 'danger' : 'info'"
+                effect="plain"
+                round
+                style="margin:2px"
+              >
+                {{ s.estimatedDate }}
+              </el-tag>
+            </div>
+            <div v-if="deliveryConflict.conflict && deliveryConflict.suggestedDates?.length" class="insight-line">
+              建议改到：
+              <el-button
+                v-for="d in deliveryConflict.suggestedDates"
+                :key="d"
+                size="small"
+                plain
+                @click="preferredDeliveryDate = d"
+              >
+                {{ d }}
+              </el-button>
+            </div>
+          </el-alert>
+
           <div class="points-row">
             <span>使用积分</span>
             <el-input-number v-model="pointsToUse" :min="0" :step="100" controls-position="right" size="small" />
@@ -232,7 +293,7 @@ import { computed, nextTick, onMounted, ref, watch } from 'vue'
 
 let previewTimer = null
 import { useRouter } from 'vue-router'
-import { ElMessage } from 'element-plus'
+import { ElMessage, ElMessageBox } from 'element-plus'
 import http, { newIdempotentKey } from '../api'
 import PageHeader from '../components/PageHeader.vue'
 
@@ -269,7 +330,12 @@ const hidePriceOnReceipt = ref(true)
 const giftMessage = ref('愿你每天都有小确幸')
 const deliveryPreference = ref('NORMAL')
 const lateCompensation = ref(false)
+const preferredDeliveryDate = ref(null)
+const duplicateResult = ref(null)
+const deliveryConflict = ref(null)
 let relatedTimer = null
+let duplicateTimer = null
+let deliveryTimer = null
 
 const FREE_SHIP = 99
 
@@ -334,8 +400,17 @@ function checkoutExtras() {
     giftMessage: giftMode.value ? (giftMessage.value || null) : null,
     hidePriceOnReceipt: giftMode.value ? hidePriceOnReceipt.value : false,
     deliveryPreference: deliveryPreference.value,
-    lateCompensation: lateCompensation.value
+    lateCompensation: lateCompensation.value,
+    preferredDeliveryDate: preferredDeliveryDate.value || null
   }
+}
+
+function disablePastDelivery(date) {
+  const start = new Date()
+  start.setHours(0, 0, 0, 0)
+  const end = new Date(start)
+  end.setDate(end.getDate() + 14)
+  return date.getTime() < start.getTime() || date.getTime() > end.getTime()
 }
 
 onMounted(async () => {
@@ -372,7 +447,16 @@ watch(
 
 watch(
   () => selectedRows.value.map((r) => r.skuId).join(','),
-  () => scheduleRelatedLoad(),
+  () => {
+    scheduleRelatedLoad()
+    scheduleDuplicateCheck()
+  },
+  { immediate: true }
+)
+
+watch(
+  () => [deliveryPreference.value, preferredDeliveryDate.value],
+  () => scheduleDeliveryConflictCheck(),
   { immediate: true }
 )
 
@@ -516,6 +600,24 @@ async function checkout() {
     return
   }
   try {
+    if (duplicateResult.value?.hasDuplicates) {
+      await ElMessageBox.confirm(
+        duplicateResult.value.summary + '，仍要继续下单吗？',
+        '重复下单提醒',
+        { type: 'warning', confirmButtonText: '仍要下单', cancelButtonText: '再想想' }
+      )
+    }
+    if (deliveryConflict.value?.conflict) {
+      await ElMessageBox.confirm(
+        deliveryConflict.value.summary + '，仍按该日送达？',
+        '到货冲突提醒',
+        { type: 'warning', confirmButtonText: '继续结算', cancelButtonText: '改日达' }
+      )
+    }
+  } catch {
+    return
+  }
+  try {
     const body = {
       couponCode: coupon.value || null,
       addressId: addressId.value,
@@ -533,6 +635,40 @@ async function checkout() {
     router.push(`/orders/${order.order.id}`)
   } catch (e) {
     ElMessage.error(e.message)
+  }
+}
+
+function scheduleDuplicateCheck() {
+  if (duplicateTimer) clearTimeout(duplicateTimer)
+  duplicateTimer = setTimeout(loadDuplicateCheck, 320)
+}
+
+async function loadDuplicateCheck() {
+  const skuIds = selectedRows.value.filter((r) => r.valid).map((r) => r.skuId)
+  if (!skuIds.length) {
+    duplicateResult.value = null
+    return
+  }
+  try {
+    duplicateResult.value = await http.post('/trade/checkout/duplicate-check', { skuIds })
+  } catch {
+    duplicateResult.value = null
+  }
+}
+
+function scheduleDeliveryConflictCheck() {
+  if (deliveryTimer) clearTimeout(deliveryTimer)
+  deliveryTimer = setTimeout(loadDeliveryConflicts, 280)
+}
+
+async function loadDeliveryConflicts() {
+  try {
+    deliveryConflict.value = await http.post('/trade/checkout/delivery-conflicts', {
+      deliveryPreference: deliveryPreference.value,
+      preferredDeliveryDate: preferredDeliveryDate.value || null
+    })
+  } catch {
+    deliveryConflict.value = null
   }
 }
 
@@ -663,6 +799,27 @@ async function oneClickAddRelated() {
 }
 .settle-block {
   margin-bottom: 10px;
+}
+.delivery-label {
+  font-size: 13px;
+  color: var(--hc-muted);
+  margin-bottom: 6px;
+}
+.insight-alert {
+  margin-bottom: 10px;
+}
+.insight-line {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: 4px;
+  font-size: 12px;
+}
+.insight-line.muted {
+  color: var(--hc-muted);
+  justify-content: flex-start;
+  flex-wrap: wrap;
 }
 .why-bar {
   display: flex;

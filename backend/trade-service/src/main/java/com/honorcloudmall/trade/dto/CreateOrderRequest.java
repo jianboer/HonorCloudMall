@@ -15,4 +15,5 @@ public record CreateOrderRequest(
     String giftMessage,
     Boolean hidePriceOnReceipt,
     String deliveryPreference,
-    Boolean lateCompensation) {}
+    Boolean lateCompensation,
+    String preferredDeliveryDate) {}

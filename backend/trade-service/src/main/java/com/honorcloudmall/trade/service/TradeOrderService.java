@@ -37,7 +37,13 @@ import com.honorcloudmall.trade.dto.AftersaleEligibilityDto;
 import com.honorcloudmall.trade.dto.CartLineDto;
 import com.honorcloudmall.trade.dto.CreateOrderRequest;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
+import com.honorcloudmall.trade.dto.DeliveryConflictRequest;
+import com.honorcloudmall.trade.dto.DeliveryConflictResult;
+import com.honorcloudmall.trade.dto.DeliverySlotDto;
 import com.honorcloudmall.trade.dto.DirectOrderRequest;
+import com.honorcloudmall.trade.dto.DuplicateCheckRequest;
+import com.honorcloudmall.trade.dto.DuplicateCheckResult;
+import com.honorcloudmall.trade.dto.DuplicateHitDto;
 import com.honorcloudmall.trade.dto.LogisticsNodeDto;
 import com.honorcloudmall.trade.dto.LogisticsTraceDto;
 import com.honorcloudmall.trade.dto.OrderConsultSnapshotDto;
@@ -47,6 +53,9 @@ import com.honorcloudmall.trade.dto.OrderPreviewDto;
 import com.honorcloudmall.trade.dto.GroupBuyOrderRequest;
 import com.honorcloudmall.trade.dto.FlashOrderRequest;
 import com.honorcloudmall.trade.dto.SeckillOrderRequest;
+import com.honorcloudmall.trade.dto.SpecSwapInfoDto;
+import com.honorcloudmall.trade.dto.SpecSwapOptionDto;
+import com.honorcloudmall.trade.dto.SwapSpecRequest;
 import com.honorcloudmall.trade.client.dto.GroupBuyOrderContext;
 import com.honorcloudmall.trade.dto.ShipOrderRequest;
 import com.honorcloudmall.trade.dto.RobustnessStatsDto;
@@ -62,10 +71,14 @@ import com.honorcloudmall.trade.mapper.PaymentRecordMapper;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.Duration;
+import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
@@ -83,6 +96,12 @@ public class TradeOrderService {
   private static final BigDecimal FREE_SHIPPING_THRESHOLD = new BigDecimal("99.00");
   private static final BigDecimal FLEX_DELIVERY_DISCOUNT = new BigDecimal("3.00");
   private static final int MAX_CART_LINE_QTY = 99;
+  /** 重复下单雷达：回看天数 */
+  private static final int DUPLICATE_LOOKBACK_DAYS = 14;
+  /** 规格后悔锁：支付后短窗口（分钟），且必须未发货 */
+  private static final int SPEC_SWAP_WINDOW_MINUTES = 30;
+  private static final int ETA_NORMAL_DAYS = 2;
+  private static final int ETA_FLEX_DAYS = 4;
 
   private final CartItemMapper cartItemMapper;
   private final OrderMapper orderMapper;
@@ -480,12 +499,13 @@ public class TradeOrderService {
     CreateOrderRequest body = new CreateOrderRequest(
         request.couponCode(), request.addressId(), request.remark(), request.pointsToUse(),
         request.invoiceTitle(), request.invoiceTaxNo(), java.util.List.of(request.skuId()),
-        request.tradeInQuoteId(), null, null, null, null, null);
+        request.tradeInQuoteId(), null, null, null, null, null, null);
     return createFromCart(userId, body, idempotentKey);
   }
 
   private static CreateOrderRequest emptyCreateRequest() {
-    return new CreateOrderRequest(null, null, null, null, null, null, null, null, null, null, null, null, null);
+    return new CreateOrderRequest(
+        null, null, null, null, null, null, null, null, null, null, null, null, null, null);
   }
 
   private static boolean isFlexDelivery(CreateOrderRequest request) {
@@ -516,6 +536,25 @@ public class TradeOrderService {
     order.setDeliveryPreference(isFlexDelivery(request) ? "FLEX" : "NORMAL");
     order.setLateCompensation(request.lateCompensation() != null && request.lateCompensation() ? 1 : 0);
     order.setFlexDeliveryDiscount(flexDiscount != null ? flexDiscount : BigDecimal.ZERO);
+    order.setPreferredDeliveryDate(parsePreferredDate(request != null ? request.preferredDeliveryDate() : null));
+  }
+
+  private static LocalDate parsePreferredDate(String raw) {
+    if (raw == null || raw.isBlank()) {
+      return null;
+    }
+    try {
+      LocalDate date = LocalDate.parse(raw.trim());
+      LocalDate today = LocalDate.now();
+      if (date.isBefore(today) || date.isAfter(today.plusDays(14))) {
+        throw new BusinessException(ErrorCodes.BAD_REQUEST, "期望送达日需在今天起 14 天内");
+      }
+      return date;
+    } catch (BusinessException ex) {
+      throw ex;
+    } catch (Exception ex) {
+      throw new BusinessException(ErrorCodes.BAD_REQUEST, "期望送达日格式无效");
+    }
   }
 
   @Transactional
@@ -1378,6 +1417,321 @@ public class TradeOrderService {
   private List<OrderFulfillment> fulfillments(Long orderId) {
     return fulfillmentMapper.selectList(
         new LambdaQueryWrapper<OrderFulfillment>().eq(OrderFulfillment::getOrderId, orderId));
+  }
+
+  /** 重复下单雷达：近 N 天同 SKU / 同商品其他规格 */
+  public DuplicateCheckResult checkDuplicateOrders(Long userId, DuplicateCheckRequest request) {
+    List<Long> skuIds = request != null && request.skuIds() != null
+        ? request.skuIds().stream().filter(Objects::nonNull).distinct().toList()
+        : List.of();
+    if (skuIds.isEmpty()) {
+      return new DuplicateCheckResult(false, DUPLICATE_LOOKBACK_DAYS, List.of(), "未勾选商品");
+    }
+    LocalDateTime since = LocalDateTime.now().minusDays(DUPLICATE_LOOKBACK_DAYS);
+    Map<Long, Long> skuToProduct = new HashMap<>();
+    Set<Long> productIds = new HashSet<>();
+    for (Long skuId : skuIds) {
+      try {
+        RemoteSku sku = unwrap(productClient.getSku(skuId), "商品服务不可用");
+        skuToProduct.put(skuId, sku.getProductId());
+        if (sku.getProductId() != null) {
+          productIds.add(sku.getProductId());
+        }
+      } catch (RuntimeException ignored) {
+        // 单个 SKU 解析失败不影响整体
+      }
+    }
+    List<Order> recent = orderMapper.selectList(new LambdaQueryWrapper<Order>()
+        .eq(Order::getUserId, userId)
+        .in(Order::getStatus, List.of(
+            OrderStatus.CREATED, OrderStatus.PAID, OrderStatus.SHIPPED, OrderStatus.COMPLETED))
+        .ge(Order::getCreatedAt, since)
+        .orderByDesc(Order::getId)
+        .last("LIMIT 40"));
+    if (recent.isEmpty()) {
+      return new DuplicateCheckResult(false, DUPLICATE_LOOKBACK_DAYS, List.of(), "近两周无相似购买");
+    }
+    Map<Long, Order> orderMap = recent.stream()
+        .collect(Collectors.toMap(Order::getId, o -> o, (a, b) -> a, LinkedHashMap::new));
+    List<OrderItem> items = orderItemMapper.selectList(new LambdaQueryWrapper<OrderItem>()
+        .in(OrderItem::getOrderId, orderMap.keySet()));
+    List<DuplicateHitDto> hits = new ArrayList<>();
+    Set<String> dedupe = new HashSet<>();
+    for (OrderItem item : items) {
+      Order order = orderMap.get(item.getOrderId());
+      if (order == null || item.getSkuId() == null) {
+        continue;
+      }
+      String matchType = null;
+      String suggestion = null;
+      if (skuIds.contains(item.getSkuId())) {
+        matchType = "SAME_SKU";
+        suggestion = OrderStatus.CREATED.equals(order.getStatus())
+            ? "你有一笔未支付的相同规格订单，可去支付或取消后再下"
+            : "近两周已买过同规格，可考虑追加数量或转赠，避免重复囤货";
+      } else {
+        Long productId = null;
+        try {
+          RemoteSku past = unwrap(productClient.getSku(item.getSkuId()), "商品服务不可用");
+          productId = past.getProductId();
+        } catch (RuntimeException ignored) {
+          // skip soft match
+        }
+        if (productId != null && productIds.contains(productId)) {
+          matchType = "SAME_PRODUCT";
+          suggestion = "近两周买过同款其他规格，确认是否仍需再买";
+        }
+      }
+      if (matchType == null) {
+        continue;
+      }
+      String key = order.getId() + ":" + item.getSkuId() + ":" + matchType;
+      if (!dedupe.add(key)) {
+        continue;
+      }
+      LocalDateTime orderedAt = order.getPaidAt() != null ? order.getPaidAt() : order.getCreatedAt();
+      hits.add(new DuplicateHitDto(
+          order.getId(),
+          order.getOrderNo(),
+          order.getStatus(),
+          item.getSkuId(),
+          item.getProductName(),
+          item.getSkuName(),
+          item.getQuantity(),
+          item.getPrice(),
+          orderedAt,
+          matchType,
+          suggestion));
+    }
+    hits.sort(Comparator.comparing(DuplicateHitDto::orderedAt, Comparator.nullsLast(Comparator.reverseOrder())));
+    boolean has = !hits.isEmpty();
+    String summary = has
+        ? ("发现 " + hits.size() + " 条近 " + DUPLICATE_LOOKBACK_DAYS + " 天相似订单，请确认是否重复下单")
+        : "近两周无相似购买";
+    return new DuplicateCheckResult(has, DUPLICATE_LOOKBACK_DAYS, hits, summary);
+  }
+
+  /** 到货冲突日历：对照在途/待发订单的预计送达日 */
+  public DeliveryConflictResult checkDeliveryConflicts(Long userId, DeliveryConflictRequest request) {
+    boolean flex = request != null
+        && request.deliveryPreference() != null
+        && "FLEX".equalsIgnoreCase(request.deliveryPreference().trim());
+    LocalDate preferred = null;
+    if (request != null && request.preferredDeliveryDate() != null && !request.preferredDeliveryDate().isBlank()) {
+      preferred = parsePreferredDate(request.preferredDeliveryDate());
+    }
+    LocalDate thisEta = preferred != null
+        ? preferred
+        : LocalDate.now().plusDays(flex ? ETA_FLEX_DAYS : ETA_NORMAL_DAYS);
+
+    LocalDate windowEnd = LocalDate.now().plusDays(14);
+    List<Order> open = orderMapper.selectList(new LambdaQueryWrapper<Order>()
+        .eq(Order::getUserId, userId)
+        .in(Order::getStatus, List.of(OrderStatus.CREATED, OrderStatus.PAID, OrderStatus.SHIPPED))
+        .orderByDesc(Order::getId)
+        .last("LIMIT 30"));
+    List<DeliverySlotDto> upcoming = new ArrayList<>();
+    for (Order order : open) {
+      LocalDate eta = resolveEta(order);
+      if (eta == null || eta.isBefore(LocalDate.now()) || eta.isAfter(windowEnd)) {
+        continue;
+      }
+      upcoming.add(new DeliverySlotDto(
+          order.getId(),
+          order.getOrderNo(),
+          order.getStatus(),
+          eta,
+          order.getDeliveryPreference() != null ? order.getDeliveryPreference() : "NORMAL",
+          order.getPreferredDeliveryDate() != null));
+    }
+    upcoming.sort(Comparator.comparing(DeliverySlotDto::estimatedDate));
+    long conflictCount = upcoming.stream().filter(s -> thisEta.equals(s.estimatedDate())).count();
+    boolean conflict = conflictCount > 0;
+    List<LocalDate> suggested = new ArrayList<>();
+    Set<LocalDate> busy = upcoming.stream().map(DeliverySlotDto::estimatedDate).collect(Collectors.toSet());
+    LocalDate cursor = LocalDate.now().plusDays(1);
+    while (suggested.size() < 3 && !cursor.isAfter(LocalDate.now().plusDays(14))) {
+      if (!busy.contains(cursor) && !cursor.equals(thisEta)) {
+        suggested.add(cursor);
+      }
+      cursor = cursor.plusDays(1);
+    }
+    String summary;
+    if (conflict) {
+      summary = "预计 " + thisEta + " 还有 " + conflictCount + " 笔订单送达，建议改日达或合并签收";
+    } else {
+      summary = "预计送达 " + thisEta + "，与近期订单无冲突";
+    }
+    return new DeliveryConflictResult(thisEta, conflict, (int) conflictCount, upcoming, suggested, summary);
+  }
+
+  private LocalDate resolveEta(Order order) {
+    if (order.getPreferredDeliveryDate() != null) {
+      return order.getPreferredDeliveryDate();
+    }
+    LocalDateTime base = order.getPaidAt() != null ? order.getPaidAt() : order.getCreatedAt();
+    if (base == null) {
+      return null;
+    }
+    boolean flex = order.getDeliveryPreference() != null
+        && "FLEX".equalsIgnoreCase(order.getDeliveryPreference());
+    return base.toLocalDate().plusDays(flex ? ETA_FLEX_DAYS : ETA_NORMAL_DAYS);
+  }
+
+  /** 规格后悔锁：查询可换规格（支付后短窗口 + 未发货） */
+  public SpecSwapInfoDto specSwapInfo(Long userId, Long orderId, Long itemId) {
+    Order order = requireUserOrder(userId, orderId);
+    OrderItem item = requireOrderItem(orderId, itemId);
+    LocalDateTime now = LocalDateTime.now();
+    LocalDateTime deadline = order.getPaidAt() != null
+        ? order.getPaidAt().plusMinutes(SPEC_SWAP_WINDOW_MINUTES)
+        : null;
+    String blockReason = specSwapBlockReason(order, item, now, deadline);
+    List<SpecSwapOptionDto> options = List.of();
+    if (blockReason == null) {
+      options = buildSpecOptions(item);
+    }
+    Long remaining = null;
+    if (deadline != null && now.isBefore(deadline)) {
+      remaining = ChronoUnit.SECONDS.between(now, deadline);
+    }
+    return new SpecSwapInfoDto(
+        blockReason == null,
+        blockReason == null ? "可在短窗口内免费换同款其他规格（未发货）" : blockReason,
+        SPEC_SWAP_WINDOW_MINUTES,
+        deadline,
+        remaining,
+        options);
+  }
+
+  @Transactional
+  public OrderDetailDto swapOrderItemSpec(Long userId, Long orderId, Long itemId, SwapSpecRequest request) {
+    if (request == null || request.newSkuId() == null) {
+      throw new BusinessException(ErrorCodes.BAD_REQUEST, "请选择新规格");
+    }
+    Order order = requireUserOrder(userId, orderId);
+    OrderItem item = requireOrderItem(orderId, itemId);
+    LocalDateTime now = LocalDateTime.now();
+    LocalDateTime deadline = order.getPaidAt() != null
+        ? order.getPaidAt().plusMinutes(SPEC_SWAP_WINDOW_MINUTES)
+        : null;
+    String blockReason = specSwapBlockReason(order, item, now, deadline);
+    if (blockReason != null) {
+      throw new BusinessException(ErrorCodes.CONFLICT, blockReason);
+    }
+    if (Objects.equals(item.getSkuId(), request.newSkuId())) {
+      throw new BusinessException(ErrorCodes.BAD_REQUEST, "已是该规格");
+    }
+    RemoteSku oldSku = unwrap(productClient.getSku(item.getSkuId()), "原规格不可用");
+    RemoteSku newSku = unwrap(productClient.getSku(request.newSkuId()), "新规格不可用");
+    if (oldSku.getProductId() == null || !oldSku.getProductId().equals(newSku.getProductId())) {
+      throw new BusinessException(ErrorCodes.BAD_REQUEST, "只能换同款商品的其他规格");
+    }
+    if (newSku.getPrice() == null || item.getPrice() == null
+        || newSku.getPrice().compareTo(item.getPrice()) > 0) {
+      throw new BusinessException(ErrorCodes.BAD_REQUEST, "仅支持同价或更低规格免费换");
+    }
+    RemoteStock stock = unwrap(inventoryClient.getStock(newSku.getId()), "库存服务不可用");
+    if (stock.getAvailable() == null || stock.getAvailable() < item.getQuantity()) {
+      throw new BusinessException(ErrorCodes.CONFLICT, "新规格库存不足");
+    }
+    unwrap(inventoryClient.restock(new DeductStockRequest(item.getSkuId(), item.getQuantity())), "原规格库存回滚失败");
+    try {
+      unwrap(inventoryClient.deduct(new DeductStockRequest(newSku.getId(), item.getQuantity())), "新规格库存扣减失败");
+    } catch (RuntimeException ex) {
+      try {
+        unwrap(inventoryClient.deduct(new DeductStockRequest(item.getSkuId(), item.getQuantity())), "库存恢复失败");
+      } catch (RuntimeException ignored) {
+        // best-effort restore
+      }
+      throw ex;
+    }
+    BigDecimal oldLine = item.getPrice().multiply(BigDecimal.valueOf(item.getQuantity()));
+    BigDecimal newLine = newSku.getPrice().multiply(BigDecimal.valueOf(item.getQuantity()));
+    BigDecimal diff = oldLine.subtract(newLine).setScale(2, RoundingMode.HALF_UP);
+    item.setSkuId(newSku.getId());
+    item.setSkuName(newSku.getSkuName());
+    item.setPrice(newSku.getPrice());
+    item.setSpecSwapped(1);
+    orderItemMapper.updateById(item);
+    if (diff.compareTo(BigDecimal.ZERO) > 0) {
+      order.setTotalAmount(safeSub(order.getTotalAmount(), diff));
+      order.setPayAmount(safeSub(order.getPayAmount(), diff));
+      orderMapper.updateById(order);
+    }
+    logStatus(order.getId(), order.getStatus(), order.getStatus(), "buyer",
+        "规格后悔锁：行 " + itemId + " 换为 " + newSku.getSkuName());
+    notifyUser(userId, "规格已更换",
+        "订单 " + order.getOrderNo() + " 已换成「" + newSku.getSkuName() + "」，窗口关闭前仅可换一次");
+    return new OrderDetailDto(order, orderItems(orderId));
+  }
+
+  private String specSwapBlockReason(Order order, OrderItem item, LocalDateTime now, LocalDateTime deadline) {
+    if (!OrderStatus.PAID.equals(order.getStatus())) {
+      return "仅已支付且未发货订单可换规格";
+    }
+    if (order.getShippedAt() != null) {
+      return "订单已发货，无法再换规格";
+    }
+    List<OrderFulfillment> ffs = fulfillments(order.getId());
+    boolean anyShipped = ffs.stream().anyMatch(f -> "SHIPPED".equalsIgnoreCase(f.getStatus()));
+    if (anyShipped) {
+      return "商家已发货，无法再换规格";
+    }
+    if (item.getSpecSwapped() != null && item.getSpecSwapped() == 1) {
+      return "该商品已换过规格，短窗口内仅一次";
+    }
+    if (order.getPaidAt() == null || deadline == null) {
+      return "支付时间异常，无法开启换规格";
+    }
+    if (!now.isBefore(deadline)) {
+      return "换规格窗口已关闭（支付后 " + SPEC_SWAP_WINDOW_MINUTES + " 分钟内且未发货）";
+    }
+    return null;
+  }
+
+  private List<SpecSwapOptionDto> buildSpecOptions(OrderItem item) {
+    RemoteSku current = unwrap(productClient.getSku(item.getSkuId()), "商品服务不可用");
+    RemoteProductDetail product = unwrap(productClient.getProduct(current.getProductId()), "商品信息不可用");
+    List<RemoteSku> skus = product.getSkus() != null ? product.getSkus() : List.of();
+    List<SpecSwapOptionDto> options = new ArrayList<>();
+    for (RemoteSku sku : skus) {
+      if (sku.getId() == null) {
+        continue;
+      }
+      int stock = 0;
+      try {
+        RemoteStock s = unwrap(inventoryClient.getStock(sku.getId()), "库存服务不可用");
+        stock = s.getAvailable() != null ? s.getAvailable() : 0;
+      } catch (RuntimeException ignored) {
+        stock = 0;
+      }
+      boolean currentSku = Objects.equals(sku.getId(), item.getSkuId());
+      boolean eligible = !currentSku
+          && sku.getPrice() != null
+          && item.getPrice() != null
+          && sku.getPrice().compareTo(item.getPrice()) <= 0
+          && stock >= item.getQuantity();
+      options.add(new SpecSwapOptionDto(
+          sku.getId(), sku.getSkuName(), sku.getPrice(), stock, currentSku, eligible));
+    }
+    return options;
+  }
+
+  private OrderItem requireOrderItem(Long orderId, Long itemId) {
+    OrderItem item = orderItemMapper.selectById(itemId);
+    if (item == null || !Objects.equals(item.getOrderId(), orderId)) {
+      throw new BusinessException(ErrorCodes.NOT_FOUND, "订单商品不存在");
+    }
+    return item;
+  }
+
+  private static BigDecimal safeSub(BigDecimal base, BigDecimal diff) {
+    if (base == null) {
+      return BigDecimal.ZERO;
+    }
+    BigDecimal next = base.subtract(diff != null ? diff : BigDecimal.ZERO).setScale(2, RoundingMode.HALF_UP);
+    return next.compareTo(BigDecimal.ZERO) < 0 ? BigDecimal.ZERO : next;
   }
 
   public boolean hasPurchasedSkus(Long userId, List<Long> skuIds) {

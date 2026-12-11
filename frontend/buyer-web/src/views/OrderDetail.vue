@@ -15,9 +15,18 @@
       </p>
       <p v-if="Number(detail.order.flexDeliveryDiscount) > 0" class="flex-tip">闲时达已减免运费 ¥{{ detail.order.flexDeliveryDiscount }}</p>
       <p v-if="detail.order.lateCompensation === 1" class="flex-tip">已开通慢必赔：超时未发/延误可赔 50 积分（演示规则）</p>
+      <p v-if="detail.order.preferredDeliveryDate" class="flex-tip">期望送达：{{ detail.order.preferredDeliveryDate }}</p>
       <p v-if="detail.order.status === 'CREATED' && detail.order.expireAt" class="pay-deadline">
         请在 <strong>{{ payCountdown }}</strong> 内完成支付，超时订单将自动取消
       </p>
+      <el-alert
+        v-if="detail.order.status === 'PAID'"
+        type="info"
+        :closable="false"
+        show-icon
+        style="margin-top:8px"
+        title="规格后悔锁：支付后 30 分钟内且商家未发货，可免费换一次同款规格"
+      />
       <p v-if="detail.order.receiverAddress">收货：{{ detail.order.receiverName }} {{ detail.order.receiverPhone }} {{ detail.order.receiverAddress }}</p>
       <p v-if="detail.order.giftMode === 1 && detail.order.giftMessage" class="gift-msg">礼品卡：「{{ detail.order.giftMessage }}」</p>
       <p v-if="detail.order.invoiceTitle">发票：{{ detail.order.invoiceTitle }} {{ detail.order.invoiceTaxNo }}</p>
@@ -27,6 +36,20 @@
         <el-table-column prop="skuName" label="规格" />
         <el-table-column prop="quantity" label="数量" width="80" />
         <el-table-column v-if="!hidePrices" prop="price" label="单价" width="90" />
+        <el-table-column v-if="detail.order.status === 'PAID'" label="换规格" width="100">
+          <template #default="{ row }">
+            <el-button
+              v-if="row.specSwapped !== 1"
+              link
+              type="warning"
+              size="small"
+              @click="openSpecSwap(row)"
+            >
+              换规格
+            </el-button>
+            <el-tag v-else size="small" type="info" effect="plain">已换过</el-tag>
+          </template>
+        </el-table-column>
         <el-table-column v-if="detail.order.status === 'COMPLETED'" label="评价" width="90">
           <template #default="{ row }">
             <el-button v-if="row.skuId" link type="primary" size="small" @click="goProductReview(row.skuId)">去评价</el-button>
@@ -94,6 +117,40 @@
     </el-dialog>
     <AftersaleApplyDialog ref="aftersaleDialog" />
 
+    <el-dialog v-model="specSwapOpen" title="规格后悔锁 · 免费换规格" width="440px">
+      <p class="upsell-tip">{{ specSwapInfo?.reason || '加载中…' }}</p>
+      <p v-if="specSwapInfo?.remainingSeconds != null" class="pay-deadline">
+        剩余窗口约 {{ Math.max(0, Math.floor(specSwapInfo.remainingSeconds / 60)) }} 分
+        {{ Math.max(0, specSwapInfo.remainingSeconds % 60) }} 秒（未发货才可换）
+      </p>
+      <el-radio-group v-if="specSwapInfo?.canSwap" v-model="pickedSwapSkuId" class="spec-options">
+        <el-radio
+          v-for="opt in specSwapInfo.options"
+          :key="opt.skuId"
+          :value="opt.skuId"
+          :disabled="opt.current || !opt.eligible"
+          border
+          class="spec-opt"
+        >
+          {{ opt.skuName }} · ¥{{ opt.price }}
+          <el-tag v-if="opt.current" size="small" effect="plain">当前</el-tag>
+          <el-tag v-else-if="!opt.eligible" size="small" type="info" effect="plain">不可换</el-tag>
+          <span class="stock">库存 {{ opt.stock }}</span>
+        </el-radio>
+      </el-radio-group>
+      <template #footer>
+        <el-button @click="specSwapOpen = false">取消</el-button>
+        <el-button
+          type="primary"
+          :disabled="!specSwapInfo?.canSwap || !pickedSwapSkuId"
+          :loading="specSwapping"
+          @click="confirmSpecSwap"
+        >
+          确认更换
+        </el-button>
+      </template>
+    </el-dialog>
+
     <el-drawer v-model="upsellOpen" title="支付成功 · 超值换购" size="420px">
       <p class="upsell-tip">{{ upsellExplanation || '再加一点钱，把强相关配套带回家' }}</p>
       <div v-for="item in upsellItems" :key="item.skuId" class="upsell-item">
@@ -143,6 +200,11 @@ const upsellOpen = ref(false)
 const upsellItems = ref([])
 const upsellExplanation = ref('')
 const upsellingSku = ref(null)
+const specSwapOpen = ref(false)
+const specSwapInfo = ref(null)
+const specSwapItemId = ref(null)
+const pickedSwapSkuId = ref(null)
+const specSwapping = ref(false)
 let countdownTimer = null
 
 const canInvoice = computed(() => {
@@ -331,6 +393,41 @@ async function goProductReview(skuId) {
   }
 }
 
+async function openSpecSwap(row) {
+  specSwapItemId.value = row.id
+  pickedSwapSkuId.value = null
+  specSwapInfo.value = null
+  specSwapOpen.value = true
+  try {
+    specSwapInfo.value = await http.get(
+      `/trade/orders/${route.params.id}/items/${row.id}/spec-swap`
+    )
+    const first = (specSwapInfo.value?.options || []).find((o) => o.eligible)
+    if (first) pickedSwapSkuId.value = first.skuId
+  } catch (e) {
+    ElMessage.error(e.message || '无法加载可换规格')
+    specSwapOpen.value = false
+  }
+}
+
+async function confirmSpecSwap() {
+  if (!specSwapItemId.value || !pickedSwapSkuId.value) return
+  specSwapping.value = true
+  try {
+    detail.value = await http.post(
+      `/trade/orders/${route.params.id}/items/${specSwapItemId.value}/spec-swap`,
+      { newSkuId: pickedSwapSkuId.value }
+    )
+    ElMessage.success('规格已更换')
+    specSwapOpen.value = false
+    logs.value = await http.get(`/trade/orders/${route.params.id}/logs`)
+  } catch (e) {
+    ElMessage.error(e.message || '换规格失败')
+  } finally {
+    specSwapping.value = false
+  }
+}
+
 async function contactCs() {
   const orderId = Number(route.params.id)
   if (!orderId) return
@@ -413,5 +510,22 @@ async function applyInvoice() {
   align-items: center;
   color: #dc2626;
   font-weight: 700;
+}
+.spec-options {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  width: 100%;
+}
+.spec-opt {
+  width: 100%;
+  margin: 0 !important;
+  height: auto;
+  padding: 10px 12px;
+}
+.stock {
+  margin-left: 8px;
+  font-size: 12px;
+  color: var(--hc-muted);
 }
 </style>

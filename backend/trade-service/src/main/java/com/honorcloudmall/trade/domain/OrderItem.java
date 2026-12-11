@@ -16,6 +16,7 @@ public class OrderItem {
   private BigDecimal price;
   private Integer quantity;
   private Long shopId;
+  private Integer specSwapped;
 
   public Long getId() { return id; }
   public void setId(Long id) { this.id = id; }
@@ -33,4 +34,6 @@ public class OrderItem {
   public void setQuantity(Integer quantity) { this.quantity = quantity; }
   public Long getShopId() { return shopId; }
   public void setShopId(Long shopId) { this.shopId = shopId; }
+  public Integer getSpecSwapped() { return specSwapped; }
+  public void setSpecSwapped(Integer specSwapped) { this.specSwapped = specSwapped; }
 }
