@@ -152,7 +152,7 @@
       <p v-if="relatedExplanation" class="related-tip">{{ relatedExplanation }}</p>
       <el-checkbox-group v-model="pickedRelatedSkuIds" class="related-list">
         <div v-for="item in relatedItems" :key="item.skuId" class="related-item">
-          <el-checkbox :value="item.skuId" class="related-check">
+          <el-checkbox :label="item.skuId" class="related-check">
             <div class="related-body">
               <img
                 class="related-cover"
