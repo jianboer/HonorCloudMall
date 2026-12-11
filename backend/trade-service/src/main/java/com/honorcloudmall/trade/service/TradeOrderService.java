@@ -1602,7 +1602,7 @@ public class TradeOrderService {
     boolean canSwap = blockReason == null;
     return new SpecSwapInfoDto(
         canSwap,
-        canSwap ? "可在短窗口内免费换同款其他规格（未发货）" : blockReason,
+        canSwap ? "短窗口内可换同款规格：同价免费，更高价补差价，更低价退差价（余额结算）" : blockReason,
         SPEC_SWAP_WINDOW_MINUTES,
         deadline,
         remaining,
@@ -1632,13 +1632,29 @@ public class TradeOrderService {
     if (oldSku.getProductId() == null || !oldSku.getProductId().equals(newSku.getProductId())) {
       throw new BusinessException(ErrorCodes.BAD_REQUEST, "只能换同款商品的其他规格");
     }
-    if (newSku.getPrice() == null || item.getPrice() == null
-        || newSku.getPrice().compareTo(item.getPrice()) > 0) {
-      throw new BusinessException(ErrorCodes.BAD_REQUEST, "仅支持同价或更低规格免费换");
+    if (newSku.getPrice() == null || item.getPrice() == null) {
+      throw new BusinessException(ErrorCodes.BAD_REQUEST, "规格价格异常");
     }
     RemoteStock stock = unwrap(inventoryClient.getStock(newSku.getId()), "库存服务不可用");
     if (stock.getAvailable() == null || stock.getAvailable() < item.getQuantity()) {
       throw new BusinessException(ErrorCodes.CONFLICT, "新规格库存不足");
+    }
+    BigDecimal oldLine = item.getPrice().multiply(BigDecimal.valueOf(item.getQuantity()));
+    BigDecimal newLine = newSku.getPrice().multiply(BigDecimal.valueOf(item.getQuantity()));
+    BigDecimal delta = newLine.subtract(oldLine).setScale(2, RoundingMode.HALF_UP);
+    String settleRef = order.getOrderNo() + "-spec-" + itemId;
+    if (delta.compareTo(BigDecimal.ZERO) > 0) {
+      Map<String, Object> payBody = new HashMap<>();
+      payBody.put("userId", userId);
+      payBody.put("amount", delta);
+      payBody.put("refNo", settleRef);
+      unwrap(walletClient.pay(payBody), "补差价失败：请先充值余额");
+    } else if (delta.compareTo(BigDecimal.ZERO) < 0) {
+      Map<String, Object> refundBody = new HashMap<>();
+      refundBody.put("userId", userId);
+      refundBody.put("amount", delta.abs());
+      refundBody.put("refNo", settleRef);
+      unwrap(walletClient.refund(refundBody), "退差价失败，请稍后重试");
     }
     unwrap(inventoryClient.restock(new DeductStockRequest(item.getSkuId(), item.getQuantity())), "原规格库存回滚失败");
     try {
@@ -1649,25 +1665,46 @@ public class TradeOrderService {
       } catch (RuntimeException ignored) {
         // best-effort restore
       }
+      // 库存失败时尽量回滚差价
+      try {
+        if (delta.compareTo(BigDecimal.ZERO) > 0) {
+          Map<String, Object> rollback = new HashMap<>();
+          rollback.put("userId", userId);
+          rollback.put("amount", delta);
+          rollback.put("refNo", settleRef + "-rb");
+          unwrap(walletClient.refund(rollback), "补差价回退失败");
+        } else if (delta.compareTo(BigDecimal.ZERO) < 0) {
+          Map<String, Object> rollback = new HashMap<>();
+          rollback.put("userId", userId);
+          rollback.put("amount", delta.abs());
+          rollback.put("refNo", settleRef + "-rb");
+          unwrap(walletClient.pay(rollback), "退差价回退失败");
+        }
+      } catch (RuntimeException ignored) {
+        // best-effort
+      }
       throw ex;
     }
-    BigDecimal oldLine = item.getPrice().multiply(BigDecimal.valueOf(item.getQuantity()));
-    BigDecimal newLine = newSku.getPrice().multiply(BigDecimal.valueOf(item.getQuantity()));
-    BigDecimal diff = oldLine.subtract(newLine).setScale(2, RoundingMode.HALF_UP);
     item.setSkuId(newSku.getId());
     item.setSkuName(newSku.getSkuName());
     item.setPrice(newSku.getPrice());
     item.setSpecSwapped(1);
     orderItemMapper.updateById(item);
-    if (diff.compareTo(BigDecimal.ZERO) > 0) {
-      order.setTotalAmount(safeSub(order.getTotalAmount(), diff));
-      order.setPayAmount(safeSub(order.getPayAmount(), diff));
-      orderMapper.updateById(order);
+    if (delta.compareTo(BigDecimal.ZERO) > 0) {
+      order.setTotalAmount(safeAdd(order.getTotalAmount(), delta));
+      order.setPayAmount(safeAdd(order.getPayAmount(), delta));
+    } else if (delta.compareTo(BigDecimal.ZERO) < 0) {
+      order.setTotalAmount(safeSub(order.getTotalAmount(), delta.abs()));
+      order.setPayAmount(safeSub(order.getPayAmount(), delta.abs()));
     }
+    orderMapper.updateById(order);
+    String settleNote = delta.compareTo(BigDecimal.ZERO) > 0
+        ? "补差价 ¥" + delta
+        : (delta.compareTo(BigDecimal.ZERO) < 0 ? "退差价 ¥" + delta.abs() : "同价免费");
     logStatus(order.getId(), order.getStatus(), order.getStatus(), "buyer",
-        "规格后悔锁：行 " + itemId + " 换为 " + newSku.getSkuName());
+        "规格后悔锁：换为 " + newSku.getSkuName() + "（" + settleNote + "）");
     notifyUser(userId, "规格已更换",
-        "订单 " + order.getOrderNo() + " 已换成「" + newSku.getSkuName() + "」，窗口关闭前仅可换一次");
+        "订单 " + order.getOrderNo() + " 已换成「" + newSku.getSkuName() + "」，" + settleNote);
     return new OrderDetailDto(order, orderItems(orderId));
   }
 
@@ -1724,15 +1761,22 @@ public class TradeOrderService {
       } else if (sku.getPrice() == null || item.getPrice() == null) {
         eligible = false;
         hint = "价格异常";
-      } else if (sku.getPrice().compareTo(item.getPrice()) > 0) {
-        eligible = false;
-        hint = "更高价，免费换仅支持同价/更低";
       } else if (stock < item.getQuantity()) {
         eligible = false;
         hint = "库存不足";
       } else {
         eligible = true;
-        hint = "可免费换";
+        BigDecimal lineDelta = sku.getPrice()
+            .subtract(item.getPrice())
+            .multiply(BigDecimal.valueOf(item.getQuantity()))
+            .setScale(2, RoundingMode.HALF_UP);
+        if (lineDelta.compareTo(BigDecimal.ZERO) > 0) {
+          hint = "需补差价 ¥" + lineDelta + "（余额）";
+        } else if (lineDelta.compareTo(BigDecimal.ZERO) < 0) {
+          hint = "退差价 ¥" + lineDelta.abs() + "（余额）";
+        } else {
+          hint = "同价免费换";
+        }
       }
       options.add(new SpecSwapOptionDto(
           sku.getId(), sku.getSkuName(), sku.getPrice(), stock, currentSku, eligible, hint));
@@ -1754,6 +1798,12 @@ public class TradeOrderService {
     }
     BigDecimal next = base.subtract(diff != null ? diff : BigDecimal.ZERO).setScale(2, RoundingMode.HALF_UP);
     return next.compareTo(BigDecimal.ZERO) < 0 ? BigDecimal.ZERO : next;
+  }
+
+  private static BigDecimal safeAdd(BigDecimal base, BigDecimal add) {
+    BigDecimal left = base != null ? base : BigDecimal.ZERO;
+    BigDecimal right = add != null ? add : BigDecimal.ZERO;
+    return left.add(right).setScale(2, RoundingMode.HALF_UP);
   }
 
   public boolean hasPurchasedSkus(Long userId, List<Long> skuIds) {

@@ -25,7 +25,7 @@
         :closable="false"
         show-icon
         style="margin-top:8px"
-        title="规格后悔锁：支付后 30 分钟内且商家未发货，可免费换一次同款规格"
+        title="规格后悔锁：支付后 30 分钟内且未发货可换一次；同价免费，更高价补差、更低价退差（余额）"
       />
       <p v-if="detail.order.receiverAddress">收货：{{ detail.order.receiverName }} {{ detail.order.receiverPhone }} {{ detail.order.receiverAddress }}</p>
       <p v-if="detail.order.giftMode === 1 && detail.order.giftMessage" class="gift-msg">礼品卡：「{{ detail.order.giftMessage }}」</p>
@@ -117,7 +117,7 @@
     </el-dialog>
     <AftersaleApplyDialog ref="aftersaleDialog" />
 
-    <el-dialog v-model="specSwapOpen" title="规格后悔锁 · 免费换规格" width="440px">
+    <el-dialog v-model="specSwapOpen" title="规格后悔锁 · 换规格" width="460px">
       <p class="upsell-tip">{{ specSwapInfo?.reason || '加载中…' }}</p>
       <p v-if="specSwapInfo?.remainingSeconds != null" class="pay-deadline">
         剩余窗口约 {{ Math.max(0, Math.floor(specSwapInfo.remainingSeconds / 60)) }} 分
@@ -143,6 +143,7 @@
           <span class="stock">{{ opt.hint || `库存 ${opt.stock}` }}</span>
         </el-radio>
       </el-radio-group>
+      <p v-if="pickedSwapHint" class="settle-hint">{{ pickedSwapHint }}</p>
       <template #footer>
         <el-button @click="specSwapOpen = false">取消</el-button>
         <el-button
@@ -182,7 +183,7 @@
 <script setup>
 import { computed, onMounted, onUnmounted, reactive, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { ElMessage } from 'element-plus'
+import { ElMessage, ElMessageBox } from 'element-plus'
 import http, { newIdempotentKey } from '../api'
 import { formatCountdown, isExpired } from '../utils/orderCountdown'
 import { buildUnboxingChecklist } from '../utils/unboxingChecklist'
@@ -210,6 +211,10 @@ const specSwapInfo = ref(null)
 const specSwapItemId = ref(null)
 const pickedSwapSkuId = ref(null)
 const specSwapping = ref(false)
+const pickedSwapHint = computed(() => {
+  const opt = (specSwapInfo.value?.options || []).find((o) => o.skuId === pickedSwapSkuId.value)
+  return opt?.hint || ''
+})
 let countdownTimer = null
 
 const canInvoice = computed(() => {
@@ -417,17 +422,27 @@ async function openSpecSwap(row) {
 
 async function confirmSpecSwap() {
   if (!specSwapItemId.value || !pickedSwapSkuId.value) return
+  const hint = pickedSwapHint.value || '确认更换该规格？'
+  try {
+    await ElMessageBox.confirm(hint + '（差额走余额）', '确认换规格', {
+      type: 'warning',
+      confirmButtonText: '确认',
+      cancelButtonText: '取消'
+    })
+  } catch {
+    return
+  }
   specSwapping.value = true
   try {
     detail.value = await http.post(
       `/trade/orders/${route.params.id}/items/${specSwapItemId.value}/spec-swap`,
       { newSkuId: pickedSwapSkuId.value }
     )
-    ElMessage.success('规格已更换')
+    ElMessage.success(pickedSwapHint.value ? `规格已更换 · ${pickedSwapHint.value}` : '规格已更换')
     specSwapOpen.value = false
     logs.value = await http.get(`/trade/orders/${route.params.id}/logs`)
   } catch (e) {
-    ElMessage.error(e.message || '换规格失败')
+    ElMessage.error(e.message || '换规格失败（补差价请先确保余额充足）')
   } finally {
     specSwapping.value = false
   }
@@ -532,5 +547,10 @@ async function applyInvoice() {
   margin-left: 8px;
   font-size: 12px;
   color: var(--hc-muted);
+}
+.settle-hint {
+  margin: 12px 0 0;
+  font-size: 13px;
+  color: #b45309;
 }
 </style>
