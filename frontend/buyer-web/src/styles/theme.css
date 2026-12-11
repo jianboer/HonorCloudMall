@@ -36,6 +36,23 @@ body {
   min-height: 100vh;
 }
 
+/* 键盘用户：跳到主内容 */
+.skip-to-main {
+  position: absolute;
+  left: -9999px;
+  top: 0;
+  z-index: 10000;
+  padding: 10px 16px;
+  background: #0f766e;
+  color: #fff;
+  font-weight: 700;
+  text-decoration: none;
+  border-radius: 0 0 8px 0;
+}
+.skip-to-main:focus {
+  left: 0;
+}
+
 .el-card {
   border: none !important;
   border-radius: var(--hc-radius) !important;

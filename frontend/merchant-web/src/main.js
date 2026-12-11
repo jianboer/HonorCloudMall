@@ -4,5 +4,9 @@ import 'element-plus/dist/index.css'
 import './styles/theme.css'
 import App from './App.vue'
 import router from './router'
+import { initA11y } from './a11y'
 
-createApp(App).use(ElementPlus).use(router).mount('#app')
+const app = createApp(App)
+app.use(ElementPlus).use(router)
+app.mount('#app')
+initA11y()

@@ -47,6 +47,9 @@
     </el-container>
   </el-container>
   <router-view v-else />
+  <button type="button" class="fab-a11y" title="无障碍服务" aria-label="打开无障碍工具栏" @click="onToggleA11y">
+    无障碍
+  </button>
 </template>
 
 <script setup>
@@ -54,6 +57,7 @@ import { computed, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import http, { getMerchantShopId, setMerchantShopId } from './api'
+import { toggleA11y } from './a11y'
 
 const route = useRoute()
 const router = useRouter()
@@ -144,6 +148,11 @@ function logout() {
   setMerchantShopId(null)
   router.push('/login')
 }
+
+function onToggleA11y() {
+  const on = toggleA11y()
+  ElMessage.success(on ? '无障碍工具栏已开启' : '无障碍工具栏已关闭')
+}
 </script>
 
 <style scoped>
@@ -227,5 +236,28 @@ function logout() {
     radial-gradient(ellipse 70% 50% at 0% 0%, rgba(20, 184, 166, 0.08), transparent),
     var(--hc-bg);
   min-height: calc(100vh - 56px);
+}
+
+.fab-a11y {
+  position: fixed;
+  right: 20px;
+  bottom: 24px;
+  z-index: 200;
+  border: none;
+  cursor: pointer;
+  padding: 12px 16px;
+  border-radius: 999px;
+  background: linear-gradient(135deg, #0f766e, #059669);
+  color: #fff;
+  font-weight: 700;
+  font-size: 14px;
+  box-shadow: 0 8px 28px rgba(5, 150, 105, 0.35);
+}
+.fab-a11y:hover {
+  filter: brightness(1.05);
+}
+.fab-a11y:focus-visible {
+  outline: 3px solid #fbbf24;
+  outline-offset: 3px;
 }
 </style>

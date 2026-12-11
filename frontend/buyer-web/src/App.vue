@@ -1,24 +1,25 @@
 <template>
   <router-view v-if="isLogin" />
   <el-container v-else class="layout">
-    <el-header class="header">
+    <el-header class="header" role="banner">
       <div class="header-inner">
         <div class="brand" @click="$router.push('/')">
-          <span class="brand-mark">H</span>
+          <span class="brand-mark" aria-hidden="true">H</span>
           <span class="brand-text">HonorCloudMall</span>
         </div>
-        <div class="header-search">
+        <div class="header-search" role="search">
           <el-input
             v-model="headerKeyword"
             placeholder="搜索商品"
             clearable
             size="default"
             class="header-search-input"
+            aria-label="搜索商品"
             @keyup.enter="headerSearch"
           />
           <el-button type="primary" size="default" @click="headerSearch">搜索</el-button>
         </div>
-        <nav class="nav-links">
+        <nav class="nav-links" role="navigation" aria-label="主导航">
           <router-link
             v-for="item in primaryNav"
             :key="item.path"
@@ -27,7 +28,7 @@
             :class="{ on: navOn(item.path) }"
           >
             {{ item.label }}
-            <em v-if="item.path === '/cart' && cartCount" class="nav-count">{{ cartCount > 99 ? '99+' : cartCount }}</em>
+            <em v-if="item.path === '/cart' && cartCount" class="nav-count" aria-label="购物车数量">{{ cartCount > 99 ? '99+' : cartCount }}</em>
           </router-link>
           <el-dropdown trigger="click" @command="goNav">
             <span class="nav-a nav-drop">活动</span>
@@ -64,16 +65,30 @@
         </div>
       </div>
     </el-header>
-    <el-main class="main">
+    <el-main class="main" role="main" id="main-content">
       <div class="page-wrap">
         <router-view />
       </div>
     </el-main>
-    <el-footer class="footer" height="auto">
+    <el-footer class="footer" height="auto" role="contentinfo">
       <span>HonorCloudMall · 微服务商城课设演示</span>
     </el-footer>
-    <button type="button" class="fab-service" title="客户服务" @click="router.push('/service')">客服</button>
   </el-container>
+  <div class="fab-stack" role="complementary" aria-label="快捷服务">
+    <button type="button" class="fab-a11y" title="无障碍服务" aria-label="打开无障碍工具栏" @click="onToggleA11y">
+      无障碍
+    </button>
+    <button
+      v-if="!isLogin"
+      type="button"
+      class="fab-service"
+      title="客户服务"
+      aria-label="客户服务"
+      @click="router.push('/service')"
+    >
+      客服
+    </button>
+  </div>
 </template>
 
 <script setup>
@@ -81,6 +96,7 @@ import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import http, { clearAuth } from './api'
+import { toggleA11y } from './a11y'
 
 const route = useRoute()
 const router = useRouter()
@@ -145,6 +161,11 @@ function headerSearch() {
     return
   }
   router.push({ path: '/search', query: { q } })
+}
+
+function onToggleA11y() {
+  const on = toggleA11y()
+  ElMessage.success(on ? '无障碍工具栏已开启' : '无障碍工具栏已关闭')
 }
 
 async function refreshBadges() {
@@ -330,22 +351,41 @@ watch(() => route.path, refreshBadges)
   background: transparent;
 }
 
-.fab-service {
+.fab-stack {
   position: fixed;
   right: 20px;
   bottom: 24px;
   z-index: 200;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  align-items: flex-end;
+}
+.fab-a11y,
+.fab-service {
   border: none;
   cursor: pointer;
   padding: 12px 16px;
   border-radius: 999px;
-  background: linear-gradient(135deg, #2563eb, #7c3aed);
   color: #fff;
   font-weight: 700;
   font-size: 14px;
+}
+.fab-a11y {
+  background: linear-gradient(135deg, #0f766e, #059669);
+  box-shadow: 0 8px 28px rgba(5, 150, 105, 0.35);
+}
+.fab-service {
+  background: linear-gradient(135deg, #2563eb, #7c3aed);
   box-shadow: 0 8px 28px rgba(37, 99, 235, 0.35);
 }
+.fab-a11y:hover,
 .fab-service:hover {
   filter: brightness(1.05);
+}
+.fab-a11y:focus-visible,
+.fab-service:focus-visible {
+  outline: 3px solid #fbbf24;
+  outline-offset: 3px;
 }
 </style>
