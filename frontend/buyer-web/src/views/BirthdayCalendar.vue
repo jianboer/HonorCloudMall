@@ -102,11 +102,11 @@
           <el-row v-if="giftBundles.length" :gutter="12">
             <el-col v-for="b in giftBundles" :key="b.code || b.id" :xs="24" :sm="12">
               <div class="bundle-card">
-                <strong>{{ b.title }}</strong>
-                <p>{{ b.reason || b.subtitle }}</p>
+                <strong>{{ bundleTitle(b) }}</strong>
+                <p>{{ b.reason || b.subtitle || '精选组合心意礼' }}</p>
                 <div class="bundle-foot">
                   <span class="price">¥{{ b.bundlePrice }}</span>
-                  <el-button size="small" type="primary" @click="router.push('/innovation')">去场景购</el-button>
+                  <el-button size="small" type="primary" @click="goBundle(b)">去选购</el-button>
                 </div>
               </div>
             </el-col>
@@ -191,6 +191,35 @@ onMounted(async () => {
 
 function relationLabel(code) {
   return relations.value.find((r) => r.code === code)?.label || code
+}
+
+function isGarbledTitle(s) {
+  if (!s || !String(s).trim()) return true
+  const t = String(s).trim()
+  const bad = (t.match(/[?\uFFFD]/g) || []).length
+  return bad >= 3 && bad * 2 >= t.length
+}
+
+function bundleTitle(b) {
+  if (!isGarbledTitle(b?.title)) return b.title
+  const map = {
+    office: '办公效率套装',
+    care: '康养心意礼盒',
+    fruit: '鲜果礼遇组合',
+    digital: '数码陪伴礼盒'
+  }
+  if (b?.code && map[b.code]) return map[b.code]
+  const label = activePerson.value?.relationLabel || relationLabel(activePerson.value?.relationType) || '心意'
+  return `${label}礼物组合`
+}
+
+function goBundle(b) {
+  if (b?.code && !String(b.code).startsWith('gift-')) {
+    router.push('/innovation')
+    return
+  }
+  const kw = (giftExplanation.value.match(/关键词：(.+)$/) || [])[1]
+  router.push({ path: '/search', query: { keyword: (kw || '礼盒').split('、')[0] } })
 }
 
 function resetForm() {

@@ -6,6 +6,7 @@ import com.honorcloudmall.product.domain.Category;
 import com.honorcloudmall.product.domain.HotKeyword;
 import com.honorcloudmall.product.domain.NavEntry;
 import com.honorcloudmall.product.domain.Product;
+import com.honorcloudmall.product.domain.SceneBundle;
 import com.honorcloudmall.product.domain.Shop;
 import com.honorcloudmall.product.domain.Sku;
 import com.honorcloudmall.product.mapper.BrandMapper;
@@ -13,6 +14,7 @@ import com.honorcloudmall.product.mapper.CategoryMapper;
 import com.honorcloudmall.product.mapper.HotKeywordMapper;
 import com.honorcloudmall.product.mapper.NavEntryMapper;
 import com.honorcloudmall.product.mapper.ProductMapper;
+import com.honorcloudmall.product.mapper.SceneBundleMapper;
 import com.honorcloudmall.product.mapper.ShopMapper;
 import com.honorcloudmall.product.mapper.SkuMapper;
 import java.math.BigDecimal;
@@ -31,6 +33,7 @@ public class ProductDataInitializer implements CommandLineRunner {
   private final BrandMapper brandMapper;
   private final NavEntryMapper navEntryMapper;
   private final HotKeywordMapper hotKeywordMapper;
+  private final SceneBundleMapper sceneBundleMapper;
 
   public ProductDataInitializer(
       CategoryMapper categoryMapper,
@@ -39,7 +42,8 @@ public class ProductDataInitializer implements CommandLineRunner {
       ShopMapper shopMapper,
       BrandMapper brandMapper,
       NavEntryMapper navEntryMapper,
-      HotKeywordMapper hotKeywordMapper) {
+      HotKeywordMapper hotKeywordMapper,
+      SceneBundleMapper sceneBundleMapper) {
     this.categoryMapper = categoryMapper;
     this.productMapper = productMapper;
     this.skuMapper = skuMapper;
@@ -47,6 +51,7 @@ public class ProductDataInitializer implements CommandLineRunner {
     this.brandMapper = brandMapper;
     this.navEntryMapper = navEntryMapper;
     this.hotKeywordMapper = hotKeywordMapper;
+    this.sceneBundleMapper = sceneBundleMapper;
   }
 
   @Override
@@ -54,6 +59,42 @@ public class ProductDataInitializer implements CommandLineRunner {
     seedCategories();
     seedMallMeta();
     seedDemoProducts();
+    seedSceneBundles();
+  }
+
+  /** 修复场景套装中文标题乱码，并补齐生日礼物向套装 */
+  private void seedSceneBundles() {
+    ensureSceneBundle("office", "办公效率套装", "手机+平板+键盘", "2599.00");
+    ensureSceneBundle("care", "康养心意礼盒", "保温杯+实用小家电心意组合", "528.00");
+    ensureSceneBundle("fruit", "鲜果礼遇组合", "水果礼盒+榨汁好物", "527.00");
+    ensureSceneBundle("digital", "数码陪伴礼盒", "耳机/平板等数码心意", "999.00");
+  }
+
+  private void ensureSceneBundle(String code, String title, String subtitle, String price) {
+    SceneBundle existing = sceneBundleMapper.selectOne(
+        new LambdaQueryWrapper<SceneBundle>().eq(SceneBundle::getCode, code));
+    if (existing == null) {
+      SceneBundle b = new SceneBundle();
+      b.setCode(code);
+      b.setTitle(title);
+      b.setSubtitle(subtitle);
+      b.setCoverUrl("https://placehold.co/600x300?text=" + code);
+      b.setBundlePrice(new BigDecimal(price));
+      b.setStatus(1);
+      sceneBundleMapper.insert(b);
+      return;
+    }
+    boolean garb = existing.getTitle() == null
+        || existing.getTitle().isBlank()
+        || existing.getTitle().chars().filter(c -> c == '?' || c == '\uFFFD').count() >= 3;
+    if (garb || !title.equals(existing.getTitle())) {
+      existing.setTitle(title);
+      existing.setSubtitle(subtitle);
+      if (existing.getStatus() == null) {
+        existing.setStatus(1);
+      }
+      sceneBundleMapper.updateById(existing);
+    }
   }
 
   private void seedDemoProducts() {
