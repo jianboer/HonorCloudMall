@@ -344,6 +344,12 @@ onMounted(async () => {
     return
   }
   await reloadCart()
+  if (router.currentRoute.value.query.gift === '1') {
+    giftMode.value = true
+    hidePriceOnReceipt.value = true
+    if (!giftMessage.value) giftMessage.value = '生日快乐，愿你每天都有小确幸'
+    ElMessage.success('已为你打开礼盒模式，可填写祝福语后结算')
+  }
 })
 
 watch(goodsAmount, () => {

@@ -1,0 +1,334 @@
+<template>
+  <div v-loading="loading">
+    <PageHeader
+      title="生日日历"
+      subtitle="标记重要人的生日，临近时按身份推荐礼物与组合"
+    />
+
+    <el-row :gutter="20">
+      <el-col :xs="24" :lg="10">
+        <el-card shadow="never">
+          <template #header>添加 / 编辑联系人</template>
+          <el-form label-position="top">
+            <el-form-item label="怎么称呼">
+              <el-input v-model="form.personName" placeholder="如：小美、妈妈" maxlength="32" />
+            </el-form-item>
+            <el-form-item label="身份关系">
+              <el-select v-model="form.relationType" style="width:100%">
+                <el-option
+                  v-for="r in relations"
+                  :key="r.code"
+                  :label="r.label"
+                  :value="r.code"
+                />
+              </el-select>
+            </el-form-item>
+            <el-form-item label="生日">
+              <div class="bday-row">
+                <el-input-number v-model="form.birthdayMonth" :min="1" :max="12" controls-position="right" />
+                <span>月</span>
+                <el-input-number v-model="form.birthdayDay" :min="1" :max="31" controls-position="right" />
+                <span>日</span>
+              </div>
+            </el-form-item>
+            <el-form-item label="出生年（可选）">
+              <el-input-number v-model="form.birthYear" :min="1940" :max="2025" controls-position="right" />
+            </el-form-item>
+            <el-form-item label="提前提醒天数">
+              <el-input-number v-model="form.remindDays" :min="1" :max="30" controls-position="right" />
+            </el-form-item>
+            <el-form-item label="备注">
+              <el-input v-model="form.note" type="textarea" :rows="2" placeholder="口味偏好、忌口等" />
+            </el-form-item>
+            <div class="form-actions">
+              <el-button type="primary" :loading="saving" @click="save">保存到日历</el-button>
+              <el-button v-if="form.id" @click="resetForm">取消编辑</el-button>
+            </div>
+          </el-form>
+        </el-card>
+
+        <el-card shadow="never" style="margin-top:16px">
+          <template #header>全部生日</template>
+          <el-empty v-if="!contacts.length" description="还没有联系人，先添加一位重要的人吧" />
+          <div v-for="c in contacts" :key="c.id" class="contact-row">
+            <div>
+              <strong>{{ c.personName }}</strong>
+              <el-tag size="small" effect="plain" round style="margin-left:8px">{{ relationLabel(c.relationType) }}</el-tag>
+              <p>{{ c.birthdayMonth }}月{{ c.birthdayDay }}日 · 提前 {{ c.remindDays }} 天提醒</p>
+            </div>
+            <div class="contact-actions">
+              <el-button link type="primary" @click="edit(c)">编辑</el-button>
+              <el-button link type="warning" @click="pickGift(c)">选礼物</el-button>
+              <el-button link type="danger" @click="remove(c)">删除</el-button>
+            </div>
+          </div>
+        </el-card>
+      </el-col>
+
+      <el-col :xs="24" :lg="14">
+        <el-card shadow="never">
+          <template #header>
+            <div class="upcoming-head">
+              <span>临近生日（30 天内）</span>
+              <el-button link type="primary" @click="loadUpcoming">刷新</el-button>
+            </div>
+          </template>
+          <el-empty v-if="!upcoming.length" description="近期没有生日，可先添加联系人" />
+          <div v-for="u in upcoming" :key="u.id" class="upcoming-card">
+            <div class="upcoming-top">
+              <div>
+                <strong>{{ u.personName }}</strong>
+                <el-tag size="small" type="danger" effect="light" round style="margin-left:8px">
+                  {{ u.isToday ? '今天生日' : `${u.daysUntil} 天后` }}
+                </el-tag>
+                <el-tag size="small" effect="plain" round style="margin-left:6px">{{ u.relationLabel }}</el-tag>
+              </div>
+              <el-button type="warning" size="small" round @click="loadGifts(u)">按身份荐礼</el-button>
+            </div>
+            <p class="hint">{{ u.birthdayMonth }}月{{ u.birthdayDay }}日 · {{ u.giftHint }}</p>
+            <div class="kw-row">
+              <el-tag v-for="k in u.giftKeywords" :key="k" size="small" round effect="plain">{{ k }}</el-tag>
+            </div>
+          </div>
+        </el-card>
+
+        <el-card v-if="activePerson" shadow="never" style="margin-top:16px" v-loading="giftLoading">
+          <template #header>
+            送给 {{ activePerson.personName }}（{{ activePerson.relationLabel || relationLabel(activePerson.relationType) }}）
+          </template>
+          <p class="hint">{{ giftExplanation }}</p>
+
+          <h4 v-if="giftBundles.length" class="sub-title">礼物组合</h4>
+          <el-row v-if="giftBundles.length" :gutter="12">
+            <el-col v-for="b in giftBundles" :key="b.code || b.id" :xs="24" :sm="12">
+              <div class="bundle-card">
+                <strong>{{ b.title }}</strong>
+                <p>{{ b.reason || b.subtitle }}</p>
+                <div class="bundle-foot">
+                  <span class="price">¥{{ b.bundlePrice }}</span>
+                  <el-button size="small" type="primary" @click="router.push('/innovation')">去场景购</el-button>
+                </div>
+              </div>
+            </el-col>
+          </el-row>
+
+          <h4 class="sub-title">单品推荐</h4>
+          <el-row :gutter="12">
+            <el-col v-for="p in giftProducts" :key="p.productId" :xs="12" :sm="8">
+              <ProductCard
+                :cover-url="p.coverUrl"
+                :name="p.name"
+                :subtitle="p.subtitle"
+                :price="p.minPrice"
+                :sales="p.salesCount"
+                @click="router.push(`/products/${p.productId}`)"
+              />
+            </el-col>
+          </el-row>
+          <el-empty v-if="!giftLoading && !giftProducts.length && !giftBundles.length" description="暂无匹配礼物，试试其他身份" />
+          <el-button
+            v-if="activePerson"
+            style="margin-top:12px"
+            type="danger"
+            plain
+            @click="router.push({ path: '/cart', query: { gift: '1' } })"
+          >
+            去结算并开启礼盒模式
+          </el-button>
+        </el-card>
+      </el-col>
+    </el-row>
+  </div>
+</template>
+
+<script setup>
+import { onMounted, reactive, ref } from 'vue'
+import { useRouter } from 'vue-router'
+import { ElMessage, ElMessageBox } from 'element-plus'
+import http from '../api'
+import PageHeader from '../components/PageHeader.vue'
+import ProductCard from '../components/ProductCard.vue'
+
+const router = useRouter()
+const loading = ref(false)
+const saving = ref(false)
+const giftLoading = ref(false)
+const relations = ref([])
+const contacts = ref([])
+const upcoming = ref([])
+const activePerson = ref(null)
+const giftProducts = ref([])
+const giftBundles = ref([])
+const giftExplanation = ref('')
+
+const form = reactive({
+  id: null,
+  personName: '',
+  relationType: 'MOTHER',
+  birthdayMonth: 1,
+  birthdayDay: 1,
+  birthYear: null,
+  remindDays: 7,
+  note: ''
+})
+
+onMounted(async () => {
+  if (!localStorage.getItem('token')) {
+    router.push('/login')
+    return
+  }
+  loading.value = true
+  try {
+    relations.value = await http.get('/users/birthday-calendar/relations') || []
+    if (relations.value.length && !form.relationType) {
+      form.relationType = relations.value[0].code
+    }
+    await Promise.all([loadContacts(), loadUpcoming()])
+  } finally {
+    loading.value = false
+  }
+})
+
+function relationLabel(code) {
+  return relations.value.find((r) => r.code === code)?.label || code
+}
+
+function resetForm() {
+  form.id = null
+  form.personName = ''
+  form.relationType = relations.value[0]?.code || 'MOTHER'
+  form.birthdayMonth = 1
+  form.birthdayDay = 1
+  form.birthYear = null
+  form.remindDays = 7
+  form.note = ''
+}
+
+function edit(c) {
+  form.id = c.id
+  form.personName = c.personName
+  form.relationType = c.relationType
+  form.birthdayMonth = c.birthdayMonth
+  form.birthdayDay = c.birthdayDay
+  form.birthYear = c.birthYear
+  form.remindDays = c.remindDays
+  form.note = c.note || ''
+}
+
+async function loadContacts() {
+  contacts.value = await http.get('/users/birthday-calendar') || []
+}
+
+async function loadUpcoming() {
+  upcoming.value = await http.get('/users/birthday-calendar/upcoming', { params: { withinDays: 30 } }) || []
+}
+
+async function save() {
+  if (!form.personName.trim()) {
+    ElMessage.warning('请填写称呼')
+    return
+  }
+  saving.value = true
+  try {
+    await http.post('/users/birthday-calendar', { ...form })
+    ElMessage.success('已保存到生日日历')
+    resetForm()
+    await Promise.all([loadContacts(), loadUpcoming()])
+  } catch (e) {
+    ElMessage.error(e.message || '保存失败')
+  } finally {
+    saving.value = false
+  }
+}
+
+async function remove(c) {
+  try {
+    await ElMessageBox.confirm(`确定删除「${c.personName}」吗？`, '删除确认', { type: 'warning' })
+    await http.delete(`/users/birthday-calendar/${c.id}`)
+    ElMessage.success('已删除')
+    if (activePerson.value?.id === c.id) activePerson.value = null
+    await Promise.all([loadContacts(), loadUpcoming()])
+  } catch (e) {
+    if (e !== 'cancel') ElMessage.error(e.message || '删除失败')
+  }
+}
+
+function pickGift(c) {
+  loadGifts({
+    id: c.id,
+    personName: c.personName,
+    relationType: c.relationType,
+    relationLabel: relationLabel(c.relationType)
+  })
+}
+
+async function loadGifts(person) {
+  activePerson.value = person
+  giftLoading.value = true
+  giftProducts.value = []
+  giftBundles.value = []
+  try {
+    const res = await http.get('/search/recommend/gifts', {
+      params: { relation: person.relationType || person.relationLabel, limit: 6 }
+    })
+    giftProducts.value = res?.products || []
+    giftBundles.value = res?.bundles || []
+    giftExplanation.value = res?.explanation || ''
+  } catch (e) {
+    ElMessage.error(e.message || '礼物推荐失败')
+  } finally {
+    giftLoading.value = false
+  }
+}
+</script>
+
+<style scoped>
+.bday-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.form-actions { display: flex; gap: 8px; }
+.contact-row {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--el-border-color-lighter);
+}
+.contact-row p {
+  margin: 4px 0 0;
+  font-size: 13px;
+  color: var(--hc-muted);
+}
+.contact-actions { display: flex; gap: 4px; flex-shrink: 0; }
+.upcoming-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+.upcoming-card {
+  padding: 12px 0;
+  border-bottom: 1px solid var(--el-border-color-lighter);
+}
+.upcoming-top {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  align-items: center;
+  flex-wrap: wrap;
+}
+.hint { margin: 6px 0; font-size: 13px; color: var(--hc-muted); }
+.kw-row { display: flex; flex-wrap: wrap; gap: 6px; }
+.sub-title { margin: 12px 0 8px; font-size: 15px; }
+.bundle-card {
+  padding: 12px;
+  border-radius: 10px;
+  border: 1px solid var(--el-border-color-lighter);
+  margin-bottom: 12px;
+}
+.bundle-card p { margin: 6px 0 10px; font-size: 13px; color: var(--hc-muted); }
+.bundle-foot { display: flex; justify-content: space-between; align-items: center; }
+.price { color: #dc2626; font-weight: 700; }
+</style>

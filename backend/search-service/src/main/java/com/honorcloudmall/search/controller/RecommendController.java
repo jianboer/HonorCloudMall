@@ -3,7 +3,9 @@ package com.honorcloudmall.search.controller;
 import com.honorcloudmall.common.core.constants.ServiceConstants;
 import com.honorcloudmall.common.core.result.ApiResponse;
 import com.honorcloudmall.search.dto.CheckoutRelatedResponse;
+import com.honorcloudmall.search.dto.GiftRecommendResponse;
 import com.honorcloudmall.search.dto.RecommendForYouResponse;
+import com.honorcloudmall.search.service.GiftRecommendService;
 import com.honorcloudmall.search.service.ProfileRecommendService;
 import java.util.Arrays;
 import java.util.List;
@@ -18,9 +20,12 @@ import org.springframework.web.bind.annotation.RestController;
 @RequestMapping("/api/search/recommend")
 public class RecommendController {
   private final ProfileRecommendService profileRecommendService;
+  private final GiftRecommendService giftRecommendService;
 
-  public RecommendController(ProfileRecommendService profileRecommendService) {
+  public RecommendController(
+      ProfileRecommendService profileRecommendService, GiftRecommendService giftRecommendService) {
     this.profileRecommendService = profileRecommendService;
+    this.giftRecommendService = giftRecommendService;
   }
 
   @GetMapping("/for-you")
@@ -42,6 +47,14 @@ public class RecommendController {
         .distinct()
         .toList();
     return ApiResponse.ok(profileRecommendService.recommendForCheckout(ids, limit));
+  }
+
+  /** 按身份关系推荐生日礼物 / 组合 */
+  @GetMapping("/gifts")
+  public ApiResponse<GiftRecommendResponse> gifts(
+      @RequestParam String relation,
+      @RequestParam(defaultValue = "6") int limit) {
+    return ApiResponse.ok(giftRecommendService.recommend(relation, limit));
   }
 
   /** 手动刷新订单共现（演示/运维） */

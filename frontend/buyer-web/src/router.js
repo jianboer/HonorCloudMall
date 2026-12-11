@@ -34,6 +34,7 @@ import InnovationHub from './views/InnovationHub.vue'
 import OrderConsults from './views/OrderConsults.vue'
 import OrderConsultChat from './views/OrderConsultChat.vue'
 import FlashSale from './views/FlashSale.vue'
+import BirthdayCalendar from './views/BirthdayCalendar.vue'
 
 const router = createRouter({
   history: createWebHistory(),
@@ -55,6 +56,7 @@ const router = createRouter({
     { path: '/flash', component: FlashSale },
     { path: '/group-buy', component: GroupBuy },
     { path: '/product-alerts', component: ProductAlerts },
+    { path: '/birthday-calendar', component: BirthdayCalendar },
     { path: '/innovation', component: InnovationHub },
     { path: '/notifications', component: Notifications },
     { path: '/coupons', component: Coupons },

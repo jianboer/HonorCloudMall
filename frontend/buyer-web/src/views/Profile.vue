@@ -84,7 +84,8 @@ const links = [
   { path: '/compare', label: '商品对比', icon: '比' },
   { path: '/service', label: '客户服务', icon: '服' },
   { path: '/notifications', label: '消息', icon: '✉' },
-  { path: '/product-alerts', label: '到货降价', icon: '铃' }
+  { path: '/product-alerts', label: '到货降价', icon: '铃' },
+  { path: '/birthday-calendar', label: '生日日历', icon: '礼' }
 ]
 
 const avatarLetter = computed(() => {

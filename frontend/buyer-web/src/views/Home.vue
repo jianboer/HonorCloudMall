@@ -157,6 +157,29 @@
       </el-col>
     </el-row>
 
+    <el-card v-if="birthdayUpcoming.length" class="bday-strip" shadow="never">
+      <div class="bday-strip__head">
+        <div>
+          <strong>生日提醒</strong>
+          <p>{{ birthdayUpcoming[0].isToday ? '今天' : `${birthdayUpcoming[0].daysUntil} 天后` }}是
+            {{ birthdayUpcoming[0].relationLabel }}「{{ birthdayUpcoming[0].personName }}」的生日</p>
+        </div>
+        <el-button type="warning" round @click="$router.push('/birthday-calendar')">去选礼物</el-button>
+      </div>
+      <div class="bday-strip__tags">
+        <el-tag
+          v-for="u in birthdayUpcoming.slice(0, 3)"
+          :key="u.id"
+          size="small"
+          effect="plain"
+          round
+          @click="$router.push('/birthday-calendar')"
+        >
+          {{ u.personName }} · {{ u.isToday ? '今天' : `${u.daysUntil}天后` }}
+        </el-tag>
+      </div>
+    </el-card>
+
     <div v-if="hesitationItems.length" class="section-head">
       <h2 class="page-title">犹豫清单</h2>
       <p class="page-subtitle">反复浏览还未下单的好物，帮你做决定</p>
@@ -310,6 +333,7 @@ const forYouExplanation = ref('')
 const forYouTags = ref([])
 const forYouRelatedTags = ref([])
 const hesitationItems = ref([])
+const birthdayUpcoming = ref([])
 
 onMounted(async () => {
   await Promise.all([
@@ -326,8 +350,19 @@ onMounted(async () => {
     loadSearchHistory()
     loadFootprints()
     loadHesitation()
+    loadBirthdayUpcoming()
   }
 })
+
+async function loadBirthdayUpcoming() {
+  try {
+    birthdayUpcoming.value = await http.get('/users/birthday-calendar/upcoming', {
+      params: { withinDays: 14 }
+    }) || []
+  } catch {
+    birthdayUpcoming.value = []
+  }
+}
 
 function channelLabel(ch) {
   return ({ SAME: '同类兴趣', RELATED: '关联配套', COOCCUR: '常一起买', HOT: '热销' })[ch] || (ch || '推荐')
@@ -621,6 +656,30 @@ function mapSearchRow(row) {
 
 .mini-grid {
   margin-bottom: 8px;
+}
+.bday-strip {
+  margin-bottom: 16px;
+}
+.bday-strip__head {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  align-items: center;
+  flex-wrap: wrap;
+}
+.bday-strip__head p {
+  margin: 4px 0 0;
+  font-size: 13px;
+  color: var(--hc-muted);
+}
+.bday-strip__tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 10px;
+}
+.bday-strip__tags .el-tag {
+  cursor: pointer;
 }
 .home-why {
   margin: 0 0 10px;
