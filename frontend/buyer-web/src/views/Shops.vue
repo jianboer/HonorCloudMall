@@ -13,9 +13,9 @@
         <el-card shadow="hover" class="shop">
           <div class="shop-body" @click="enter(s.id)">
             <img :src="s.logoUrl || 'https://placehold.co/80'" class="logo" alt="" />
-            <div>
+            <div class="shop-meta">
               <h3>{{ s.name }}</h3>
-              <p>{{ s.intro }}</p>
+              <p class="intro">{{ s.intro || '暂无简介' }}</p>
             </div>
           </div>
           <el-button
@@ -97,6 +97,37 @@ async function toggleFollow(shopId) {
   justify-content: space-between;
 }
 .shop { margin-bottom: 12px; }
-.shop-body { display: flex; gap: 12px; cursor: pointer; }
-.logo { width: 64px; height: 64px; border-radius: 8px; object-fit: cover; }
+.shop-body {
+  display: flex;
+  gap: 12px;
+  cursor: pointer;
+  align-items: flex-start;
+  min-height: 64px;
+}
+.logo {
+  width: 64px;
+  height: 64px;
+  min-width: 64px;
+  min-height: 64px;
+  flex-shrink: 0;
+  border-radius: 8px;
+  object-fit: cover;
+  background: #f1f5f9;
+}
+.shop-meta {
+  min-width: 0;
+  flex: 1;
+}
+.shop-meta h3 {
+  margin: 0 0 4px;
+  font-size: 16px;
+  line-height: 1.3;
+}
+.intro {
+  margin: 0;
+  color: var(--hc-muted);
+  font-size: 13px;
+  line-height: 1.4;
+  min-height: 1.4em;
+}
 </style>

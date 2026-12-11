@@ -73,12 +73,18 @@ async function unfollow(shopId) {
 .logo {
   width: 64px;
   height: 64px;
+  min-width: 64px;
+  min-height: 64px;
+  flex-shrink: 0;
   border-radius: 8px;
   object-fit: cover;
+  background: #f1f5f9;
 }
 .intro {
   color: var(--hc-muted);
   font-size: 13px;
   margin: 4px 0 0;
+  min-height: 1.4em;
+  line-height: 1.4;
 }
 </style>

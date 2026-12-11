@@ -78,7 +78,14 @@
           </el-radio-group>
         </div>
         <div class="buy-row">
-          <el-input-number v-model="qty" :min="1" :max="99" size="large" />
+          <el-input-number
+            v-model="qty"
+            :min="1"
+            :max="qtyMax"
+            size="large"
+            @change="onQtyChange"
+          />
+          <span v-if="pickedStock != null" class="stock-hint">库存 {{ pickedStock }}</span>
           <el-button type="primary" size="large" @click="addCartPicked">加入购物车</el-button>
           <el-button type="warning" size="large" plain @click="openBuy">立即购买</el-button>
         </div>
@@ -113,9 +120,14 @@
     </el-timeline>
 
     <el-dialog v-model="buyVisible" title="确认购买" width="440px" align-center>
-      <el-select v-model="addressId" placeholder="收货地址" style="width:100%">
+      <el-select v-model="addressId" placeholder="收货地址" style="width:100%;margin-bottom:12px">
         <el-option v-for="a in addresses" :key="a.id" :label="`${a.receiverName} ${a.detail}`" :value="a.id" />
       </el-select>
+      <div class="buy-dialog-qty">
+        <span>购买数量</span>
+        <el-input-number v-model="qty" :min="1" :max="qtyMax" @change="onQtyChange" />
+        <span v-if="pickedStock != null" class="stock-hint">库存 {{ pickedStock }}</span>
+      </div>
       <p v-if="!addresses.length" class="hint">暂无地址，请先 <router-link to="/addresses">添加地址</router-link></p>
       <template #footer>
         <el-button @click="buyVisible = false">取消</el-button>
@@ -152,7 +164,7 @@
 </template>
 
 <script setup>
-import { computed, onMounted, reactive, ref } from 'vue'
+import { computed, onMounted, reactive, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import http, { newIdempotentKey } from '../api'
@@ -184,6 +196,46 @@ const inCompare = computed(() => {
   compareTick.value
   return detail.value ? isInCompare(detail.value.id) : false
 })
+
+const pickedStock = computed(() => {
+  if (!pickedSkuId.value) return null
+  const s = stocks.value[pickedSkuId.value]
+  return s == null ? null : Number(s)
+})
+
+const qtyMax = computed(() => {
+  if (pickedStock.value == null) return 99
+  return Math.max(1, Math.min(99, pickedStock.value))
+})
+
+watch(pickedSkuId, () => {
+  if (pickedStock.value != null && qty.value > pickedStock.value) {
+    qty.value = Math.max(1, pickedStock.value)
+  }
+})
+
+function onQtyChange(val) {
+  const n = Number(val)
+  if (pickedStock.value == null) return
+  if (Number.isFinite(n) && n > pickedStock.value) {
+    qty.value = Math.max(1, pickedStock.value)
+    ElMessage.warning(`购买数量不能超过库存（当前库存 ${pickedStock.value}）`)
+  }
+}
+
+function assertStockOk() {
+  if (pickedStock.value == null) return true
+  if (pickedStock.value <= 0) {
+    ElMessage.warning('该规格暂无库存')
+    return false
+  }
+  if (qty.value > pickedStock.value) {
+    ElMessage.warning(`购买数量不能超过库存（当前库存 ${pickedStock.value}）`)
+    qty.value = pickedStock.value
+    return false
+  }
+  return true
+}
 
 onMounted(load)
 
@@ -226,6 +278,7 @@ async function load() {
 async function openBuy() {
   if (!localStorage.getItem('token')) { router.push('/login'); return }
   if (!pickedSkuId.value) { ElMessage.warning('请选择规格'); return }
+  if (!assertStockOk()) return
   addresses.value = await http.get('/users/addresses')
   const def = addresses.value.find((a) => a.isDefault === 1)
   addressId.value = def?.id ?? addresses.value[0]?.id ?? null
@@ -233,29 +286,40 @@ async function openBuy() {
 }
 
 async function buyNow() {
-  const body = { skuId: pickedSkuId.value, quantity: qty.value, addressId: addressId.value }
-  const order = await http.post('/trade/orders/direct', body, { headers: { 'X-Idempotent-Key': newIdempotentKey() } })
-  buyVisible.value = false
-  router.push(`/orders/${order.order.id}`)
+  if (!assertStockOk()) return
+  try {
+    const body = { skuId: pickedSkuId.value, quantity: qty.value, addressId: addressId.value }
+    const order = await http.post('/trade/orders/direct', body, { headers: { 'X-Idempotent-Key': newIdempotentKey() } })
+    buyVisible.value = false
+    router.push(`/orders/${order.order.id}`)
+  } catch (e) {
+    ElMessage.error(e.message || '下单失败，请检查库存后重试')
+  }
 }
 
 function pushOfflineCart(skuId, quantity) {
+  const capped = pickedStock.value != null ? Math.min(quantity, Math.max(1, pickedStock.value)) : quantity
   const raw = JSON.parse(localStorage.getItem('offline_cart') || '[]')
   const existing = raw.find((l) => l.skuId === skuId)
-  if (existing) existing.quantity = Math.min(99, existing.quantity + quantity)
-  else raw.push({ skuId, quantity })
+  if (existing) existing.quantity = Math.min(99, existing.quantity + capped)
+  else raw.push({ skuId, quantity: capped })
   localStorage.setItem('offline_cart', JSON.stringify(raw))
 }
 
 async function addCartPicked() {
   if (!pickedSkuId.value) { ElMessage.warning('请选择规格'); return }
-  if (!localStorage.getItem('token')) {
-    pushOfflineCart(pickedSkuId.value, qty.value)
-    ElMessage.success('已暂存购物车，登录后自动合并')
-    return
+  if (!assertStockOk()) return
+  try {
+    if (!localStorage.getItem('token')) {
+      pushOfflineCart(pickedSkuId.value, qty.value)
+      ElMessage.success('已暂存购物车，登录后自动合并')
+      return
+    }
+    await http.post('/trade/cart', { skuId: pickedSkuId.value, quantity: qty.value })
+    ElMessage.success('已加入购物车')
+  } catch (e) {
+    ElMessage.error(e.message || '加购失败，请检查库存')
   }
-  await http.post('/trade/cart', { skuId: pickedSkuId.value, quantity: qty.value })
-  ElMessage.success('已加入购物车')
 }
 
 async function toggleFavorite() {
@@ -436,6 +500,19 @@ function addCompare() {
   font-size: 11px;
   color: #10b981;
   margin-left: 4px;
+}
+
+.stock-hint {
+  font-size: 13px;
+  color: var(--hc-muted);
+}
+
+.buy-dialog-qty {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin-bottom: 8px;
 }
 
 .buy-row {
