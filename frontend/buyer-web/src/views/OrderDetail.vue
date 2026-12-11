@@ -123,19 +123,24 @@
         剩余窗口约 {{ Math.max(0, Math.floor(specSwapInfo.remainingSeconds / 60)) }} 分
         {{ Math.max(0, specSwapInfo.remainingSeconds % 60) }} 秒（未发货才可换）
       </p>
-      <el-radio-group v-if="specSwapInfo?.canSwap" v-model="pickedSwapSkuId" class="spec-options">
+      <el-radio-group
+        v-if="specSwapInfo?.options?.length"
+        v-model="pickedSwapSkuId"
+        class="spec-options"
+      >
         <el-radio
           v-for="opt in specSwapInfo.options"
           :key="opt.skuId"
           :value="opt.skuId"
-          :disabled="opt.current || !opt.eligible"
+          :disabled="!opt.eligible"
           border
           class="spec-opt"
         >
           {{ opt.skuName }} · ¥{{ opt.price }}
           <el-tag v-if="opt.current" size="small" effect="plain">当前</el-tag>
-          <el-tag v-else-if="!opt.eligible" size="small" type="info" effect="plain">不可换</el-tag>
-          <span class="stock">库存 {{ opt.stock }}</span>
+          <el-tag v-else-if="opt.eligible" size="small" type="success" effect="plain">可换</el-tag>
+          <el-tag v-else size="small" type="info" effect="plain">不可换</el-tag>
+          <span class="stock">{{ opt.hint || `库存 ${opt.stock}` }}</span>
         </el-radio>
       </el-radio-group>
       <template #footer>

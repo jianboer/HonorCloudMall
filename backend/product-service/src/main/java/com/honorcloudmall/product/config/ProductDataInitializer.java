@@ -118,16 +118,20 @@ public class ProductDataInitializer implements CommandLineRunner {
       Product p2 = ensureProduct("保温杯", "316 不锈钢 · 24h 保温", kitchen.getId(), shopId, daily.getId(), "89.00", 5620);
       ensureSku(p2.getId(), "珍珠白 500ml", "89.00");
       ensureSku(p2.getId(), "曜石黑 500ml", "99.00");
+      // 同价颜色：方便规格后悔锁演示免费换
+      ensureSku(p2.getId(), "雾灰 500ml", "89.00");
     }
     if (phone != null && honor != null) {
       Product p3 = ensureProduct("荣耀 Magic 手机", "旗舰影像 · 100W 快充", phone.getId(), shopId, honor.getId(), "3999.00", 890);
       ensureSku(p3.getId(), "12G+256G 冰岛白", "3999.00");
       ensureSku(p3.getId(), "12G+512G 墨玉黑", "4499.00");
+      ensureSku(p3.getId(), "12G+256G 墨玉黑", "3999.00");
     }
     if (phone != null && audio != null) {
       Product p4 = ensureProduct("荣耀 Buds 无线耳机", "主动降噪 · 36h 续航", phone.getId(), shopId, audio.getId(), "499.00", 3210);
       ensureSku(p4.getId(), "陶瓷白", "499.00");
       ensureSku(p4.getId(), "钛空灰", "529.00");
+      ensureSku(p4.getId(), "幻夜黑", "499.00");
     }
     if (home != null && daily != null) {
       Product p5 = ensureProduct("人体工学办公椅", "透气网面 · 腰托可调节", home.getId(), shopId, daily.getId(), "699.00", 430);
@@ -146,12 +150,14 @@ public class ProductDataInitializer implements CommandLineRunner {
     if (kitchen != null && daily != null) {
       Product p8 = ensureProduct("智能电饭煲", "4L 容量 · APP 预约", kitchen.getId(), shopId, daily.getId(), "399.00", 980);
       ensureSku(p8.getId(), "白色", "399.00");
+      ensureSku(p8.getId(), "黑色", "399.00");
       Product p9 = ensureProduct("红富士苹果礼盒", "精选新鲜苹果 · 送礼自用", kitchen.getId(), shopId, daily.getId(), "68.00", 2200);
       ensureSku(p9.getId(), "5 斤装", "68.00");
       ensureSku(p9.getId(), "10 斤装", "118.00");
       Product p10 = ensureProduct("原汁机榨汁机", "慢榨鲜果 · 易清洗", kitchen.getId(), shopId, daily.getId(), "459.00", 860);
       ensureSku(p10.getId(), "白色基础款", "459.00");
       ensureSku(p10.getId(), "银色大口径", "529.00");
+      ensureSku(p10.getId(), "黑色基础款", "459.00");
       Product p11 = ensureProduct("不锈钢水果刀", "锋利耐用 · 厨房果切", kitchen.getId(), shopId, daily.getId(), "29.00", 4100);
       ensureSku(p11.getId(), "标准款", "29.00");
     }

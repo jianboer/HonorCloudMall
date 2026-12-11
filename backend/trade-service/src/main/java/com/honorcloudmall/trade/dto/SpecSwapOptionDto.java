@@ -8,4 +8,5 @@ public record SpecSwapOptionDto(
     BigDecimal price,
     Integer stock,
     boolean current,
-    boolean eligible) {}
+    boolean eligible,
+    String hint) {}

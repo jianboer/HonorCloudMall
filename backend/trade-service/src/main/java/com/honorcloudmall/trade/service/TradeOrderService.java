@@ -1590,14 +1590,19 @@ public class TradeOrderService {
     List<SpecSwapOptionDto> options = List.of();
     if (blockReason == null) {
       options = buildSpecOptions(item);
+      boolean anyEligible = options.stream().anyMatch(SpecSwapOptionDto::eligible);
+      if (!anyEligible) {
+        blockReason = "暂无同价或更低规格可免费换（更高容量/溢价款不支持免费换）";
+      }
     }
     Long remaining = null;
-    if (deadline != null && now.isBefore(deadline)) {
+    if (deadline != null && now.isBefore(deadline) && OrderStatus.PAID.equals(order.getStatus())) {
       remaining = ChronoUnit.SECONDS.between(now, deadline);
     }
+    boolean canSwap = blockReason == null;
     return new SpecSwapInfoDto(
-        blockReason == null,
-        blockReason == null ? "可在短窗口内免费换同款其他规格（未发货）" : blockReason,
+        canSwap,
+        canSwap ? "可在短窗口内免费换同款其他规格（未发货）" : blockReason,
         SPEC_SWAP_WINDOW_MINUTES,
         deadline,
         remaining,
@@ -1667,11 +1672,15 @@ public class TradeOrderService {
   }
 
   private String specSwapBlockReason(Order order, OrderItem item, LocalDateTime now, LocalDateTime deadline) {
-    if (!OrderStatus.PAID.equals(order.getStatus())) {
-      return "仅已支付且未发货订单可换规格";
+    String st = order.getStatus();
+    if (OrderStatus.CREATED.equals(st)) {
+      return "请先完成支付后再换规格";
     }
-    if (order.getShippedAt() != null) {
-      return "订单已发货，无法再换规格";
+    if (OrderStatus.SHIPPED.equals(st) || OrderStatus.COMPLETED.equals(st) || order.getShippedAt() != null) {
+      return "订单已发货/完成，无法再换规格（后悔锁仅限未发货）";
+    }
+    if (!OrderStatus.PAID.equals(st)) {
+      return "当前订单状态不可换规格（需已支付且未发货）";
     }
     List<OrderFulfillment> ffs = fulfillments(order.getId());
     boolean anyShipped = ffs.stream().anyMatch(f -> "SHIPPED".equalsIgnoreCase(f.getStatus()));
@@ -1707,13 +1716,26 @@ public class TradeOrderService {
         stock = 0;
       }
       boolean currentSku = Objects.equals(sku.getId(), item.getSkuId());
-      boolean eligible = !currentSku
-          && sku.getPrice() != null
-          && item.getPrice() != null
-          && sku.getPrice().compareTo(item.getPrice()) <= 0
-          && stock >= item.getQuantity();
+      String hint;
+      boolean eligible;
+      if (currentSku) {
+        eligible = false;
+        hint = "当前规格";
+      } else if (sku.getPrice() == null || item.getPrice() == null) {
+        eligible = false;
+        hint = "价格异常";
+      } else if (sku.getPrice().compareTo(item.getPrice()) > 0) {
+        eligible = false;
+        hint = "更高价，免费换仅支持同价/更低";
+      } else if (stock < item.getQuantity()) {
+        eligible = false;
+        hint = "库存不足";
+      } else {
+        eligible = true;
+        hint = "可免费换";
+      }
       options.add(new SpecSwapOptionDto(
-          sku.getId(), sku.getSkuName(), sku.getPrice(), stock, currentSku, eligible));
+          sku.getId(), sku.getSkuName(), sku.getPrice(), stock, currentSku, eligible, hint));
     }
     return options;
   }
