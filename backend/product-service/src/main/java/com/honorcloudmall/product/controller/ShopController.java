@@ -4,7 +4,9 @@ import com.honorcloudmall.common.core.result.ApiResponse;
 import com.honorcloudmall.common.core.result.PageResult;
 import com.honorcloudmall.product.domain.Product;
 import com.honorcloudmall.product.domain.Shop;
+import com.honorcloudmall.product.dto.ShopHealthDto;
 import com.honorcloudmall.product.service.MallCatalogService;
+import com.honorcloudmall.product.service.ShopHealthService;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -15,9 +17,11 @@ import org.springframework.web.bind.annotation.RestController;
 @RequestMapping("/api/products/shops")
 public class ShopController {
   private final MallCatalogService mallCatalogService;
+  private final ShopHealthService shopHealthService;
 
-  public ShopController(MallCatalogService mallCatalogService) {
+  public ShopController(MallCatalogService mallCatalogService, ShopHealthService shopHealthService) {
     this.mallCatalogService = mallCatalogService;
+    this.shopHealthService = shopHealthService;
   }
 
   @GetMapping
@@ -31,6 +35,11 @@ public class ShopController {
   @GetMapping("/{id}")
   public ApiResponse<Shop> detail(@PathVariable Long id) {
     return ApiResponse.ok(mallCatalogService.getShop(id));
+  }
+
+  @GetMapping("/{id}/health")
+  public ApiResponse<ShopHealthDto> health(@PathVariable Long id) {
+    return ApiResponse.ok(shopHealthService.health(id));
   }
 
   @GetMapping("/{id}/products")

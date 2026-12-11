@@ -19,6 +19,32 @@
           店铺：
           <el-link type="primary" @click="router.push(`/shops/${detail.shopId}`)">进店逛逛</el-link>
         </p>
+        <div v-if="shopHealth" class="shop-health">
+          <div class="shop-health__head">
+            <strong>店铺健康分</strong>
+            <el-tag size="small" :type="shopHealth.overall >= 85 ? 'success' : 'warning'" effect="light" round>
+              综合 {{ shopHealth.overall }}
+            </el-tag>
+          </div>
+          <p class="shop-health__summary">{{ shopHealth.summary }}</p>
+          <div class="radar">
+            <div class="radar-item">
+              <span>口碑</span>
+              <el-progress :percentage="shopHealth.ratingScore" :stroke-width="10" :show-text="false" />
+              <em>{{ shopHealth.ratingScore }}</em>
+            </div>
+            <div class="radar-item">
+              <span>回复</span>
+              <el-progress :percentage="shopHealth.replyScore" :stroke-width="10" status="warning" :show-text="false" />
+              <em>{{ shopHealth.replyScore }}</em>
+            </div>
+            <div class="radar-item">
+              <span>服务</span>
+              <el-progress :percentage="shopHealth.serviceScore" :stroke-width="10" status="success" :show-text="false" />
+              <em>{{ shopHealth.serviceScore }}</em>
+            </div>
+          </div>
+        </div>
         <el-button round @click="toggleFavorite">♥ 收藏商品</el-button>
         <el-button round :type="inCompare ? 'warning' : 'default'" @click="addCompare">⇄ {{ inCompare ? '已在对比' : '加入对比' }}</el-button>
         <el-button round plain type="info" @click="router.push('/group-buy')">拼团特惠</el-button>
@@ -151,6 +177,7 @@ const buyVisible = ref(false)
 const addresses = ref([])
 const addressId = ref(null)
 const alsoLike = ref([])
+const shopHealth = ref(null)
 const compareTick = ref(0)
 
 const inCompare = computed(() => {
@@ -184,7 +211,7 @@ async function load() {
     pickedSkuId.value = detail.value.skus?.[0]?.id ?? null
     reviews.value = await http.get(`/products/${route.params.id}/reviews`)
     await loadStocks(detail.value.skus)
-    await loadAlsoLike()
+    await Promise.all([loadAlsoLike(), loadShopHealth()])
     if (localStorage.getItem('token')) {
       await refreshAlerts()
       http.post('/users/growth/tasks/BROWSE/complete').catch(() => {})
@@ -325,6 +352,17 @@ async function loadAlsoLike() {
   } catch { /* ignore */ }
 }
 
+async function loadShopHealth() {
+  shopHealth.value = null
+  const shopId = detail.value?.shopId
+  if (!shopId) return
+  try {
+    shopHealth.value = await http.get(`/products/shops/${shopId}/health`)
+  } catch {
+    shopHealth.value = null
+  }
+}
+
 function addCompare() {
   const r = toggleCompare(detail.value.id)
   compareTick.value++
@@ -449,6 +487,38 @@ function addCompare() {
 
 .shop-link {
   margin-top: -8px;
+}
+
+.shop-health {
+  margin: 0 0 14px;
+  padding: 12px;
+  border-radius: 10px;
+  background: #f8fafc;
+  border: 1px solid var(--el-border-color-lighter);
+}
+.shop-health__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.shop-health__summary {
+  margin: 6px 0 10px;
+  font-size: 12px;
+  color: var(--hc-muted);
+}
+.radar-item {
+  display: grid;
+  grid-template-columns: 36px 1fr 36px;
+  gap: 8px;
+  align-items: center;
+  margin-bottom: 6px;
+  font-size: 12px;
+}
+.radar-item em {
+  font-style: normal;
+  text-align: right;
+  color: var(--hc-muted);
 }
 
 .also-like {

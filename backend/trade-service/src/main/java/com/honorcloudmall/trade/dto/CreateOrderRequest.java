@@ -10,4 +10,9 @@ public record CreateOrderRequest(
     String invoiceTitle,
     String invoiceTaxNo,
     List<Long> skuIds,
-    Long tradeInQuoteId) {}
+    Long tradeInQuoteId,
+    Boolean giftMode,
+    String giftMessage,
+    Boolean hidePriceOnReceipt,
+    String deliveryPreference,
+    Boolean lateCompensation) {}

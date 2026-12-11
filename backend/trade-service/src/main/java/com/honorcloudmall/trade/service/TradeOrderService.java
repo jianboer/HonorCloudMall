@@ -81,6 +81,7 @@ public class TradeOrderService {
   private static final int POINTS_PER_YUAN = 100;
   private static final int ORDER_EXPIRE_MINUTES = 30;
   private static final BigDecimal FREE_SHIPPING_THRESHOLD = new BigDecimal("99.00");
+  private static final BigDecimal FLEX_DELIVERY_DISCOUNT = new BigDecimal("3.00");
   private static final int MAX_CART_LINE_QTY = 99;
 
   private final CartItemMapper cartItemMapper;
@@ -220,7 +221,7 @@ public class TradeOrderService {
   /** 结算试算（运费/满减/券/积分），与下单逻辑一致但不落库 */
   public OrderPreviewDto previewOrder(Long userId, CreateOrderRequest request) {
     if (request == null) {
-      request = new CreateOrderRequest(null, null, null, null, null, null, null, null);
+      request = emptyCreateRequest();
     }
     List<CartLineDto> details = cartDetails(userId);
     if (request.skuIds() != null && !request.skuIds().isEmpty()) {
@@ -267,6 +268,8 @@ public class TradeOrderService {
     BigDecimal shippingFee = freeShipping
         ? BigDecimal.ZERO
         : SHIPPING_PER_SHOP.multiply(BigDecimal.valueOf(Math.max(shopIds.size(), 1)));
+    BigDecimal flexDiscount = flexDiscountOf(request, shippingFee, freeShipping);
+    shippingFee = shippingFee.subtract(flexDiscount).max(BigDecimal.ZERO);
     int pointsToUse = request.pointsToUse() != null ? Math.max(0, request.pointsToUse()) : 0;
     BigDecimal beforePoints = goodsPay.add(shippingFee);
     BigDecimal maxPointsDiscount = beforePoints.multiply(new BigDecimal("0.5"));
@@ -279,9 +282,12 @@ public class TradeOrderService {
     BigDecimal afterPoints = beforePoints.subtract(pointsDiscount).max(BigDecimal.ZERO);
     BigDecimal tradeInDiscount = tradeInService.consumeForOrder(userId, request.tradeInQuoteId(), afterPoints);
     BigDecimal payAmount = afterPoints.subtract(tradeInDiscount).max(BigDecimal.ZERO);
+    BigDecimal gap = freeShipping
+        ? BigDecimal.ZERO
+        : FREE_SHIPPING_THRESHOLD.subtract(goodsPay).max(BigDecimal.ZERO);
     return new OrderPreviewDto(
         goodsTotal, couponDiscount, fullReductionDiscount, shippingFee, pointsDiscount, tradeInDiscount,
-        payAmount, freeShipping, shopIds.size());
+        payAmount, freeShipping, shopIds.size(), FREE_SHIPPING_THRESHOLD, gap, flexDiscount);
   }
 
   @Transactional
@@ -317,7 +323,7 @@ public class TradeOrderService {
     }
     try {
     if (request == null) {
-      request = new CreateOrderRequest(null, null, null, null, null, null, null, null);
+      request = emptyCreateRequest();
     }
     List<CartLineDto> details = cartDetails(userId);
     if (request.skuIds() != null && !request.skuIds().isEmpty()) {
@@ -376,9 +382,12 @@ public class TradeOrderService {
     }
     discount = discount.add(fullReduction);
     BigDecimal goodsPay = afterCoupon.subtract(fullReduction).max(BigDecimal.ZERO);
-    BigDecimal shippingFee = goodsPay.compareTo(FREE_SHIPPING_THRESHOLD) >= 0
+    boolean freeShipping = goodsPay.compareTo(FREE_SHIPPING_THRESHOLD) >= 0;
+    BigDecimal shippingFee = freeShipping
         ? BigDecimal.ZERO
         : SHIPPING_PER_SHOP.multiply(BigDecimal.valueOf(Math.max(shopIds.size(), 1)));
+    BigDecimal flexDiscount = flexDiscountOf(request, shippingFee, freeShipping);
+    shippingFee = shippingFee.subtract(flexDiscount).max(BigDecimal.ZERO);
     int pointsToUse = request.pointsToUse() != null ? Math.max(0, request.pointsToUse()) : 0;
     BigDecimal beforePoints = goodsPay.add(shippingFee);
     BigDecimal maxPointsDiscount = beforePoints.multiply(new BigDecimal("0.5"));
@@ -396,7 +405,7 @@ public class TradeOrderService {
     order.setOrderNo(SnowflakeIdGenerator.nextOrderNo());
     order.setUserId(userId);
     order.setTotalAmount(total);
-    order.setDiscountAmount(discount.add(pointsDiscount).add(tradeInDiscount));
+    order.setDiscountAmount(discount.add(pointsDiscount).add(tradeInDiscount).add(flexDiscount));
     order.setPayAmount(pay);
     order.setTradeInQuoteId(request.tradeInQuoteId());
     order.setTradeInDeduct(tradeInDiscount);
@@ -408,6 +417,7 @@ public class TradeOrderService {
     order.setExpireAt(LocalDateTime.now().plusMinutes(ORDER_EXPIRE_MINUTES));
     order.setInvoiceTitle(request.invoiceTitle());
     order.setInvoiceTaxNo(request.invoiceTaxNo());
+    applyCheckoutExtras(order, request, flexDiscount);
     applyAddress(order, userId, request.addressId());
     orderMapper.insert(order);
     logStatus(order.getId(), null, OrderStatus.CREATED, "buyer", "创建订单");
@@ -470,8 +480,42 @@ public class TradeOrderService {
     CreateOrderRequest body = new CreateOrderRequest(
         request.couponCode(), request.addressId(), request.remark(), request.pointsToUse(),
         request.invoiceTitle(), request.invoiceTaxNo(), java.util.List.of(request.skuId()),
-        request.tradeInQuoteId());
+        request.tradeInQuoteId(), null, null, null, null, null);
     return createFromCart(userId, body, idempotentKey);
+  }
+
+  private static CreateOrderRequest emptyCreateRequest() {
+    return new CreateOrderRequest(null, null, null, null, null, null, null, null, null, null, null, null, null);
+  }
+
+  private static boolean isFlexDelivery(CreateOrderRequest request) {
+    return request != null
+        && request.deliveryPreference() != null
+        && "FLEX".equalsIgnoreCase(request.deliveryPreference().trim());
+  }
+
+  private static BigDecimal flexDiscountOf(
+      CreateOrderRequest request, BigDecimal shippingFee, boolean freeShipping) {
+    if (freeShipping || shippingFee == null || shippingFee.compareTo(BigDecimal.ZERO) <= 0) {
+      return BigDecimal.ZERO;
+    }
+    if (!isFlexDelivery(request)) {
+      return BigDecimal.ZERO;
+    }
+    return shippingFee.min(FLEX_DELIVERY_DISCOUNT);
+  }
+
+  private static void applyCheckoutExtras(Order order, CreateOrderRequest request, BigDecimal flexDiscount) {
+    boolean gift = request.giftMode() != null && request.giftMode();
+    order.setGiftMode(gift ? 1 : 0);
+    order.setGiftMessage(request.giftMessage());
+    boolean hide = request.hidePriceOnReceipt() != null
+        ? request.hidePriceOnReceipt()
+        : gift;
+    order.setHidePriceOnReceipt(hide ? 1 : 0);
+    order.setDeliveryPreference(isFlexDelivery(request) ? "FLEX" : "NORMAL");
+    order.setLateCompensation(request.lateCompensation() != null && request.lateCompensation() ? 1 : 0);
+    order.setFlexDeliveryDiscount(flexDiscount != null ? flexDiscount : BigDecimal.ZERO);
   }
 
   @Transactional

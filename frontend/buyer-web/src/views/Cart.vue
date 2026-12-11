@@ -59,6 +59,15 @@
         <el-card class="settle-card" shadow="never">
           <template #header>结算信息</template>
           <div class="summary-row"><span>已选商品金额</span><span>¥{{ goodsAmount.toFixed(2) }}</span></div>
+          <el-alert
+            v-if="shipGap > 0"
+            class="ship-gap"
+            type="warning"
+            :closable="false"
+            show-icon
+            :title="`再买 ¥${shipGap.toFixed(2)} 即可包邮`"
+            :description="shipGapHint"
+          />
           <div v-if="preview && Number(preview.couponDiscount) > 0" class="summary-row discount">
             <span>优惠券</span><span>-¥{{ preview.couponDiscount }}</span>
           </div>
@@ -70,6 +79,9 @@
           </div>
           <div v-if="preview && Number(preview.tradeInDiscount) > 0" class="summary-row discount">
             <span>以旧换新</span><span>-¥{{ preview.tradeInDiscount }}</span>
+          </div>
+          <div v-if="preview && Number(preview.flexDeliveryDiscount) > 0" class="summary-row discount">
+            <span>闲时达减免</span><span>-¥{{ preview.flexDeliveryDiscount }}</span>
           </div>
           <el-select v-model="tradeInQuoteId" placeholder="以旧换新估价（可选）" clearable style="width:100%;margin-bottom:10px" @change="scheduleOrderPreview">
             <el-option v-for="q in tradeInQuotes" :key="q.id" :label="`${q.deviceModel} · ¥${q.quoteAmount}`" :value="q.id" />
@@ -113,6 +125,37 @@
           </el-select>
           <el-input v-model="couponManual" placeholder="或输入券码" style="margin-bottom:10px" @blur="syncManualCoupon" />
           <el-input v-model="remark" placeholder="订单备注（选填）" style="margin-bottom:10px" />
+
+          <div class="settle-block">
+            <el-switch v-model="giftMode" active-text="礼盒模式" @change="onGiftToggle" />
+            <el-switch
+              v-if="giftMode"
+              v-model="hidePriceOnReceipt"
+              active-text="签收单隐藏价格"
+              style="margin-left:8px"
+            />
+          </div>
+          <el-input
+            v-if="giftMode"
+            v-model="giftMessage"
+            type="textarea"
+            :rows="2"
+            maxlength="120"
+            show-word-limit
+            placeholder="祝福语（将打印在礼品卡上）"
+            style="margin-bottom:10px"
+          />
+
+          <div class="settle-block">
+            <el-radio-group v-model="deliveryPreference" size="small" @change="scheduleOrderPreview">
+              <el-radio-button value="NORMAL">标准配送</el-radio-button>
+              <el-radio-button value="FLEX">闲时达 · 减运费</el-radio-button>
+            </el-radio-group>
+          </div>
+          <div class="settle-block">
+            <el-checkbox v-model="lateCompensation">开通慢必赔（超时赔 50 积分）</el-checkbox>
+          </div>
+
           <div class="points-row">
             <span>使用积分</span>
             <el-input-number v-model="pointsToUse" :min="0" :step="100" controls-position="right" size="small" />
@@ -150,6 +193,11 @@
         </div>
       </template>
       <p v-if="relatedExplanation" class="related-tip">{{ relatedExplanation }}</p>
+      <div v-if="relatedSeedTags.length || relatedTags.length" class="why-bar">
+        <span class="why-label">为什么推荐</span>
+        <el-tag v-for="t in relatedSeedTags" :key="'s'+t" size="small" effect="plain" round>看过/结算：{{ t }}</el-tag>
+        <el-tag v-for="t in relatedTags" :key="'r'+t" size="small" type="warning" effect="light" round>关联：{{ t }}</el-tag>
+      </div>
       <el-checkbox-group v-model="pickedRelatedSkuIds" class="related-list">
         <div v-for="item in relatedItems" :key="item.skuId" class="related-item">
           <el-checkbox :label="item.skuId" class="related-check">
@@ -160,7 +208,10 @@
                 alt=""
               />
               <div class="related-meta">
-                <div class="related-name">{{ item.name }}</div>
+                <div class="related-name">
+                  {{ item.name }}
+                  <el-tag size="small" type="info" effect="plain" round>{{ channelLabel(item.channel) }}</el-tag>
+                </div>
                 <div class="related-reason">{{ item.reason }}</div>
                 <div class="related-price">
                   ¥{{ item.price }}
@@ -208,9 +259,16 @@ const tradeInQuoteId = ref(null)
 const tradeInQuotes = ref([])
 const relatedItems = ref([])
 const relatedExplanation = ref('')
+const relatedSeedTags = ref([])
+const relatedTags = ref([])
 const relatedLoading = ref(false)
 const pickedRelatedSkuIds = ref([])
 const addingRelated = ref(false)
+const giftMode = ref(false)
+const hidePriceOnReceipt = ref(true)
+const giftMessage = ref('愿你每天都有小确幸')
+const deliveryPreference = ref('NORMAL')
+const lateCompensation = ref(false)
 let relatedTimer = null
 
 const FREE_SHIP = 99
@@ -237,6 +295,19 @@ const shippingHint = computed(() => {
   }
   return goodsAmount.value >= FREE_SHIP ? '满99包邮 · 试算中' : '未满99 · 试算中'
 })
+const shipGap = computed(() => {
+  if (preview.value?.freeShipping) return 0
+  if (preview.value?.freeShippingGap != null) return Number(preview.value.freeShippingGap)
+  return Math.max(0, FREE_SHIP - goodsAmount.value)
+})
+const shipGapHint = computed(() => {
+  const cheap = relatedItems.value
+    .filter((it) => Number(it.price) > 0 && Number(it.price) <= Math.max(shipGap.value, 1) + 20)
+    .slice(0, 2)
+    .map((it) => it.name)
+  if (cheap.length) return `可一键加购：${cheap.join('、')}`
+  return '可在下方「强相关推荐」加购低价配套凑单'
+})
 const estimatedPay = computed(() => {
   if (preview.value?.payAmount != null) {
     return Number(preview.value.payAmount)
@@ -247,6 +318,25 @@ const estimatedPay = computed(() => {
 const usableCoupons = computed(() =>
   myCoupons.value.filter((c) => c.claimStatus !== 'USED')
 )
+
+function channelLabel(ch) {
+  return ({ SAME: '同类兴趣', RELATED: '关联配套', COOCCUR: '常一起买', HOT: '热销' })[ch] || (ch || '推荐')
+}
+
+function onGiftToggle(on) {
+  if (on && !giftMessage.value) giftMessage.value = '愿你每天都有小确幸'
+  if (on) hidePriceOnReceipt.value = true
+}
+
+function checkoutExtras() {
+  return {
+    giftMode: giftMode.value,
+    giftMessage: giftMode.value ? (giftMessage.value || null) : null,
+    hidePriceOnReceipt: giftMode.value ? hidePriceOnReceipt.value : false,
+    deliveryPreference: deliveryPreference.value,
+    lateCompensation: lateCompensation.value
+  }
+}
 
 onMounted(async () => {
   if (!localStorage.getItem('token')) {
@@ -262,7 +352,14 @@ watch(goodsAmount, () => {
 })
 
 watch(
-  () => [selectedRows.value.length, coupon.value, pointsToUse.value, addressId.value, tradeInQuoteId.value],
+  () => [
+    selectedRows.value.length,
+    coupon.value,
+    pointsToUse.value,
+    addressId.value,
+    tradeInQuoteId.value,
+    deliveryPreference.value
+  ],
   () => scheduleOrderPreview(),
   { deep: true }
 )
@@ -369,7 +466,8 @@ async function fetchOrderPreview() {
       addressId: addressId.value || null,
       pointsToUse: pointsToUse.value || null,
       skuIds,
-      tradeInQuoteId: tradeInQuoteId.value || null
+      tradeInQuoteId: tradeInQuoteId.value || null,
+      ...checkoutExtras()
     })
   } catch {
     preview.value = null
@@ -420,7 +518,8 @@ async function checkout() {
       invoiceTitle: invoiceTitle.value || null,
       invoiceTaxNo: invoiceTaxNo.value || null,
       skuIds,
-      tradeInQuoteId: tradeInQuoteId.value || null
+      tradeInQuoteId: tradeInQuoteId.value || null,
+      ...checkoutExtras()
     }
     const idem = newIdempotentKey()
     const order = await http.post('/trade/orders', body, { headers: { 'X-Idempotent-Key': idem } })
@@ -452,10 +551,14 @@ async function loadCheckoutRelated() {
     const inCart = new Set(rows.value.map((r) => r.skuId))
     relatedItems.value = (res?.items || []).filter((it) => it.skuId && !inCart.has(it.skuId))
     relatedExplanation.value = res?.explanation || ''
+    relatedSeedTags.value = res?.seedTags || []
+    relatedTags.value = res?.relatedTags || []
     pickedRelatedSkuIds.value = relatedItems.value.map((it) => it.skuId)
   } catch {
     relatedItems.value = []
     relatedExplanation.value = ''
+    relatedSeedTags.value = []
+    relatedTags.value = []
     pickedRelatedSkuIds.value = []
   } finally {
     relatedLoading.value = false
@@ -548,6 +651,24 @@ async function oneClickAddRelated() {
   font-size: 12px;
   color: var(--hc-muted);
   margin: -4px 0 8px;
+}
+.ship-gap {
+  margin-bottom: 10px;
+}
+.settle-block {
+  margin-bottom: 10px;
+}
+.why-bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: center;
+  margin-bottom: 12px;
+}
+.why-label {
+  font-size: 12px;
+  color: var(--hc-muted);
+  margin-right: 4px;
 }
 .related-card {
   margin-top: 16px;

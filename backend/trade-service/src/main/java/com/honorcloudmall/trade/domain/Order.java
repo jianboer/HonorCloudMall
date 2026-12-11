@@ -34,6 +34,12 @@ public class Order {
   private String invoiceTaxNo;
   private Long tradeInQuoteId;
   private BigDecimal tradeInDeduct;
+  private Integer giftMode;
+  private String giftMessage;
+  private Integer hidePriceOnReceipt;
+  private String deliveryPreference;
+  private Integer lateCompensation;
+  private BigDecimal flexDeliveryDiscount;
 
   public Long getId() { return id; }
   public void setId(Long id) { this.id = id; }
@@ -85,4 +91,16 @@ public class Order {
   public void setTradeInQuoteId(Long tradeInQuoteId) { this.tradeInQuoteId = tradeInQuoteId; }
   public BigDecimal getTradeInDeduct() { return tradeInDeduct; }
   public void setTradeInDeduct(BigDecimal tradeInDeduct) { this.tradeInDeduct = tradeInDeduct; }
+  public Integer getGiftMode() { return giftMode; }
+  public void setGiftMode(Integer giftMode) { this.giftMode = giftMode; }
+  public String getGiftMessage() { return giftMessage; }
+  public void setGiftMessage(String giftMessage) { this.giftMessage = giftMessage; }
+  public Integer getHidePriceOnReceipt() { return hidePriceOnReceipt; }
+  public void setHidePriceOnReceipt(Integer hidePriceOnReceipt) { this.hidePriceOnReceipt = hidePriceOnReceipt; }
+  public String getDeliveryPreference() { return deliveryPreference; }
+  public void setDeliveryPreference(String deliveryPreference) { this.deliveryPreference = deliveryPreference; }
+  public Integer getLateCompensation() { return lateCompensation; }
+  public void setLateCompensation(Integer lateCompensation) { this.lateCompensation = lateCompensation; }
+  public BigDecimal getFlexDeliveryDiscount() { return flexDeliveryDiscount; }
+  public void setFlexDeliveryDiscount(BigDecimal flexDeliveryDiscount) { this.flexDeliveryDiscount = flexDeliveryDiscount; }
 }

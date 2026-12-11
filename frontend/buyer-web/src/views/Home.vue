@@ -157,20 +157,58 @@
       </el-col>
     </el-row>
 
+    <div v-if="hesitationItems.length" class="section-head">
+      <h2 class="page-title">犹豫清单</h2>
+      <p class="page-subtitle">反复浏览还未下单的好物，帮你做决定</p>
+      <el-button link type="primary" @click="$router.push('/footprints')">查看足迹 →</el-button>
+    </div>
+    <el-row v-if="hesitationItems.length" :gutter="16" class="mini-grid">
+      <el-col v-for="p in hesitationItems" :key="'hz' + p.id" :xs="12" :sm="8" :md="6">
+        <div class="hesitation-card" @click="$router.push(`/products/${p.id}`)">
+          <ProductCard
+            :cover-url="p.coverUrl"
+            :name="p.name"
+            :subtitle="p.decisionHint || p.subtitle"
+            :price="p.minPrice"
+            :sales="p.salesCount"
+          />
+          <div class="hesitation-actions" @click.stop>
+            <el-tag size="small" type="warning" effect="light" round>看过 {{ p.viewCount }} 次</el-tag>
+            <el-button size="small" round @click="$router.push('/compare')">去对比</el-button>
+            <el-button size="small" type="primary" round @click="$router.push(`/products/${p.id}`)">继续看</el-button>
+          </div>
+        </div>
+      </el-col>
+    </el-row>
+
     <div v-if="forYouItems.length" class="section-head">
       <h2 class="page-title">猜你喜欢</h2>
       <p class="page-subtitle">{{ forYouExplanation || '基于浏览与购买兴趣的关联推荐' }}</p>
     </div>
+    <div v-if="forYouTags.length || forYouRelatedTags.length" class="why-bar home-why">
+      <span class="why-label">为什么推荐我</span>
+      <el-tag v-for="t in forYouTags" :key="'pt'+t" size="small" effect="plain" round>兴趣：{{ t }}</el-tag>
+      <el-tag v-for="t in forYouRelatedTags" :key="'rt'+t" size="small" type="warning" effect="light" round>关联：{{ t }}</el-tag>
+    </div>
     <el-row v-if="forYouItems.length" :gutter="16" class="mini-grid">
       <el-col v-for="p in forYouItems" :key="'fy' + p.productId" :xs="12" :sm="8" :md="6">
-        <ProductCard
-          :cover-url="p.coverUrl"
-          :name="p.name"
-          :subtitle="p.reason || p.subtitle"
-          :price="p.minPrice"
-          :sales="p.salesCount"
-          @click="$router.push(`/products/${p.productId}`)"
-        />
+        <div class="for-you-card">
+          <ProductCard
+            :cover-url="p.coverUrl"
+            :name="p.name"
+            :subtitle="p.reason || p.subtitle"
+            :price="p.minPrice"
+            :sales="p.salesCount"
+            @click="$router.push(`/products/${p.productId}`)"
+          />
+          <el-popover placement="top" :width="220" trigger="hover">
+            <template #reference>
+              <el-tag class="why-chip" size="small" effect="plain" round>{{ channelLabel(p.channel) }}</el-tag>
+            </template>
+            <p class="why-pop">{{ p.reason || '基于你的兴趣与关联扩展推荐' }}</p>
+            <p class="why-pop muted">匹配分 {{ Number(p.score || 0).toFixed(1) }}</p>
+          </el-popover>
+        </div>
       </el-col>
     </el-row>
 
@@ -269,6 +307,9 @@ const footprintProducts = ref([])
 const preferenceAreas = ref([])
 const forYouItems = ref([])
 const forYouExplanation = ref('')
+const forYouTags = ref([])
+const forYouRelatedTags = ref([])
+const hesitationItems = ref([])
 
 onMounted(async () => {
   await Promise.all([
@@ -284,17 +325,34 @@ onMounted(async () => {
   if (localStorage.getItem('token')) {
     loadSearchHistory()
     loadFootprints()
+    loadHesitation()
   }
 })
+
+function channelLabel(ch) {
+  return ({ SAME: '同类兴趣', RELATED: '关联配套', COOCCUR: '常一起买', HOT: '热销' })[ch] || (ch || '推荐')
+}
 
 async function loadForYou() {
   try {
     const res = await http.get('/search/recommend/for-you', { params: { limit: 8 } })
     forYouItems.value = res?.items || []
     forYouExplanation.value = res?.explanation || ''
+    forYouTags.value = res?.profileTags || []
+    forYouRelatedTags.value = res?.relatedTags || []
   } catch {
     forYouItems.value = []
     forYouExplanation.value = ''
+    forYouTags.value = []
+    forYouRelatedTags.value = []
+  }
+}
+
+async function loadHesitation() {
+  try {
+    hesitationItems.value = await http.get('/products/footprints/hesitation', { params: { limit: 4 } }) || []
+  } catch {
+    hesitationItems.value = []
   }
 }
 
@@ -563,6 +621,43 @@ function mapSearchRow(row) {
 
 .mini-grid {
   margin-bottom: 8px;
+}
+.home-why {
+  margin: 0 0 10px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: center;
+}
+.why-label {
+  font-size: 12px;
+  color: var(--hc-muted);
+}
+.hesitation-card {
+  margin-bottom: 8px;
+}
+.hesitation-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 8px;
+  align-items: center;
+}
+.for-you-card {
+  position: relative;
+}
+.why-chip {
+  margin-top: 6px;
+  cursor: help;
+}
+.why-pop {
+  margin: 0 0 4px;
+  font-size: 13px;
+  line-height: 1.4;
+}
+.why-pop.muted {
+  color: var(--hc-muted);
+  font-size: 12px;
 }
 
 .home-hero {

@@ -11,4 +11,7 @@ public record OrderPreviewDto(
     BigDecimal tradeInDiscount,
     BigDecimal payAmount,
     boolean freeShipping,
-    int shopCount) {}
+    int shopCount,
+    BigDecimal freeShippingThreshold,
+    BigDecimal freeShippingGap,
+    BigDecimal flexDeliveryDiscount) {}

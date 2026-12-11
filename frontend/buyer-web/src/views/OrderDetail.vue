@@ -4,19 +4,29 @@
       <div class="head">
         <h3>订单 {{ detail.order.orderNo }}</h3>
         <el-tag>{{ detail.order.status }}</el-tag>
+        <el-tag v-if="detail.order.giftMode === 1" type="danger" effect="plain" round>礼盒</el-tag>
+        <el-tag v-if="detail.order.deliveryPreference === 'FLEX'" type="success" effect="plain" round>闲时达</el-tag>
+        <el-tag v-if="detail.order.lateCompensation === 1" type="warning" effect="plain" round>慢必赔</el-tag>
       </div>
-      <p>实付 ¥{{ detail.order.payAmount }} · 运费 ¥{{ detail.order.shippingFee }} · 积分抵扣 {{ detail.order.pointsUsed }}</p>
+      <p>
+        实付
+        <template v-if="hidePrices">礼品单 · 价格已隐藏</template>
+        <template v-else>¥{{ detail.order.payAmount }} · 运费 ¥{{ detail.order.shippingFee }} · 积分抵扣 {{ detail.order.pointsUsed }}</template>
+      </p>
+      <p v-if="Number(detail.order.flexDeliveryDiscount) > 0" class="flex-tip">闲时达已减免运费 ¥{{ detail.order.flexDeliveryDiscount }}</p>
+      <p v-if="detail.order.lateCompensation === 1" class="flex-tip">已开通慢必赔：超时未发/延误可赔 50 积分（演示规则）</p>
       <p v-if="detail.order.status === 'CREATED' && detail.order.expireAt" class="pay-deadline">
         请在 <strong>{{ payCountdown }}</strong> 内完成支付，超时订单将自动取消
       </p>
       <p v-if="detail.order.receiverAddress">收货：{{ detail.order.receiverName }} {{ detail.order.receiverPhone }} {{ detail.order.receiverAddress }}</p>
+      <p v-if="detail.order.giftMode === 1 && detail.order.giftMessage" class="gift-msg">礼品卡：「{{ detail.order.giftMessage }}」</p>
       <p v-if="detail.order.invoiceTitle">发票：{{ detail.order.invoiceTitle }} {{ detail.order.invoiceTaxNo }}</p>
       <p v-if="detail.order.trackingNo">物流：{{ detail.order.shippingCompany }} {{ detail.order.trackingNo }}</p>
       <el-table :data="detail.items" style="margin-top:12px">
         <el-table-column prop="productName" label="商品" />
         <el-table-column prop="skuName" label="规格" />
         <el-table-column prop="quantity" label="数量" width="80" />
-        <el-table-column prop="price" label="单价" width="90" />
+        <el-table-column v-if="!hidePrices" prop="price" label="单价" width="90" />
         <el-table-column v-if="detail.order.status === 'COMPLETED'" label="评价" width="90">
           <template #default="{ row }">
             <el-button v-if="row.skuId" link type="primary" size="small" @click="goProductReview(row.skuId)">去评价</el-button>
@@ -31,6 +41,21 @@
         style="margin-top:12px"
         title="交易完成，欢迎对商品进行评价，帮助其他买家选购。"
       />
+
+      <el-card v-if="showChecklist" class="checklist" shadow="never">
+        <template #header>
+          <div class="checklist-head">
+            <strong>开箱 / 首次使用清单</strong>
+            <span>{{ checklistDone }}/{{ checklist.length }}</span>
+          </div>
+        </template>
+        <el-checkbox-group v-model="checklistChecked">
+          <div v-for="t in checklist" :key="t.id" class="check-row">
+            <el-checkbox :label="t.id">{{ t.text }}</el-checkbox>
+          </div>
+        </el-checkbox-group>
+      </el-card>
+
       <div class="actions">
         <template v-if="detail.order.status === 'CREATED'">
           <el-radio-group v-model="payChannel">
@@ -47,6 +72,7 @@
         <el-button v-if="canAftersale" @click="openAftersale">申请售后</el-button>
         <el-button v-if="canInvoice" @click="showInvoice = true">补开发票</el-button>
         <el-button v-if="canBuyAgain" @click="buyAgain">再次购买</el-button>
+        <el-button v-if="upsellItems.length" type="danger" plain @click="upsellOpen = true">换购好物</el-button>
       </div>
       <el-divider />
       <h4>状态流水</h4>
@@ -67,15 +93,37 @@
       </template>
     </el-dialog>
     <AftersaleApplyDialog ref="aftersaleDialog" />
+
+    <el-drawer v-model="upsellOpen" title="支付成功 · 超值换购" size="420px">
+      <p class="upsell-tip">{{ upsellExplanation || '再加一点钱，把强相关配套带回家' }}</p>
+      <div v-for="item in upsellItems" :key="item.skuId" class="upsell-item">
+        <img :src="item.coverUrl || 'https://placehold.co/64x64?text=P'" alt="" />
+        <div class="upsell-meta">
+          <strong>{{ item.name }}</strong>
+          <p>{{ item.reason }}</p>
+          <div class="upsell-price">
+            <span>+¥{{ item.price }}</span>
+            <el-tag size="small" effect="plain" round>{{ channelLabel(item.channel) }}</el-tag>
+          </div>
+        </div>
+        <el-button type="warning" size="small" :loading="upsellingSku === item.skuId" @click="addUpsell(item)">
+          换购加购
+        </el-button>
+      </div>
+      <el-button v-if="upsellItems.length" type="primary" style="width:100%;margin-top:12px" @click="addAllUpsell">
+        全部加购并去购物车
+      </el-button>
+    </el-drawer>
   </el-card>
 </template>
 
 <script setup>
-import { computed, onMounted, onUnmounted, reactive, ref } from 'vue'
+import { computed, onMounted, onUnmounted, reactive, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import http, { newIdempotentKey } from '../api'
 import { formatCountdown, isExpired } from '../utils/orderCountdown'
+import { buildUnboxingChecklist } from '../utils/unboxingChecklist'
 import AftersaleApplyDialog from '../components/AftersaleApplyDialog.vue'
 
 const route = useRoute()
@@ -89,6 +137,12 @@ const showInvoice = ref(false)
 const invoiceForm = reactive({ title: '', taxNo: '' })
 const aftersaleDialog = ref(null)
 const payCountdown = ref('')
+const checklist = ref([])
+const checklistChecked = ref([])
+const upsellOpen = ref(false)
+const upsellItems = ref([])
+const upsellExplanation = ref('')
+const upsellingSku = ref(null)
 let countdownTimer = null
 
 const canInvoice = computed(() => {
@@ -111,6 +165,15 @@ const showConsult = computed(() => {
   return s && s !== 'CREATED'
 })
 
+const hidePrices = computed(() => detail.value?.order?.hidePriceOnReceipt === 1)
+
+const showChecklist = computed(() => {
+  const s = detail.value?.order?.status
+  return s && ['PAID', 'SHIPPED', 'COMPLETED'].includes(s) && checklist.value.length
+})
+
+const checklistDone = computed(() => checklistChecked.value.length)
+
 onMounted(async () => {
   if (!localStorage.getItem('token')) { router.push('/login'); return }
   await reload()
@@ -119,6 +182,16 @@ onMounted(async () => {
 onUnmounted(() => {
   if (countdownTimer) clearInterval(countdownTimer)
 })
+
+watch(checklistChecked, (val) => {
+  const orderId = route.params.id
+  if (!orderId) return
+  localStorage.setItem(`order_checklist_${orderId}`, JSON.stringify(val || []))
+})
+
+function channelLabel(ch) {
+  return ({ SAME: '同类兴趣', RELATED: '关联配套', COOCCUR: '常一起买', HOT: '热销' })[ch] || (ch || '推荐')
+}
 
 function tickCountdown() {
   const exp = detail.value?.order?.expireAt
@@ -130,6 +203,17 @@ function tickCountdown() {
   }
 }
 
+function hydrateChecklist() {
+  const items = detail.value?.items || []
+  checklist.value = buildUnboxingChecklist(items)
+  const saved = localStorage.getItem(`order_checklist_${route.params.id}`)
+  try {
+    checklistChecked.value = saved ? JSON.parse(saved) : []
+  } catch {
+    checklistChecked.value = []
+  }
+}
+
 async function reload() {
   loading.value = true
   try {
@@ -138,6 +222,7 @@ async function reload() {
     logs.value = await http.get(`/trade/orders/${id}/logs`)
     invoiceForm.title = detail.value.order.invoiceTitle || ''
     invoiceForm.taxNo = detail.value.order.invoiceTaxNo || ''
+    hydrateChecklist()
     tickCountdown()
   } finally { loading.value = false }
 }
@@ -156,6 +241,23 @@ async function buyAgain() {
   }
 }
 
+async function loadUpsell() {
+  const skuIds = (detail.value?.items || []).map((i) => i.skuId).filter(Boolean)
+  if (!skuIds.length) {
+    upsellItems.value = []
+    return
+  }
+  try {
+    const res = await http.get('/search/recommend/checkout-related', {
+      params: { skuIds: skuIds.join(','), limit: 4 }
+    })
+    upsellItems.value = res?.items || []
+    upsellExplanation.value = res?.explanation || ''
+  } catch {
+    upsellItems.value = []
+  }
+}
+
 async function pay() {
   if (paying.value) return
   paying.value = true
@@ -170,10 +272,37 @@ async function pay() {
     )
     ElMessage.success('支付成功')
     await reload()
+    await loadUpsell()
+    if (upsellItems.value.length) upsellOpen.value = true
   } catch (e) {
     ElMessage.error(e.message || '支付失败，请检查余额或稍后重试')
   } finally {
     paying.value = false
+  }
+}
+
+async function addUpsell(item) {
+  upsellingSku.value = item.skuId
+  try {
+    await http.post('/trade/cart', { skuId: item.skuId, quantity: 1 })
+    ElMessage.success(`已换购加购：${item.name}`)
+  } catch (e) {
+    ElMessage.error(e.message || '加购失败')
+  } finally {
+    upsellingSku.value = null
+  }
+}
+
+async function addAllUpsell() {
+  try {
+    for (const item of upsellItems.value) {
+      await http.post('/trade/cart', { skuId: item.skuId, quantity: 1 })
+    }
+    ElMessage.success('已全部加购')
+    upsellOpen.value = false
+    router.push('/cart')
+  } catch (e) {
+    ElMessage.error(e.message || '加购失败')
   }
 }
 
@@ -243,7 +372,46 @@ async function applyInvoice() {
 </script>
 
 <style scoped>
-.head { display: flex; align-items: center; gap: 12px; }
+.head { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
 .pay-deadline { color: #dc2626; font-size: 14px; }
 .actions { margin-top: 16px; display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.flex-tip { font-size: 13px; color: var(--hc-muted); margin: 4px 0; }
+.gift-msg {
+  padding: 10px 12px;
+  background: #fff7ed;
+  border-radius: 8px;
+  color: #9a3412;
+}
+.checklist { margin-top: 16px; }
+.checklist-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+.check-row { margin-bottom: 6px; }
+.upsell-tip { color: var(--hc-muted); font-size: 13px; margin: 0 0 12px; }
+.upsell-item {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  margin-bottom: 12px;
+  padding-bottom: 12px;
+  border-bottom: 1px solid var(--el-border-color-lighter);
+}
+.upsell-item img {
+  width: 56px;
+  height: 56px;
+  object-fit: cover;
+  border-radius: 8px;
+  background: #f3f4f6;
+}
+.upsell-meta { flex: 1; min-width: 0; }
+.upsell-meta p { margin: 2px 0 4px; font-size: 12px; color: var(--hc-muted); }
+.upsell-price {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  color: #dc2626;
+  font-weight: 700;
+}
 </style>
