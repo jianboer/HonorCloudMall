@@ -11,12 +11,15 @@ import com.honorcloudmall.search.domain.InterestTagRelation;
 import com.honorcloudmall.search.domain.ProductCooccurrence;
 import com.honorcloudmall.search.domain.SearchProductIndex;
 import com.honorcloudmall.search.domain.UserInterestTag;
+import com.honorcloudmall.search.dto.CheckoutRelatedItemDto;
+import com.honorcloudmall.search.dto.CheckoutRelatedResponse;
 import com.honorcloudmall.search.dto.RecommendForYouResponse;
 import com.honorcloudmall.search.dto.RecommendItemDto;
 import com.honorcloudmall.search.mapper.InterestTagRelationMapper;
 import com.honorcloudmall.search.mapper.ProductCooccurrenceMapper;
 import com.honorcloudmall.search.mapper.SearchProductIndexMapper;
 import com.honorcloudmall.search.mapper.UserInterestTagMapper;
+import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -136,6 +139,138 @@ public class ProfileRecommendService {
     String relatedHint = relatedTags.isEmpty() ? "同类好物" : String.join("、", relatedTags.stream().limit(3).toList());
     String explanation = "根据你最近对「" + top + "」等兴趣，混排了本类与关联商品（如 " + relatedHint + "）。";
     return new RecommendForYouResponse(profileTags, relatedTags, explanation, ranked);
+  }
+
+  /**
+   * 结算页强相关推荐：基于购物车已选 SKU，只召回关联标签/共现配套，并附带默认可加购 skuId。
+   */
+  public CheckoutRelatedResponse recommendForCheckout(List<Long> cartSkuIds, int limit) {
+    int size = Math.max(1, Math.min(limit, 12));
+    if (cartSkuIds == null || cartSkuIds.isEmpty()) {
+      return new CheckoutRelatedResponse(List.of(), List.of(), "请先勾选结算商品", List.of());
+    }
+    refreshCooccurrenceQuietly();
+
+    Map<Long, Map<String, Object>> skuMeta = resolveSkuMeta(cartSkuIds);
+    Set<Long> seedProducts = new LinkedHashSet<>();
+    Map<String, Double> seedTagScore = new LinkedHashMap<>();
+    for (Long skuId : cartSkuIds) {
+      Map<String, Object> meta = skuMeta.get(skuId);
+      if (meta == null) {
+        continue;
+      }
+      Object pid = meta.get("productId");
+      if (pid != null) {
+        seedProducts.add(Long.valueOf(pid.toString()));
+      }
+      String text = joinText(
+          meta.get("name") != null ? meta.get("name").toString() : null,
+          meta.get("subtitle") != null ? meta.get("subtitle").toString() : null);
+      Map<String, Double> tmp = new HashMap<>();
+      Map<String, String> types = new HashMap<>();
+      accumulateFromText(tmp, types, text, 1.0);
+      tmp.forEach((tag, score) -> seedTagScore.merge(tag, score, Double::sum));
+    }
+
+    List<String> seedTags = seedTagScore.entrySet().stream()
+        .sorted(Map.Entry.<String, Double>comparingByValue().reversed())
+        .map(Map.Entry::getKey)
+        .limit(8)
+        .toList();
+
+    Map<String, Double> relatedStrength = new LinkedHashMap<>();
+    for (String tag : seedTags) {
+      List<InterestTagRelation> rels = interestTagRelationMapper.selectList(
+          new LambdaQueryWrapper<InterestTagRelation>().eq(InterestTagRelation::getSourceTag, tag));
+      for (InterestTagRelation rel : rels) {
+        if (seedTagScore.containsKey(rel.getRelatedTag())) {
+          continue;
+        }
+        double strength = rel.getStrength() != null ? rel.getStrength() : 1.0;
+        relatedStrength.merge(
+            rel.getRelatedTag(),
+            seedTagScore.getOrDefault(tag, 1.0) * strength,
+            Math::max);
+      }
+    }
+    List<String> relatedTags = relatedStrength.entrySet().stream()
+        .sorted(Map.Entry.<String, Double>comparingByValue().reversed())
+        .map(Map.Entry::getKey)
+        .limit(8)
+        .toList();
+
+    Map<Long, ScoredItem> pool = new LinkedHashMap<>();
+    Set<Long> exclude = new LinkedHashSet<>(seedProducts);
+    for (String tag : relatedTags) {
+      double boost = relatedStrength.getOrDefault(tag, 1.0);
+      recallByKeyword(
+          tag,
+          "RELATED",
+          "与结算商品强相关：「" + tag + "」配套",
+          boost * 1.2,
+          pool,
+          exclude,
+          size + 4);
+    }
+    recallByCooccurrence(seedProducts, pool, size + 2);
+
+    List<ScoredItem> ranked = pool.values().stream()
+        .sorted(Comparator.comparingDouble(ScoredItem::score).reversed())
+        .limit(size)
+        .toList();
+    if (ranked.isEmpty()) {
+      return new CheckoutRelatedResponse(
+          seedTags,
+          relatedTags,
+          seedTags.isEmpty()
+              ? "暂未识别出可关联的兴趣标签，逛逛热销商品吧。"
+              : "暂无匹配到强相关配套商品。",
+          List.of());
+    }
+
+    List<Long> productIds = ranked.stream().map(s -> s.product().getProductId()).toList();
+    Map<Long, Map<String, Object>> defaultSkus = resolveDefaultSkus(productIds);
+    List<CheckoutRelatedItemDto> items = new ArrayList<>();
+    for (ScoredItem scored : ranked) {
+      Long productId = scored.product().getProductId();
+      Map<String, Object> sku = defaultSkus.get(productId);
+      if (sku == null || sku.get("skuId") == null) {
+        continue;
+      }
+      items.add(new CheckoutRelatedItemDto(
+          productId,
+          Long.valueOf(sku.get("skuId").toString()),
+          sku.get("skuName") != null ? sku.get("skuName").toString() : "",
+          scored.product().getName(),
+          scored.product().getCoverUrl(),
+          toBigDecimal(sku.get("price"), scored.product().getMinPrice()),
+          scored.reason(),
+          scored.channel(),
+          round2(scored.score())));
+    }
+
+    String tip = relatedTags.isEmpty()
+        ? "根据结算商品共现为你推荐配套好物，可一键加购。"
+        : "根据「" + String.join("、", seedTags.stream().limit(2).toList())
+            + "」关联推荐「" + String.join("、", relatedTags.stream().limit(3).toList())
+            + "」，可一键加购到购物车。";
+    return new CheckoutRelatedResponse(seedTags, relatedTags, tip, items);
+  }
+
+  private Map<Long, Map<String, Object>> resolveDefaultSkus(List<Long> productIds) {
+    if (productIds == null || productIds.isEmpty()) {
+      return Map.of();
+    }
+    ApiResponse<List<Map<String, Object>>> res =
+        productRecommendClient.defaultSkus(Map.of("productIds", productIds));
+    Map<Long, Map<String, Object>> out = new HashMap<>();
+    for (Map<String, Object> row : safeList(res)) {
+      Object pid = row.get("productId");
+      if (pid != null) {
+        out.put(Long.valueOf(pid.toString()), row);
+      }
+    }
+    return out;
   }
 
   @Transactional
@@ -424,6 +559,23 @@ public class ProfileRecommendService {
 
   private static double round2(double v) {
     return Math.round(v * 100.0) / 100.0;
+  }
+
+  private static BigDecimal toBigDecimal(Object v, BigDecimal fallback) {
+    if (v == null) {
+      return fallback;
+    }
+    if (v instanceof BigDecimal bd) {
+      return bd;
+    }
+    if (v instanceof Number n) {
+      return BigDecimal.valueOf(n.doubleValue());
+    }
+    try {
+      return new BigDecimal(v.toString());
+    } catch (NumberFormatException ex) {
+      return fallback;
+    }
   }
 
   private static <T> List<T> safeList(ApiResponse<List<T>> res) {

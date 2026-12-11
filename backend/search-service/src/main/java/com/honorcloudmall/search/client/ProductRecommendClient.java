@@ -22,4 +22,7 @@ public interface ProductRecommendClient {
 
   @PostMapping("/api/products/internal/skus/resolve")
   ApiResponse<List<Map<String, Object>>> resolveSkus(@RequestBody Map<String, Object> body);
+
+  @PostMapping("/api/products/internal/products/default-skus")
+  ApiResponse<List<Map<String, Object>>> defaultSkus(@RequestBody Map<String, Object> body);
 }

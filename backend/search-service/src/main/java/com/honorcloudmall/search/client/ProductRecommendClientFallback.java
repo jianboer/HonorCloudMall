@@ -17,4 +17,9 @@ public class ProductRecommendClientFallback implements ProductRecommendClient {
   public ApiResponse<List<Map<String, Object>>> resolveSkus(Map<String, Object> body) {
     return ApiResponse.ok(List.of());
   }
+
+  @Override
+  public ApiResponse<List<Map<String, Object>>> defaultSkus(Map<String, Object> body) {
+    return ApiResponse.ok(List.of());
+  }
 }

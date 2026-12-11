@@ -7,6 +7,7 @@ import com.honorcloudmall.product.client.dto.RemoteCatalogProduct;
 import com.honorcloudmall.product.domain.Product;
 import com.honorcloudmall.product.domain.Shop;
 import com.honorcloudmall.product.domain.Sku;
+import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.honorcloudmall.product.mapper.ProductMapper;
 import com.honorcloudmall.product.mapper.SkuMapper;
 import com.honorcloudmall.product.service.FootprintService;
@@ -92,6 +93,41 @@ public class ProductInternalController {
   public ApiResponse<List<Product>> footprints(
       @PathVariable Long userId, @RequestParam(defaultValue = "30") int limit) {
     return ApiResponse.ok(footprintService.recentProducts(userId, limit));
+  }
+
+  /** 商品默认 SKU（取每个商品价格最低的规格），供结算页一键加购 */
+  @PostMapping("/products/default-skus")
+  public ApiResponse<List<Map<String, Object>>> defaultSkus(@RequestBody Map<String, Object> body) {
+    @SuppressWarnings("unchecked")
+    List<Object> raw = body.get("productIds") instanceof List<?> list ? (List<Object>) list : List.of();
+    List<Map<String, Object>> out = new ArrayList<>();
+    for (Object o : raw) {
+      if (o == null) {
+        continue;
+      }
+      Long productId = Long.valueOf(o.toString());
+      Product p = productMapper.selectById(productId);
+      if (p == null || (p.getStatus() != null && p.getStatus() == 0)) {
+        continue;
+      }
+      List<Sku> skus = skuMapper.selectList(new LambdaQueryWrapper<Sku>()
+          .eq(Sku::getProductId, productId)
+          .orderByAsc(Sku::getPrice)
+          .last("LIMIT 1"));
+      if (skus.isEmpty()) {
+        continue;
+      }
+      Sku sku = skus.get(0);
+      Map<String, Object> row = new LinkedHashMap<>();
+      row.put("productId", productId);
+      row.put("name", p.getName());
+      row.put("coverUrl", p.getCoverUrl());
+      row.put("skuId", sku.getId());
+      row.put("skuName", sku.getSkuName());
+      row.put("price", sku.getPrice());
+      out.add(row);
+    }
+    return ApiResponse.ok(out);
   }
 
   /** skuId → productId / name，供订单行反查商品 */

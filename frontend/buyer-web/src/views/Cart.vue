@@ -131,6 +131,48 @@
         </el-card>
       </el-col>
     </el-row>
+
+    <el-card v-if="relatedItems.length" class="related-card" shadow="never" v-loading="relatedLoading">
+      <template #header>
+        <div class="related-head">
+          <div>
+            <strong>强相关推荐</strong>
+            <span class="related-sub">根据结算商品关联配套，一键加购后可一并结算</span>
+          </div>
+          <el-button
+            type="warning"
+            :loading="addingRelated"
+            :disabled="!pickedRelatedSkuIds.length"
+            @click="oneClickAddRelated"
+          >
+            一键加购已选（{{ pickedRelatedSkuIds.length }}）
+          </el-button>
+        </div>
+      </template>
+      <p v-if="relatedExplanation" class="related-tip">{{ relatedExplanation }}</p>
+      <el-checkbox-group v-model="pickedRelatedSkuIds" class="related-list">
+        <div v-for="item in relatedItems" :key="item.skuId" class="related-item">
+          <el-checkbox :value="item.skuId" class="related-check">
+            <div class="related-body">
+              <img
+                class="related-cover"
+                :src="item.coverUrl || 'https://placehold.co/64x64?text=P'"
+                alt=""
+              />
+              <div class="related-meta">
+                <div class="related-name">{{ item.name }}</div>
+                <div class="related-reason">{{ item.reason }}</div>
+                <div class="related-price">
+                  ¥{{ item.price }}
+                  <span v-if="item.skuName" class="related-sku">{{ item.skuName }}</span>
+                </div>
+              </div>
+            </div>
+          </el-checkbox>
+          <el-button link type="primary" size="small" @click="addOneRelated(item)">加购</el-button>
+        </div>
+      </el-checkbox-group>
+    </el-card>
   </div>
 </template>
 
@@ -164,6 +206,12 @@ const preview = ref(null)
 const previewLoading = ref(false)
 const tradeInQuoteId = ref(null)
 const tradeInQuotes = ref([])
+const relatedItems = ref([])
+const relatedExplanation = ref('')
+const relatedLoading = ref(false)
+const pickedRelatedSkuIds = ref([])
+const addingRelated = ref(false)
+let relatedTimer = null
 
 const FREE_SHIP = 99
 
@@ -217,6 +265,12 @@ watch(
   () => [selectedRows.value.length, coupon.value, pointsToUse.value, addressId.value, tradeInQuoteId.value],
   () => scheduleOrderPreview(),
   { deep: true }
+)
+
+watch(
+  () => selectedRows.value.map((r) => r.skuId).join(','),
+  () => scheduleRelatedLoad(),
+  { immediate: true }
 )
 
 async function reloadCart() {
@@ -376,6 +430,72 @@ async function checkout() {
     ElMessage.error(e.message)
   }
 }
+
+function scheduleRelatedLoad() {
+  if (relatedTimer) clearTimeout(relatedTimer)
+  relatedTimer = setTimeout(loadCheckoutRelated, 280)
+}
+
+async function loadCheckoutRelated() {
+  const skuIds = selectedRows.value.filter((r) => r.valid).map((r) => r.skuId)
+  if (!skuIds.length) {
+    relatedItems.value = []
+    relatedExplanation.value = ''
+    pickedRelatedSkuIds.value = []
+    return
+  }
+  relatedLoading.value = true
+  try {
+    const res = await http.get('/search/recommend/checkout-related', {
+      params: { skuIds: skuIds.join(','), limit: 4 }
+    })
+    const inCart = new Set(rows.value.map((r) => r.skuId))
+    relatedItems.value = (res?.items || []).filter((it) => it.skuId && !inCart.has(it.skuId))
+    relatedExplanation.value = res?.explanation || ''
+    pickedRelatedSkuIds.value = relatedItems.value.map((it) => it.skuId)
+  } catch {
+    relatedItems.value = []
+    relatedExplanation.value = ''
+    pickedRelatedSkuIds.value = []
+  } finally {
+    relatedLoading.value = false
+  }
+}
+
+async function addOneRelated(item) {
+  try {
+    await http.post('/trade/cart', { skuId: item.skuId, quantity: 1 })
+    ElMessage.success(`已加购：${item.name}`)
+    await reloadCart()
+    scheduleRelatedLoad()
+  } catch (e) {
+    ElMessage.error(e.message || '加购失败')
+  }
+}
+
+async function oneClickAddRelated() {
+  const targets = relatedItems.value.filter((it) => pickedRelatedSkuIds.value.includes(it.skuId))
+  if (!targets.length) {
+    ElMessage.warning('请先勾选要加购的相关商品')
+    return
+  }
+  addingRelated.value = true
+  let ok = 0
+  try {
+    for (const item of targets) {
+      await http.post('/trade/cart', { skuId: item.skuId, quantity: 1 })
+      ok += 1
+    }
+    ElMessage.success(`已一键加购 ${ok} 件强相关商品，可勾选后一起结算`)
+    await reloadCart()
+    scheduleRelatedLoad()
+  } catch (e) {
+    ElMessage.error(ok ? `已加购 ${ok} 件，后续失败：${e.message}` : e.message || '一键加购失败')
+    await reloadCart()
+  } finally {
+    addingRelated.value = false
+  }
+}
 </script>
 
 <style scoped>
@@ -428,5 +548,88 @@ async function checkout() {
   font-size: 12px;
   color: var(--hc-muted);
   margin: -4px 0 8px;
+}
+.related-card {
+  margin-top: 16px;
+}
+.related-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.related-sub {
+  display: block;
+  margin-top: 4px;
+  font-size: 12px;
+  font-weight: 400;
+  color: var(--hc-muted);
+}
+.related-tip {
+  margin: 0 0 12px;
+  font-size: 13px;
+  color: var(--hc-muted);
+}
+.related-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  width: 100%;
+}
+.related-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 10px;
+  border: 1px solid var(--el-border-color-lighter);
+  border-radius: 10px;
+}
+.related-check {
+  flex: 1;
+  height: auto;
+  align-items: flex-start;
+}
+.related-check :deep(.el-checkbox__label) {
+  width: 100%;
+  white-space: normal;
+}
+.related-body {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+}
+.related-cover {
+  width: 56px;
+  height: 56px;
+  object-fit: cover;
+  border-radius: 8px;
+  background: #f3f4f6;
+}
+.related-meta {
+  min-width: 0;
+}
+.related-name {
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1.3;
+}
+.related-reason {
+  margin-top: 2px;
+  font-size: 12px;
+  color: var(--hc-muted);
+}
+.related-price {
+  margin-top: 4px;
+  color: #dc2626;
+  font-weight: 600;
+  font-size: 14px;
+}
+.related-sku {
+  margin-left: 8px;
+  color: var(--hc-muted);
+  font-weight: 400;
+  font-size: 12px;
 }
 </style>
