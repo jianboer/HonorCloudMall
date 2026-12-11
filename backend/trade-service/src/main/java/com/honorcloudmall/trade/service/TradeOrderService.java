@@ -69,6 +69,7 @@ import java.util.HashSet;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 import java.util.stream.Collectors;
 import org.springframework.stereotype.Service;
@@ -1350,6 +1351,44 @@ public class TradeOrderService {
         .eq(Order::getUserId, userId)
         .in(Order::getStatus, List.of(OrderStatus.PAID, OrderStatus.SHIPPED, OrderStatus.COMPLETED)));
     return count != null && count > 0;
+  }
+
+  /** 用户已购 SKU（画像推荐） */
+  public List<OrderItem> listPurchasedItems(Long userId, int limit) {
+    List<Order> orders = orderMapper.selectList(new LambdaQueryWrapper<Order>()
+        .eq(Order::getUserId, userId)
+        .in(Order::getStatus, List.of(OrderStatus.PAID, OrderStatus.SHIPPED, OrderStatus.COMPLETED))
+        .orderByDesc(Order::getId)
+        .last("LIMIT 40"));
+    if (orders.isEmpty()) {
+      return List.of();
+    }
+    Set<Long> orderIds = orders.stream().map(Order::getId).collect(Collectors.toCollection(LinkedHashSet::new));
+    List<OrderItem> items = orderItemMapper.selectList(new LambdaQueryWrapper<OrderItem>()
+        .in(OrderItem::getOrderId, orderIds)
+        .orderByDesc(OrderItem::getId));
+    int max = Math.max(1, limit);
+    if (items.size() <= max) {
+      return items;
+    }
+    return items.subList(0, max);
+  }
+
+  /** 已支付订单的购物篮（用于共现挖掘），每单返回 skuId 列表 */
+  public List<List<Long>> listPaidOrderBaskets(int orderLimit) {
+    List<Order> orders = orderMapper.selectList(new LambdaQueryWrapper<Order>()
+        .in(Order::getStatus, List.of(OrderStatus.PAID, OrderStatus.SHIPPED, OrderStatus.COMPLETED))
+        .orderByDesc(Order::getId)
+        .last("LIMIT " + Math.max(1, orderLimit)));
+    List<List<Long>> baskets = new ArrayList<>();
+    for (Order order : orders) {
+      List<OrderItem> items = orderItems(order.getId());
+      List<Long> skuIds = items.stream().map(OrderItem::getSkuId).filter(Objects::nonNull).distinct().toList();
+      if (skuIds.size() >= 2) {
+        baskets.add(skuIds);
+      }
+    }
+    return baskets;
   }
 
   private void applyAddress(Order order, Long userId, Long addressId) {

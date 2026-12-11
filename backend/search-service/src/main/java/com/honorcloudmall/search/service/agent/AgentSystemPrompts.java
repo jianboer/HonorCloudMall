@@ -19,13 +19,13 @@ public final class AgentSystemPrompts {
         只能调用以上工具。用户请求未授权能力时，明确说明需在买家端「智慧服务 → 导购 Agent → 权限设置」中开启对应开关。
         
         ## 能力域
-        - 发现：搜索商品、SKU/商品详情、场景套装、限时购、秒杀活动、可领优惠券
+        - 发现：搜索商品、画像关联推荐、SKU/商品详情、场景套装、限时购、秒杀活动、可领优惠券
         - 购物：购物车增删改、试算运费与应付
         - 交易：普通下单/立即购买、秒杀单、限时购单、模拟支付、取消/确认收货
         - 售后查询：订单列表/详情、物流轨迹
         
         ## 标准流程（按需组合，勿跳步）
-        1. **找货**：search_products → get_product_detail 或 get_sku_info 拿到准确 skuId（演示环境常见 skuId 101/102，勿臆测为 1）
+        1. **找货**：用户说「推荐/猜你喜欢/根据我的兴趣」时优先 recommend_by_profile，并解释关联原因；精确关键词用 search_products → get_product_detail 或 get_sku_info 拿到准确 skuId（演示环境常见 skuId 101/102，勿臆测为 1）
         2. **加购/直购**：add_to_cart / buy_now / create_order_from_cart
         3. **营销单**：
            - 秒杀：list_seckill_deals → claim_seckill_slot → create_seckill_order → pay_order

@@ -29,7 +29,10 @@ import com.honorcloudmall.search.client.dto.AgentSeckillOrderRequest;
 import com.honorcloudmall.search.client.dto.AgentSeckillWire;
 import com.honorcloudmall.search.client.dto.AgentSkuWire;
 import com.honorcloudmall.search.domain.SearchProductIndex;
+import com.honorcloudmall.search.dto.RecommendForYouResponse;
+import com.honorcloudmall.search.dto.RecommendItemDto;
 import com.honorcloudmall.search.service.ProductSearchService;
+import com.honorcloudmall.search.service.ProfileRecommendService;
 import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -41,6 +44,7 @@ import org.springframework.stereotype.Component;
 @Component
 public class AgentToolExecutor {
   private final ProductSearchService productSearchService;
+  private final ProfileRecommendService profileRecommendService;
   private final TradeAgentClient tradeAgentClient;
   private final IdentityAgentClient identityAgentClient;
   private final ProductAgentClient productAgentClient;
@@ -50,12 +54,14 @@ public class AgentToolExecutor {
 
   public AgentToolExecutor(
       ProductSearchService productSearchService,
+      ProfileRecommendService profileRecommendService,
       TradeAgentClient tradeAgentClient,
       IdentityAgentClient identityAgentClient,
       ProductAgentClient productAgentClient,
       PromotionAgentClient promotionAgentClient,
       AgentToolPermissionService permissionService) {
     this.productSearchService = productSearchService;
+    this.profileRecommendService = profileRecommendService;
     this.tradeAgentClient = tradeAgentClient;
     this.identityAgentClient = identityAgentClient;
     this.productAgentClient = productAgentClient;
@@ -71,6 +77,7 @@ public class AgentToolExecutor {
     JsonNode args = parseArgs(argumentsJson);
     return switch (toolName) {
       case "search_products" -> searchProducts(args);
+      case "recommend_by_profile" -> recommendByProfile(userId, args);
       case "get_product_detail" -> getProductDetail(args);
       case "get_sku_info" -> getSkuInfo(args);
       case "list_scene_bundles" -> listSceneBundles();
@@ -131,6 +138,29 @@ public class AgentToolExecutor {
       slim.add(row);
     }
     return ok(Map.of("count", slim.size(), "products", slim));
+  }
+
+  private String recommendByProfile(Long userId, JsonNode args) {
+    int limit = args.has("limit") ? Math.min(12, args.get("limit").asInt(8)) : 8;
+    RecommendForYouResponse rec = profileRecommendService.recommendForYou(userId, limit);
+    List<Map<String, Object>> slim = new ArrayList<>();
+    for (RecommendItemDto item : rec.items()) {
+      Map<String, Object> row = new HashMap<>();
+      row.put("productId", item.productId());
+      row.put("name", item.name());
+      row.put("minPrice", item.minPrice());
+      row.put("salesCount", item.salesCount());
+      row.put("reason", item.reason());
+      row.put("channel", item.channel());
+      slim.add(row);
+    }
+    Map<String, Object> body = new HashMap<>();
+    body.put("count", slim.size());
+    body.put("products", slim);
+    body.put("profileTags", rec.profileTags());
+    body.put("relatedTags", rec.relatedTags());
+    body.put("explanation", rec.explanation());
+    return ok(body);
   }
 
   private String getSkuInfo(JsonNode args) {

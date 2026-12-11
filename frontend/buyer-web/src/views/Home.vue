@@ -157,6 +157,23 @@
       </el-col>
     </el-row>
 
+    <div v-if="forYouItems.length" class="section-head">
+      <h2 class="page-title">猜你喜欢</h2>
+      <p class="page-subtitle">{{ forYouExplanation || '基于浏览与购买兴趣的关联推荐' }}</p>
+    </div>
+    <el-row v-if="forYouItems.length" :gutter="16" class="mini-grid">
+      <el-col v-for="p in forYouItems" :key="'fy' + p.productId" :xs="12" :sm="8" :md="6">
+        <ProductCard
+          :cover-url="p.coverUrl"
+          :name="p.name"
+          :subtitle="p.reason || p.subtitle"
+          :price="p.minPrice"
+          :sales="p.salesCount"
+          @click="$router.push(`/products/${p.productId}`)"
+        />
+      </el-col>
+    </el-row>
+
     <div v-if="footprintProducts.length" class="section-head">
       <h2 class="page-title">最近浏览</h2>
       <el-button link type="primary" @click="$router.push('/footprints')">全部足迹 →</el-button>
@@ -250,14 +267,36 @@ const subjects = ref([])
 const seckillOngoing = ref([])
 const footprintProducts = ref([])
 const preferenceAreas = ref([])
+const forYouItems = ref([])
+const forYouExplanation = ref('')
 
 onMounted(async () => {
-  await Promise.all([loadHomeContent(), loadProducts(), loadNav(), loadHot(), loadPromos(), loadSeckill(), loadPreferenceAreas()])
+  await Promise.all([
+    loadHomeContent(),
+    loadProducts(),
+    loadNav(),
+    loadHot(),
+    loadPromos(),
+    loadSeckill(),
+    loadPreferenceAreas(),
+    loadForYou()
+  ])
   if (localStorage.getItem('token')) {
     loadSearchHistory()
     loadFootprints()
   }
 })
+
+async function loadForYou() {
+  try {
+    const res = await http.get('/search/recommend/for-you', { params: { limit: 8 } })
+    forYouItems.value = res?.items || []
+    forYouExplanation.value = res?.explanation || ''
+  } catch {
+    forYouItems.value = []
+    forYouExplanation.value = ''
+  }
+}
 
 async function loadPreferenceAreas() {
   try {

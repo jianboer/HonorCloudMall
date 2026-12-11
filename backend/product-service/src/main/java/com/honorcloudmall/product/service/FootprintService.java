@@ -34,8 +34,13 @@ public class FootprintService {
   }
 
   public List<Product> recentProducts(Long userId) {
+    return recentProducts(userId, 50);
+  }
+
+  public List<Product> recentProducts(Long userId, int limit) {
+    int max = Math.max(1, Math.min(limit, 100));
     List<ProductFootprint> rows = footprintMapper.selectList(new LambdaQueryWrapper<ProductFootprint>()
-        .eq(ProductFootprint::getUserId, userId).orderByDesc(ProductFootprint::getViewedAt).last("LIMIT 50"));
+        .eq(ProductFootprint::getUserId, userId).orderByDesc(ProductFootprint::getViewedAt).last("LIMIT " + max));
     Set<Long> ids = new LinkedHashSet<>();
     for (ProductFootprint row : rows) {
       ids.add(row.getProductId());

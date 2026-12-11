@@ -16,6 +16,9 @@ import com.honorcloudmall.search.dto.ShoppingAgentChatResponse;
 import com.honorcloudmall.search.dto.ShoppingAgentProfileDto;
 import com.honorcloudmall.search.dto.ShoppingAgentSkillDto;
 import com.honorcloudmall.search.dto.ShoppingAgentSkillSaveRequest;
+import com.honorcloudmall.search.domain.SearchProductIndex;
+import com.honorcloudmall.search.dto.RecommendForYouResponse;
+import com.honorcloudmall.search.dto.RecommendItemDto;
 import com.honorcloudmall.search.dto.ShoppingAssistantResponse;
 import com.honorcloudmall.search.mapper.ShoppingAgentProfileMapper;
 import com.honorcloudmall.search.mapper.ShoppingAgentSkillMapper;
@@ -47,6 +50,7 @@ public class ShoppingAgentService {
   private final OpenAiAgentOrchestrator agentOrchestrator;
   private final AgentToolSchemas agentToolSchemas;
   private final AgentToolPermissionService toolPermissionService;
+  private final ProfileRecommendService profileRecommendService;
   private final ObjectMapper objectMapper = new ObjectMapper();
 
   public ShoppingAgentService(
@@ -56,7 +60,8 @@ public class ShoppingAgentService {
       AgentSkillApplicator skillApplicator,
       OpenAiAgentOrchestrator agentOrchestrator,
       AgentToolSchemas agentToolSchemas,
-      AgentToolPermissionService toolPermissionService) {
+      AgentToolPermissionService toolPermissionService,
+      ProfileRecommendService profileRecommendService) {
     this.profileMapper = profileMapper;
     this.skillMapper = skillMapper;
     this.assistantService = assistantService;
@@ -64,6 +69,7 @@ public class ShoppingAgentService {
     this.agentOrchestrator = agentOrchestrator;
     this.agentToolSchemas = agentToolSchemas;
     this.toolPermissionService = toolPermissionService;
+    this.profileRecommendService = profileRecommendService;
   }
 
   public List<AgentSkillTemplateDto> templates() {
@@ -109,16 +115,41 @@ public class ShoppingAgentService {
         userId != null ? listEnabledSkills(userId) : List.of();
     String focus = profile != null ? profile.getFocusSummary() : null;
     String skillCtx = skillApplicator.buildPromptContext(skills, focus);
+    String agentName = profile != null && profile.getAgentName() != null
+        ? profile.getAgentName()
+        : "荣耀导购 Agent";
+
+    if (userId != null && looksLikeProfileRecommend(query)) {
+      RecommendForYouResponse rec = profileRecommendService.recommendForYou(userId, 8);
+      List<SearchProductIndex> items = toIndexList(rec.items());
+      String explanation = rec.explanation();
+      if (!rec.relatedTags().isEmpty()) {
+        explanation = explanation + " 关联兴趣：" + String.join("、", rec.relatedTags()) + "。";
+      }
+      return new ShoppingAgentChatResponse(
+          agentName,
+          "agent-profile-recommend",
+          explanation,
+          Map.of("profileTags", rec.profileTags(), "relatedTags", rec.relatedTags()),
+          List.of(),
+          items);
+    }
+
     ShoppingAssistantResponse parsed = assistantService.ask(query, skillCtx, Map.of(), history);
     ApplyResult merged = skillApplicator.mergeIntoFilters(parsed.parsedFilters(), skills);
     ShoppingAssistantResponse core = assistantService.searchOnly(
         query, merged.filters(), parsed.mode(), parsed.explanation());
-    String agentName = profile != null && profile.getAgentName() != null
-        ? profile.getAgentName()
-        : "荣耀导购 Agent";
     String explanation = core.explanation();
     if (!merged.appliedSkillTitles().isEmpty() && core.recommendations() != null && !core.recommendations().isEmpty()) {
       explanation = explanation + " 已应用 Skill：" + String.join("、", merged.appliedSkillTitles()) + "。";
+    }
+    List<SearchProductIndex> recs = core.recommendations() != null ? core.recommendations() : List.of();
+    if (userId != null && recs.isEmpty()) {
+      RecommendForYouResponse fallback = profileRecommendService.recommendForYou(userId, 6);
+      if (!fallback.items().isEmpty()) {
+        explanation = explanation + " " + fallback.explanation();
+        recs = toIndexList(fallback.items());
+      }
     }
     return new ShoppingAgentChatResponse(
         agentName,
@@ -126,7 +157,40 @@ public class ShoppingAgentService {
         explanation,
         merged.filters(),
         merged.appliedSkillTitles(),
-        core.recommendations());
+        recs);
+  }
+
+  private static boolean looksLikeProfileRecommend(String query) {
+    if (query == null || query.isBlank()) {
+      return false;
+    }
+    String q = query.trim();
+    return q.contains("猜你喜欢")
+        || q.contains("为我推荐")
+        || q.contains("推荐点")
+        || q.contains("根据我的兴趣")
+        || q.contains("关联推荐")
+        || q.equals("推荐")
+        || q.equals("推荐一下")
+        || q.contains("有什么推荐");
+  }
+
+  private static List<SearchProductIndex> toIndexList(List<RecommendItemDto> items) {
+    List<SearchProductIndex> out = new ArrayList<>();
+    if (items == null) {
+      return out;
+    }
+    for (RecommendItemDto item : items) {
+      SearchProductIndex p = new SearchProductIndex();
+      p.setProductId(item.productId());
+      p.setName(item.name());
+      p.setSubtitle(item.subtitle() != null ? item.subtitle() : item.reason());
+      p.setMinPrice(item.minPrice());
+      p.setSalesCount(item.salesCount());
+      p.setCoverUrl(item.coverUrl());
+      out.add(p);
+    }
+    return out;
   }
 
   public ShoppingAgentProfileDto getProfile(Long userId) {

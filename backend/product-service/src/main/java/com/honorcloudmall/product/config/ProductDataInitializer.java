@@ -105,6 +105,14 @@ public class ProductDataInitializer implements CommandLineRunner {
     if (kitchen != null && daily != null) {
       Product p8 = ensureProduct("智能电饭煲", "4L 容量 · APP 预约", kitchen.getId(), shopId, daily.getId(), "399.00", 980);
       ensureSku(p8.getId(), "白色", "399.00");
+      Product p9 = ensureProduct("红富士苹果礼盒", "精选新鲜苹果 · 送礼自用", kitchen.getId(), shopId, daily.getId(), "68.00", 2200);
+      ensureSku(p9.getId(), "5 斤装", "68.00");
+      ensureSku(p9.getId(), "10 斤装", "118.00");
+      Product p10 = ensureProduct("原汁机榨汁机", "慢榨鲜果 · 易清洗", kitchen.getId(), shopId, daily.getId(), "459.00", 860);
+      ensureSku(p10.getId(), "白色基础款", "459.00");
+      ensureSku(p10.getId(), "银色大口径", "529.00");
+      Product p11 = ensureProduct("不锈钢水果刀", "锋利耐用 · 厨房果切", kitchen.getId(), shopId, daily.getId(), "29.00", 4100);
+      ensureSku(p11.getId(), "标准款", "29.00");
     }
   }
 

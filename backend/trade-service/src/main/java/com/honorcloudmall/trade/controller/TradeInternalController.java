@@ -52,6 +52,17 @@ public class TradeInternalController {
     return ApiResponse.ok(tradeOrderService.hasPurchasedSkus(userId, skuIds));
   }
 
+  @GetMapping("/users/{userId}/purchased-items")
+  public ApiResponse<List<OrderItem>> purchasedItems(
+      @PathVariable Long userId, @RequestParam(defaultValue = "30") int limit) {
+    return ApiResponse.ok(tradeOrderService.listPurchasedItems(userId, limit));
+  }
+
+  @GetMapping("/recommend/order-baskets")
+  public ApiResponse<List<List<Long>>> orderBaskets(@RequestParam(defaultValue = "80") int limit) {
+    return ApiResponse.ok(tradeOrderService.listPaidOrderBaskets(limit));
+  }
+
   @PostMapping("/aftersale-refund")
   public ApiResponse<Void> afterSaleRefund(@RequestBody Map<String, Object> body) {
     String orderNo = String.valueOf(body.get("orderNo"));

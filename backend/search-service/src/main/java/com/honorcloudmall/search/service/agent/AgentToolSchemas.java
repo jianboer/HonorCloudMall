@@ -20,6 +20,8 @@ public class AgentToolSchemas {
         "minPrice", prop("number", "最低价"),
         "sort", prop("integer", "0相关 1新品 2销量 3价升 4价降"),
         "limit", prop("integer", "条数最多10"))));
+    tools.add(fn("recommend_by_profile", "按用户画像与关联标签推荐商品（猜你喜欢/配套场景）", Map.of(
+        "limit", prop("integer", "条数最多12，默认8"))));
     tools.add(fn("get_product_detail", "查看商品详情及全部 SKU（下单必须用返回的 skuId）", Map.of(
         "productId", req("integer", "商品ID"))));
     tools.add(fn("get_sku_info", "按 skuId 查询 SKU 价格与所属商品", Map.of(

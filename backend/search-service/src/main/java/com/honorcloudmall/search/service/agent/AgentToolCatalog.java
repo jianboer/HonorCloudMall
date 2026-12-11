@@ -13,6 +13,7 @@ public final class AgentToolCatalog {
 
   private static final List<ToolDef> ALL = List.of(
       new ToolDef("search_products", "搜索商品", "浏览", "按关键词/价格搜索在售商品", true),
+      new ToolDef("recommend_by_profile", "画像关联推荐", "浏览", "根据浏览/购买兴趣与关联标签推荐（含本类与配套）", true),
       new ToolDef("get_product_detail", "商品与 SKU 详情", "浏览", "查看商品下全部规格与 skuId", true),
       new ToolDef("get_sku_info", "SKU 信息", "浏览", "按 skuId 查价格、所属商品", true),
       new ToolDef("list_scene_bundles", "场景套装", "浏览", "智慧服务场景购套装与包含 SKU", true),
