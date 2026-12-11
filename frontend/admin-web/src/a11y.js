@@ -1,10 +1,12 @@
 import { createA11yNow, wasExited, fullPreset } from 'a11y-now'
 import { fixedCrosshair } from './a11y-crosshair'
+import { createRobustWebSpeechEngine, fixedSpeech } from './a11y-speech'
 
 /**
  * 无障碍工具栏（a11y-now）
  * - 默认不打扰：点击「无障碍」悬浮按钮再展开
- * - 十字线使用修复版，避免「十字线 → 重置 → 再开」叠线
+ * - 十字线：修复重置后叠线
+ * - 阅读方式：适配商城 DOM + 强化中文 TTS，避免连读静默失败
  */
 let instance = null
 
@@ -14,19 +16,17 @@ function pluginName(input) {
 
 function buildOptions() {
   const preset = fullPreset()
-  let replaced = false
   const plugins = preset.plugins.map((p) => {
-    if (pluginName(p) === 'crosshair') {
-      replaced = true
-      return fixedCrosshair()
-    }
+    const name = pluginName(p)
+    if (name === 'crosshair') return fixedCrosshair()
+    if (name === 'speech') return fixedSpeech()
     return p
   })
-  if (!replaced) plugins.push(fixedCrosshair())
   return {
     enabled: false,
     locale: 'zh-CN',
     colorScheme: 'auto',
+    speechEngine: createRobustWebSpeechEngine(),
     plugins,
     themes: preset.themes
   }
@@ -35,6 +35,12 @@ function buildOptions() {
 export function initA11y() {
   if (instance || typeof window === 'undefined') return instance
   void wasExited()
+  // 预热浏览器中文音色列表
+  try {
+    window.speechSynthesis?.getVoices()
+  } catch {
+    /* ignore */
+  }
   instance = createA11yNow(buildOptions())
   instance.mount()
   return instance
