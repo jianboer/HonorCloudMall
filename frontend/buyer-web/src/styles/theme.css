@@ -53,6 +53,38 @@ body {
   left: 0;
 }
 
+/*
+ * 无障碍配色会给 body * 刷实底色，盖住「精选专题」等图文叠层。
+ * 对媒体卡片强制透明底 + 保留可读白字。
+ */
+html[data-a11y-theme] .subject-card,
+html[data-a11y-theme] .subject-card *,
+html[data-a11y-theme] .banner-slide,
+html[data-a11y-theme] .banner-slide *,
+html[data-a11y-theme] .home-hero,
+html[data-a11y-theme] .product-card__cover,
+html[data-a11y-theme] .product-card__cover * {
+  background-color: transparent !important;
+  border-color: transparent !important;
+}
+html[data-a11y-theme] .subject-card__text {
+  background: linear-gradient(180deg, transparent, rgba(0, 0, 0, 0.82)) !important;
+  color: #fff !important;
+}
+html[data-a11y-theme] .subject-card__text,
+html[data-a11y-theme] .subject-card__text * {
+  color: #fff !important;
+  background-color: transparent !important;
+}
+html[data-a11y-theme] .subject-card__text {
+  background: linear-gradient(180deg, transparent, rgba(0, 0, 0, 0.82)) !important;
+}
+html[data-a11y-theme] .subject-card img,
+html[data-a11y-theme] .banner-slide img,
+html[data-a11y-theme] .banner img {
+  background-color: transparent !important;
+}
+
 .el-card {
   border: none !important;
   border-radius: var(--hc-radius) !important;

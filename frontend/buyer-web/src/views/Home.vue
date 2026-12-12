@@ -33,7 +33,7 @@
 
     <el-carousel v-if="banners.length" height="280px" class="banner" indicator-position="outside">
       <el-carousel-item v-for="b in banners" :key="b.id">
-        <div class="banner-slide">
+        <div class="banner-slide" data-a11y-skip>
           <img :src="b.imageUrl" :alt="b.title" />
         </div>
       </el-carousel-item>
@@ -146,9 +146,9 @@
     </div>
     <el-row v-if="subjects.length" :gutter="16" class="subject-row">
       <el-col v-for="s in subjects" :key="s.id" :xs="24" :sm="12">
-        <div class="subject-card" @click="$router.push(`/subjects/${s.id}`)">
+        <div class="subject-card" data-a11y-skip @click="$router.push(`/subjects/${s.id}`)">
           <img :src="s.coverUrl" :alt="s.title" />
-          <div class="subject-card__text">
+          <div class="subject-card__text" data-a11y-skip>
             <el-tag size="small" round>{{ s.categoryLabel }}</el-tag>
             <h3>{{ s.title }}</h3>
             <p>{{ s.subtitle }}</p>

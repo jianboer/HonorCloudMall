@@ -5,11 +5,16 @@
 import {
   configurePlugin,
   definePlugin,
-  SPEECH_RATES,
   css,
   pageVar,
   speakableText
 } from 'a11y-now'
+
+/** 含 1 倍以下，方便老年/读屏用户放慢 */
+export const MALL_SPEECH_RATES = [0.5, 0.75, 1, 1.25, 1.5, 2, 2.5, 3]
+
+/** 引擎侧语速（绕开上游 speechService 最低 1 倍的 clamp） */
+export const speechRateStore = { rate: 1 }
 
 const MALL_SEGMENT_SELECTOR = [
   'h1',
@@ -234,7 +239,9 @@ export function createRobustWebSpeechEngine() {
       synth.cancel()
       const utterance = new SpeechSynthesisUtterance(text)
       utterance.lang = options.locale || 'zh-CN'
-      utterance.rate = options.rate || 1
+      // 优先用商城语速表（可低于 1 倍）；上游 options.rate 会被 clamp 到 ≥1
+      const rate = Number(speechRateStore.rate) || Number(options.rate) || 1
+      utterance.rate = Math.min(3, Math.max(0.5, rate))
       const voice = pickVoice(options.locale)
       if (voice) utterance.voice = voice
       const { onEnd } = options
@@ -300,7 +307,10 @@ const speechPlugin = definePlugin({
     const hoverDelay = ctx.options.hoverDelay ?? 150
     const shortcut = (key) => ctx.shortcuts.format({ alt: true, ctrl: true, key })
     ctx.speech.setEnabled(ctx.state.get('enabled'))
-    ctx.speech.setRate(ctx.state.get('rate'))
+    const savedRate = Number(ctx.state.get('rate')) || 1
+    speechRateStore.rate = MALL_SPEECH_RATES.includes(savedRate) ? savedRate : 1
+    // 上游 setRate 最低 1；真实语速走 speechRateStore
+    ctx.speech.setRate(Math.max(1, speechRateStore.rate))
 
     const voiceDesc = () =>
       ctx.i18n.t(ctx.speech.isEnabled() ? 'speech.voice.on' : 'speech.voice.off', {
@@ -324,15 +334,18 @@ const speechPlugin = definePlugin({
       pressed: ctx.speech.isEnabled()
     })
 
+    const currentRate = () => speechRateStore.rate
     const rateDesc = () =>
       ctx.i18n.t('speech.rate.desc', {
-        rate: ctx.speech.getRate(),
+        rate: currentRate(),
         shortcut: shortcut('k')
       })
     const cycleRate = () => {
-      const rates = [...SPEECH_RATES]
-      const next = rates[(rates.indexOf(ctx.speech.getRate()) + 1) % rates.length]
-      ctx.speech.setRate(next)
+      const rates = MALL_SPEECH_RATES
+      const idx = rates.indexOf(currentRate())
+      const next = rates[(idx < 0 ? 0 : idx + 1) % rates.length]
+      speechRateStore.rate = next
+      ctx.speech.setRate(Math.max(1, next))
       ctx.state.set('rate', next)
       rateBtn.update({ description: rateDesc })
       ctx.ui.announce(rateDesc())
@@ -428,7 +441,8 @@ const speechPlugin = definePlugin({
       }),
       ctx.events.on('state:reset', () => {
         ctx.speech.setEnabled(ctx.state.get('enabled'))
-        ctx.speech.setRate(ctx.state.get('rate'))
+        speechRateStore.rate = 1
+        ctx.speech.setRate(1)
         voiceBtn.update({ description: voiceDesc, pressed: ctx.speech.isEnabled() })
         rateBtn.update({ description: rateDesc })
         refreshModeBtn()
