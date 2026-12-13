@@ -101,14 +101,6 @@
               <span>送礼预算</span>
               <strong>¥{{ giftBudget }}</strong>
             </div>
-            <el-slider
-              v-model="giftBudget"
-              :min="50"
-              :max="2000"
-              :step="50"
-              :marks="budgetMarks"
-              @change="onBudgetChange"
-            />
             <div class="budget-presets">
               <el-button
                 v-for="p in budgetPresets"
@@ -120,6 +112,20 @@
               >
                 ¥{{ p }}
               </el-button>
+            </div>
+            <el-slider
+              v-model="giftBudget"
+              class="budget-slider"
+              :min="50"
+              :max="2000"
+              :step="50"
+              :show-tooltip="true"
+              :format-tooltip="(v) => `¥${v}`"
+              @change="onBudgetChange"
+            />
+            <div class="budget-range">
+              <span>¥50</span>
+              <span>¥2000</span>
             </div>
           </div>
           <p class="hint">{{ giftExplanation }}</p>
@@ -188,7 +194,6 @@ const giftBundles = ref([])
 const giftExplanation = ref('')
 const giftBudget = ref(300)
 const budgetPresets = [100, 200, 300, 500, 800, 1200]
-const budgetMarks = { 100: '100', 500: '500', 1000: '1k', 2000: '2k' }
 let budgetTimer = null
 
 function setBudget(v) {
@@ -398,16 +403,17 @@ async function loadGifts(person) {
 .sub-title { margin: 12px 0 8px; font-size: 15px; }
 .budget-box {
   margin-bottom: 14px;
-  padding: 12px 14px 4px;
+  padding: 14px 16px 12px;
   border-radius: 12px;
   background: linear-gradient(135deg, #fff7ed, #fff1f2);
   border: 1px solid #fed7aa;
+  overflow: hidden;
 }
 .budget-head {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  margin-bottom: 4px;
+  margin-bottom: 10px;
   font-size: 14px;
 }
 .budget-head strong { color: #dc2626; font-size: 18px; }
@@ -415,7 +421,23 @@ async function loadGifts(person) {
   display: flex;
   flex-wrap: wrap;
   gap: 6px;
-  margin: 4px 0 10px;
+  margin-bottom: 12px;
+}
+.budget-slider {
+  width: 100%;
+  margin: 0 4px;
+  padding: 0 8px;
+  box-sizing: border-box;
+}
+.budget-slider :deep(.el-slider__runway) {
+  margin: 12px 0;
+}
+.budget-range {
+  display: flex;
+  justify-content: space-between;
+  font-size: 12px;
+  color: var(--hc-muted);
+  margin-top: -2px;
 }
 .bundle-card {
   padding: 12px;

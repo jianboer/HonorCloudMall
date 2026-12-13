@@ -146,7 +146,7 @@ async function confirm(id) {
 
 async function afterSale(row) {
   try {
-    await aftersaleDialog.value.open(row.orderNo)
+    await aftersaleDialog.value.open(row.orderNo, { payAmount: row.payAmount })
     ElMessage.success('售后申请已提交')
   } catch (e) {
     if (e !== 'cancel') ElMessage.error(e.message || '提交失败')

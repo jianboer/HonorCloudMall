@@ -53,7 +53,16 @@ async function approve(id, pass) {
 }
 
 async function refund(row) {
-  const { value } = await ElMessageBox.prompt('退款金额', '售后退款', { inputValue: '10' })
+  const suggested = row.refundAmount != null ? String(row.refundAmount) : '10'
+  const { value } = await ElMessageBox.prompt(
+    '退款金额（部分退款可超过商品原价/实付，用于补偿）',
+    '售后退款',
+    {
+      inputValue: suggested,
+      inputPattern: /^\d+(\.\d{1,2})?$/,
+      inputErrorMessage: '请输入有效金额'
+    }
+  )
   await http.post(`/aftersale/admin/${row.id}/refund?amount=${value}`)
   ElMessage.success('已标记退款')
   load()

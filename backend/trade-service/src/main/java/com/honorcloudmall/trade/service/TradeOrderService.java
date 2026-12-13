@@ -1290,8 +1290,12 @@ public class TradeOrderService {
       return;
     }
     String type = refundType != null ? refundType.toUpperCase() : "FULL";
+    boolean full = "FULL".equals(type);
     java.math.BigDecimal target = refundAmount != null ? refundAmount : order.getPayAmount();
-    boolean full = "FULL".equals(type) || target.compareTo(order.getPayAmount()) >= 0;
+    if (target == null || target.signum() <= 0) {
+      throw new BusinessException(ErrorCodes.BAD_REQUEST, "退款金额无效");
+    }
+    // 部分退款允许超过商品原价/实付（运费补偿等），不再因金额>=实付强制改成全额
     List<PaymentRecord> paidList = paymentRecordMapper.selectList(new LambdaQueryWrapper<PaymentRecord>()
         .eq(PaymentRecord::getOrderNo, orderNo).orderByDesc(PaymentRecord::getId).last("LIMIT 1"));
     PaymentRecord paid = paidList.isEmpty() ? null : paidList.get(0);
@@ -1299,14 +1303,8 @@ public class TradeOrderService {
       for (OrderItem item : orderItems(order.getId())) {
         unwrap(inventoryClient.restock(new DeductStockRequest(item.getSkuId(), item.getQuantity())), "库存回滚失败");
       }
-      if (paid != null && "WALLET".equals(paid.getChannel())) {
-        Map<String, Object> wr = new HashMap<>();
-        wr.put("userId", order.getUserId());
-        wr.put("amount", target);
-        unwrap(walletClient.refund(wr), "余额退款失败");
-      }
       refundPointsIfNeeded(order);
-      int earned = order.getPayAmount().intValue();
+      int earned = order.getPayAmount() != null ? order.getPayAmount().intValue() : 0;
       if (earned > 0) {
         Map<String, Object> claw = new HashMap<>();
         claw.put("userId", order.getUserId());
@@ -1320,11 +1318,19 @@ public class TradeOrderService {
         }
       }
     }
+    if (paid != null && "WALLET".equals(paid.getChannel())) {
+      Map<String, Object> wr = new HashMap<>();
+      wr.put("userId", order.getUserId());
+      wr.put("amount", target);
+      unwrap(walletClient.refund(wr), "余额退款失败");
+    }
     String from = order.getStatus();
     order.setStatus(OrderStatus.REFUNDED);
     orderMapper.updateById(order);
+    String overHint = (!full && order.getPayAmount() != null && target.compareTo(order.getPayAmount()) > 0)
+        ? "（含超原价补偿）" : "";
     logStatus(order.getId(), from, OrderStatus.REFUNDED, "aftersale",
-        (full ? "全额" : "部分") + "退款 " + target);
+        (full ? "全额" : "部分") + "退款 " + target + overHint);
     notifyUser(order.getUserId(), "退款完成", "订单 " + orderNo + " 退款已处理");
   }
 

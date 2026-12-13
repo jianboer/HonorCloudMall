@@ -23,7 +23,26 @@
         </el-radio-group>
       </el-form-item>
       <el-form-item v-if="refundType === 'PARTIAL'" label="退款金额">
-        <el-input-number v-model="refundAmount" :min="0.01" :precision="2" :step="1" style="width: 100%" />
+        <el-input-number
+          v-model="refundAmount"
+          :min="0.01"
+          :max="999999"
+          :precision="2"
+          :step="1"
+          style="width: 100%"
+        />
+        <p class="amount-hint">
+          <span v-if="orderPayAmount != null">订单实付 ¥{{ Number(orderPayAmount).toFixed(2) }} · </span>
+          部分退款金额可超过商品原价/实付（如运费、补偿），上限 ¥999999
+        </p>
+        <el-alert
+          v-if="exceedsPay"
+          type="warning"
+          :closable="false"
+          show-icon
+          title="当前金额高于订单实付，将按补偿退款处理"
+          style="margin-top: 8px"
+        />
       </el-form-item>
     </el-form>
     <template #footer>
@@ -34,13 +53,14 @@
 </template>
 
 <script setup>
-import { ref } from 'vue'
+import { computed, ref } from 'vue'
 import { ElMessage } from 'element-plus'
 import http, { newIdempotentKey } from '../api'
 
 const visible = ref(false)
 const submitting = ref(false)
 const orderNo = ref('')
+const orderPayAmount = ref(null)
 const reasonOptions = ref(['其他'])
 const selectedReasons = ref([])
 const otherText = ref('')
@@ -50,6 +70,13 @@ const refundAmount = ref(null)
 let pendingResolve = null
 let pendingReject = null
 let submittedOk = false
+
+const exceedsPay = computed(() => {
+  if (refundType.value !== 'PARTIAL' || orderPayAmount.value == null || refundAmount.value == null) {
+    return false
+  }
+  return Number(refundAmount.value) > Number(orderPayAmount.value)
+})
 
 async function loadReasons() {
   try {
@@ -75,6 +102,7 @@ function reset() {
   refundType.value = 'FULL'
   refundAmount.value = null
   orderNo.value = ''
+  orderPayAmount.value = null
   pendingResolve = null
   pendingReject = null
   submittedOk = false
@@ -119,9 +147,14 @@ async function submit() {
   }
 }
 
-/** @returns {Promise<void>} */
-function open(no) {
+/**
+ * @param {string} no
+ * @param {{ payAmount?: number|string|null }} [opts]
+ * @returns {Promise<void>}
+ */
+function open(no, opts = {}) {
   orderNo.value = no
+  orderPayAmount.value = opts.payAmount != null ? Number(opts.payAmount) : null
   visible.value = true
   loadReasons()
   return new Promise((resolve, reject) => {
@@ -144,5 +177,12 @@ defineExpose({ open })
 .reason-group :deep(.el-checkbox) {
   margin-right: 0;
   height: auto;
+}
+
+.amount-hint {
+  margin: 6px 0 0;
+  font-size: 12px;
+  color: var(--hc-muted, #64748b);
+  line-height: 1.4;
 }
 </style>

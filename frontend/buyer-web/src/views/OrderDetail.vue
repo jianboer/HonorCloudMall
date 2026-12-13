@@ -485,7 +485,9 @@ async function contactCs() {
 
 async function openAftersale() {
   try {
-    await aftersaleDialog.value.open(detail.value.order.orderNo)
+    await aftersaleDialog.value.open(detail.value.order.orderNo, {
+      payAmount: detail.value.order.payAmount
+    })
     ElMessage.success('售后申请已提交')
   } catch (e) {
     if (e !== 'cancel') ElMessage.error(e.message || '提交失败')
