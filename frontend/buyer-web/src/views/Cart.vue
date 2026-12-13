@@ -68,6 +68,31 @@
             :title="`再买 ¥${shipGap.toFixed(2)} 即可包邮`"
             :description="shipGapHint"
           />
+          <el-alert
+            v-if="promoGap > 0"
+            class="ship-gap"
+            type="info"
+            :closable="false"
+            show-icon
+            :title="`再买 ¥${promoGap.toFixed(2)} 可享满减「${promoGapRuleTitle}」`"
+          />
+          <div v-if="gapFillItems.length" class="gap-fill">
+            <div class="gap-fill__label">凑单推荐（盖差额）</div>
+            <div
+              v-for="it in gapFillItems"
+              :key="'gap-' + it.skuId"
+              class="gap-fill__row"
+            >
+              <div class="gap-fill__meta">
+                <span class="gap-fill__name">{{ it.name }}</span>
+                <span class="gap-fill__price">¥{{ Number(it.price).toFixed(2) }}</span>
+                <el-tag size="small" effect="plain" round>{{ gapCoverLabel(it) }}</el-tag>
+              </div>
+              <el-button size="small" type="warning" plain :loading="gapAddingId === it.skuId" @click="addGapFill(it)">
+                一键加购
+              </el-button>
+            </div>
+          </div>
           <div v-if="preview && Number(preview.couponDiscount) > 0" class="summary-row discount">
             <span>优惠券</span><span>-¥{{ preview.couponDiscount }}</span>
           </div>
@@ -374,6 +399,53 @@ const shipGapHint = computed(() => {
   if (cheap.length) return `可一键加购：${cheap.join('、')}`
   return '可在下方「强相关推荐」加购低价配套凑单'
 })
+const promoGapRule = computed(() => {
+  const amount = goodsAmount.value
+  const rules = [...(fullReductionRules.value || [])]
+    .filter((r) => Number(r.minAmount) > amount)
+    .sort((a, b) => Number(a.minAmount) - Number(b.minAmount))
+  return rules[0] || null
+})
+const promoGap = computed(() => {
+  if (!promoGapRule.value) return 0
+  return Math.max(0, Number(promoGapRule.value.minAmount) - goodsAmount.value)
+})
+const promoGapRuleTitle = computed(() => promoGapRule.value?.title || '满减')
+const activeGap = computed(() => {
+  if (shipGap.value > 0) return shipGap.value
+  if (promoGap.value > 0) return promoGap.value
+  return 0
+})
+const gapFillItems = computed(() => {
+  const gap = activeGap.value
+  if (gap <= 0) return []
+  const ceiling = gap + 35
+  return [...relatedItems.value]
+    .filter((it) => Number(it.price) > 0 && Number(it.price) <= ceiling)
+    .sort((a, b) => {
+      const da = Math.abs(Number(a.price) - gap)
+      const db = Math.abs(Number(b.price) - gap)
+      return da - db
+    })
+    .slice(0, 3)
+})
+const gapAddingId = ref(null)
+
+function gapCoverLabel(it) {
+  const gap = activeGap.value
+  const price = Number(it.price)
+  if (price >= gap) return '可盖差额'
+  return `还差 ¥${(gap - price).toFixed(2)}`
+}
+
+async function addGapFill(item) {
+  gapAddingId.value = item.skuId
+  try {
+    await addOneRelated(item)
+  } finally {
+    gapAddingId.value = null
+  }
+}
 const estimatedPay = computed(() => {
   if (preview.value?.payAmount != null) {
     return Number(preview.value.payAmount)
@@ -796,6 +868,46 @@ async function oneClickAddRelated() {
 }
 .ship-gap {
   margin-bottom: 10px;
+}
+.gap-fill {
+  margin: 0 0 12px;
+  padding: 10px;
+  border-radius: 10px;
+  background: #fff7ed;
+  border: 1px solid #fed7aa;
+}
+.gap-fill__label {
+  font-size: 12px;
+  color: #9a3412;
+  margin-bottom: 8px;
+  font-weight: 600;
+}
+.gap-fill__row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 6px;
+}
+.gap-fill__row:last-child { margin-bottom: 0; }
+.gap-fill__meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+.gap-fill__name {
+  font-size: 13px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  max-width: 140px;
+}
+.gap-fill__price {
+  color: #dc2626;
+  font-weight: 700;
+  font-size: 13px;
 }
 .settle-block {
   margin-bottom: 10px;

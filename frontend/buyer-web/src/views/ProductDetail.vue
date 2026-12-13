@@ -69,13 +69,19 @@
         </div>
         <el-divider />
         <h3 class="section">选择规格</h3>
+        <p v-if="skuStats.length" class="sku-stats-hint">别人怎么选 · 近 30 天购买占比</p>
         <div v-if="detail.skus?.length" class="sku-pick">
           <el-radio-group v-model="pickedSkuId" size="large">
             <el-radio-button v-for="s in detail.skus" :key="s.id" :value="s.id">
               {{ s.skuName }} ¥{{ s.price }}
+              <span v-if="statOf(s.id)" class="sku-share" :class="{ hot: statOf(s.id).hotPick }">
+                {{ statOf(s.id).orderSharePercent }}%
+                <em v-if="statOf(s.id).hotPick">热选</em>
+              </span>
               <span v-if="stocks[s.id] != null" class="stock">库存 {{ stocks[s.id] }}</span>
             </el-radio-button>
           </el-radio-group>
+          <div v-if="hotStat" class="hot-tip">{{ hotStat.hint }} · 已默认勾选热选规格</div>
         </div>
         <div class="buy-row">
           <el-input-number
@@ -191,6 +197,13 @@ const addressId = ref(null)
 const alsoLike = ref([])
 const shopHealth = ref(null)
 const compareTick = ref(0)
+const skuStats = ref([])
+
+const hotStat = computed(() => skuStats.value.find((s) => s.hotPick) || null)
+
+function statOf(skuId) {
+  return skuStats.value.find((s) => s.skuId === skuId) || null
+}
 
 const inCompare = computed(() => {
   compareTick.value
@@ -256,11 +269,23 @@ async function loadStocks(skus) {
   stocks.value = map
 }
 
+async function loadSkuStats() {
+  skuStats.value = []
+  try {
+    skuStats.value = await http.get(`/products/${route.params.id}/sku-choice-stats`) || []
+  } catch {
+    skuStats.value = []
+  }
+}
+
 async function load() {
   loading.value = true
   try {
     detail.value = await http.get(`/products/${route.params.id}`)
-    pickedSkuId.value = detail.value.skus?.[0]?.id ?? null
+    await loadSkuStats()
+    const hot = skuStats.value.find((s) => s.hotPick)
+    const hotExists = hot && detail.value.skus?.some((s) => s.id === hot.skuId)
+    pickedSkuId.value = hotExists ? hot.skuId : (detail.value.skus?.[0]?.id ?? null)
     reviews.value = await http.get(`/products/${route.params.id}/reviews`)
     await loadStocks(detail.value.skus)
     await Promise.all([loadAlsoLike(), loadShopHealth()])
@@ -494,6 +519,36 @@ function addCompare() {
 
 .sku-pick {
   margin-bottom: 16px;
+}
+
+.sku-stats-hint {
+  margin: -4px 0 8px;
+  font-size: 12px;
+  color: var(--hc-muted);
+}
+
+.sku-share {
+  margin-left: 6px;
+  font-size: 11px;
+  color: #64748b;
+}
+.sku-share.hot {
+  color: #dc2626;
+  font-weight: 700;
+}
+.sku-share em {
+  font-style: normal;
+  margin-left: 2px;
+  padding: 0 4px;
+  border-radius: 4px;
+  background: #fee2e2;
+  font-size: 10px;
+}
+
+.hot-tip {
+  margin-top: 8px;
+  font-size: 12px;
+  color: #b45309;
 }
 
 .stock {

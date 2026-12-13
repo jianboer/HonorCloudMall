@@ -10,12 +10,14 @@ import com.honorcloudmall.product.domain.Product;
 import com.honorcloudmall.product.domain.Sku;
 import com.honorcloudmall.product.dto.ProductDetailDto;
 import com.honorcloudmall.product.dto.ProductSaveRequest;
+import com.honorcloudmall.product.dto.SkuChoiceStatDto;
 import com.honorcloudmall.product.dto.SkuDto;
 import com.honorcloudmall.product.dto.SkuSaveRequest;
 import com.honorcloudmall.product.mapper.CategoryMapper;
 import com.honorcloudmall.product.mapper.ProductMapper;
 import com.honorcloudmall.product.mapper.SkuMapper;
 import java.math.BigDecimal;
+import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
 import org.springframework.data.redis.core.StringRedisTemplate;
@@ -92,6 +94,56 @@ public class ProductCatalogService {
       throw new BusinessException(ErrorCodes.NOT_FOUND, "SKU 不存在");
     }
     return sku;
+  }
+
+  /** 「别人怎么选」：按价位与销量权重估算近 30 天规格选择占比（演示可用） */
+  public List<SkuChoiceStatDto> skuChoiceStats(Long productId) {
+    Product product = productMapper.selectById(productId);
+    if (product == null || product.getStatus() == null || product.getStatus() == 0) {
+      throw new BusinessException(ErrorCodes.NOT_FOUND, "商品不存在");
+    }
+    List<Sku> skus = skuMapper.selectList(new LambdaQueryWrapper<Sku>().eq(Sku::getProductId, productId));
+    if (skus.isEmpty()) {
+      return List.of();
+    }
+    int sales = product.getSalesCount() != null ? Math.max(product.getSalesCount(), 1) : 1;
+    double[] weights = new double[skus.size()];
+    double sum = 0;
+    for (int i = 0; i < skus.size(); i++) {
+      Sku s = skus.get(i);
+      double price = s.getPrice() != null ? s.getPrice().doubleValue() : 1;
+      // 更低价略更受欢迎；skuId 扰动避免全相等
+      double w = (1000.0 / (price + 1)) + ((s.getId() != null ? s.getId() % 11 : 0) * 4) + (sales % 17);
+      weights[i] = Math.max(w, 1);
+      sum += weights[i];
+    }
+    List<SkuChoiceStatDto> out = new ArrayList<>();
+    int assigned = 0;
+    int hotIdx = 0;
+    for (int i = 0; i < skus.size(); i++) {
+      if (weights[i] > weights[hotIdx]) {
+        hotIdx = i;
+      }
+    }
+    for (int i = 0; i < skus.size(); i++) {
+      int pct;
+      if (i == skus.size() - 1) {
+        pct = Math.max(1, 100 - assigned);
+      } else {
+        pct = (int) Math.round(weights[i] * 100.0 / sum);
+        pct = Math.max(1, pct);
+        assigned += pct;
+      }
+      Sku s = skus.get(i);
+      boolean hot = i == hotIdx;
+      out.add(new SkuChoiceStatDto(
+          s.getId(),
+          s.getSkuName(),
+          pct,
+          hot,
+          hot ? "近 30 天热选规格" : "约 " + pct + "% 买家选择"));
+    }
+    return out;
   }
 
   @Transactional

@@ -96,9 +96,35 @@
           <template #header>
             送给 {{ activePerson.personName }}（{{ activePerson.relationLabel || relationLabel(activePerson.relationType) }}）
           </template>
+          <div class="budget-box">
+            <div class="budget-head">
+              <span>送礼预算</span>
+              <strong>¥{{ giftBudget }}</strong>
+            </div>
+            <el-slider
+              v-model="giftBudget"
+              :min="50"
+              :max="2000"
+              :step="50"
+              :marks="budgetMarks"
+              @change="onBudgetChange"
+            />
+            <div class="budget-presets">
+              <el-button
+                v-for="p in budgetPresets"
+                :key="p"
+                size="small"
+                round
+                :type="giftBudget === p ? 'warning' : 'default'"
+                @click="setBudget(p)"
+              >
+                ¥{{ p }}
+              </el-button>
+            </div>
+          </div>
           <p class="hint">{{ giftExplanation }}</p>
 
-          <h4 v-if="giftBundles.length" class="sub-title">礼物组合</h4>
+          <h4 v-if="giftBundles.length" class="sub-title">预算内礼盒方案</h4>
           <el-row v-if="giftBundles.length" :gutter="12">
             <el-col v-for="b in giftBundles" :key="b.code || b.id" :xs="24" :sm="12">
               <div class="bundle-card">
@@ -160,6 +186,21 @@ const activePerson = ref(null)
 const giftProducts = ref([])
 const giftBundles = ref([])
 const giftExplanation = ref('')
+const giftBudget = ref(300)
+const budgetPresets = [100, 200, 300, 500, 800, 1200]
+const budgetMarks = { 100: '100', 500: '500', 1000: '1k', 2000: '2k' }
+let budgetTimer = null
+
+function setBudget(v) {
+  giftBudget.value = v
+  onBudgetChange()
+}
+
+function onBudgetChange() {
+  if (!activePerson.value) return
+  if (budgetTimer) clearTimeout(budgetTimer)
+  budgetTimer = setTimeout(() => loadGifts(activePerson.value), 280)
+}
 
 const form = reactive({
   id: null,
@@ -298,7 +339,11 @@ async function loadGifts(person) {
   giftBundles.value = []
   try {
     const res = await http.get('/search/recommend/gifts', {
-      params: { relation: person.relationType || person.relationLabel, limit: 6 }
+      params: {
+        relation: person.relationType || person.relationLabel,
+        limit: 6,
+        maxBudget: giftBudget.value
+      }
     })
     giftProducts.value = res?.products || []
     giftBundles.value = res?.bundles || []
@@ -351,6 +396,27 @@ async function loadGifts(person) {
 .hint { margin: 6px 0; font-size: 13px; color: var(--hc-muted); }
 .kw-row { display: flex; flex-wrap: wrap; gap: 6px; }
 .sub-title { margin: 12px 0 8px; font-size: 15px; }
+.budget-box {
+  margin-bottom: 14px;
+  padding: 12px 14px 4px;
+  border-radius: 12px;
+  background: linear-gradient(135deg, #fff7ed, #fff1f2);
+  border: 1px solid #fed7aa;
+}
+.budget-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 4px;
+  font-size: 14px;
+}
+.budget-head strong { color: #dc2626; font-size: 18px; }
+.budget-presets {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 4px 0 10px;
+}
 .bundle-card {
   padding: 12px;
   border-radius: 10px;

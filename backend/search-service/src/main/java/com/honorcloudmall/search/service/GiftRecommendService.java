@@ -52,19 +52,27 @@ public class GiftRecommendService {
   }
 
   public GiftRecommendResponse recommend(String relationType, int limit) {
+    return recommend(relationType, limit, null);
+  }
+
+  public GiftRecommendResponse recommend(String relationType, int limit, BigDecimal maxBudget) {
     RelationGift rel = resolve(relationType);
     int size = Math.max(1, Math.min(limit, 12));
     Map<Long, SearchProductIndex> pool = new LinkedHashMap<>();
     for (String kw : rel.keywords()) {
       PageResult<SearchProductIndex> page = productSearchService.search(
-          kw, null, null, null, null, null, 2, 1, 6);
+          kw, null, null, null, null, null, 2, 1, 8);
       if (page.records() == null) {
         continue;
       }
       for (SearchProductIndex p : page.records()) {
-        if (p.getProductId() != null) {
-          pool.putIfAbsent(p.getProductId(), p);
+        if (p.getProductId() == null) {
+          continue;
         }
+        if (maxBudget != null && p.getMinPrice() != null && p.getMinPrice().compareTo(maxBudget) > 0) {
+          continue;
+        }
+        pool.putIfAbsent(p.getProductId(), p);
         if (pool.size() >= size) {
           break;
         }
@@ -74,14 +82,18 @@ public class GiftRecommendService {
       }
     }
     List<SearchProductIndex> products = new ArrayList<>(pool.values()).stream().limit(size).toList();
-    List<GiftBundleDto> bundles = loadBundles(rel, products);
+    List<GiftBundleDto> bundles = loadBundles(rel, products, maxBudget);
     String explanation = "根据身份「" + rel.label() + "」推荐：" + rel.hint()
         + "。关键词：" + String.join("、", rel.keywords());
+    if (maxBudget != null) {
+      explanation += "。预算上限 ¥" + maxBudget.stripTrailingZeros().toPlainString();
+    }
     return new GiftRecommendResponse(
         rel.code(), rel.label(), explanation, rel.keywords(), products, bundles);
   }
 
-  private List<GiftBundleDto> loadBundles(RelationGift rel, List<SearchProductIndex> products) {
+  private List<GiftBundleDto> loadBundles(
+      RelationGift rel, List<SearchProductIndex> products, BigDecimal maxBudget) {
     ApiResponse<List<AgentSceneBundleWire>> res = productAgentClient.sceneBundles();
     List<AgentSceneBundleWire> all = (res != null && res.code() == 0 && res.data() != null)
         ? res.data()
@@ -97,7 +109,7 @@ public class GiftRecommendService {
     List<GiftBundleDto> out = new ArrayList<>();
     for (String code : prefer) {
       AgentSceneBundleWire b = byCode.get(code.toLowerCase(Locale.ROOT));
-      if (b == null) {
+      if (b == null || overBudget(b.getBundlePrice(), maxBudget)) {
         continue;
       }
       out.add(toGiftBundle(b, rel));
@@ -108,6 +120,9 @@ public class GiftRecommendService {
 
     if (out.isEmpty()) {
       for (AgentSceneBundleWire b : all) {
+        if (overBudget(b.getBundlePrice(), maxBudget)) {
+          continue;
+        }
         String text = safe(b.getTitle()) + " " + safe(b.getSubtitle()) + " " + safe(b.getCode());
         boolean hit = false;
         for (String kw : rel.keywords()) {
@@ -126,9 +141,16 @@ public class GiftRecommendService {
     }
 
     if (out.isEmpty()) {
-      out.add(syntheticBundle(rel, products));
+      GiftBundleDto syn = syntheticBundle(rel, products, maxBudget);
+      if (syn != null) {
+        out.add(syn);
+      }
     }
     return out;
+  }
+
+  private static boolean overBudget(BigDecimal price, BigDecimal maxBudget) {
+    return maxBudget != null && price != null && price.compareTo(maxBudget) > 0;
   }
 
   private GiftBundleDto toGiftBundle(AgentSceneBundleWire b, RelationGift rel) {
@@ -141,7 +163,8 @@ public class GiftRecommendService {
         "适合送给" + rel.label() + "的组合礼");
   }
 
-  private static GiftBundleDto syntheticBundle(RelationGift rel, List<SearchProductIndex> products) {
+  private static GiftBundleDto syntheticBundle(
+      RelationGift rel, List<SearchProductIndex> products, BigDecimal maxBudget) {
     BigDecimal price = BigDecimal.ZERO;
     List<String> names = new ArrayList<>();
     for (SearchProductIndex p : products) {
@@ -160,6 +183,12 @@ public class GiftRecommendService {
         : String.join(" + ", names);
     if (price.compareTo(BigDecimal.ZERO) <= 0) {
       price = new BigDecimal("199.00");
+    }
+    if (maxBudget != null && price.compareTo(maxBudget) > 0) {
+      price = maxBudget;
+    }
+    if (maxBudget != null && price.compareTo(BigDecimal.ZERO) <= 0) {
+      return null;
     }
     return new GiftBundleDto(
         null,

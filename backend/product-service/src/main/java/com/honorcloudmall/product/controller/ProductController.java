@@ -9,6 +9,7 @@ import com.honorcloudmall.product.domain.Product;
 import com.honorcloudmall.product.domain.Sku;
 import com.honorcloudmall.product.dto.ProductDetailDto;
 import com.honorcloudmall.product.dto.ProductSaveRequest;
+import com.honorcloudmall.product.dto.SkuChoiceStatDto;
 import com.honorcloudmall.product.domain.Brand;
 import com.honorcloudmall.product.dto.CategoryTreeNode;
 import com.honorcloudmall.product.service.MallCatalogService;
@@ -92,6 +93,12 @@ public class ProductController {
       @RequestHeader(value = ServiceConstants.HEADER_USER_ID, required = false) Long userId) {
     footprintService.record(userId, id);
     return ApiResponse.ok(catalogService.detail(id));
+  }
+
+  /** 别人怎么选：规格购买占比 */
+  @GetMapping("/{id}/sku-choice-stats")
+  public ApiResponse<List<SkuChoiceStatDto>> skuChoiceStats(@PathVariable Long id) {
+    return ApiResponse.ok(catalogService.skuChoiceStats(id));
   }
 
   @GetMapping("/skus/{skuId}")

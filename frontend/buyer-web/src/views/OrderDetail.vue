@@ -72,6 +72,16 @@
             <span>{{ checklistDone }}/{{ checklist.length }}</span>
           </div>
         </template>
+        <div v-if="checklistVideo" class="unbox-video">
+          <p class="unbox-video__title">{{ checklistVideoTitle }}</p>
+          <video
+            class="unbox-video__player"
+            :src="checklistVideo"
+            controls
+            playsinline
+            preload="metadata"
+          />
+        </div>
         <el-checkbox-group v-model="checklistChecked">
           <div v-for="t in checklist" :key="t.id" class="check-row">
             <el-checkbox :label="t.id">{{ t.text }}</el-checkbox>
@@ -202,6 +212,8 @@ const aftersaleDialog = ref(null)
 const payCountdown = ref('')
 const checklist = ref([])
 const checklistChecked = ref([])
+const checklistVideo = ref('')
+const checklistVideoTitle = ref('')
 const upsellOpen = ref(false)
 const upsellItems = ref([])
 const upsellExplanation = ref('')
@@ -277,7 +289,10 @@ function tickCountdown() {
 
 function hydrateChecklist() {
   const items = detail.value?.items || []
-  checklist.value = buildUnboxingChecklist(items)
+  const built = buildUnboxingChecklist(items)
+  checklist.value = built.tasks || built || []
+  checklistVideo.value = built.videoUrl || ''
+  checklistVideoTitle.value = built.videoTitle || '开箱要点'
   const saved = localStorage.getItem(`order_checklist_${route.params.id}`)
   try {
     checklistChecked.value = saved ? JSON.parse(saved) : []
@@ -506,6 +521,23 @@ async function applyInvoice() {
   align-items: center;
 }
 .check-row { margin-bottom: 6px; }
+.unbox-video {
+  margin-bottom: 12px;
+  padding: 10px;
+  border-radius: 10px;
+  background: #0f172a0a;
+}
+.unbox-video__title {
+  margin: 0 0 8px;
+  font-size: 13px;
+  color: var(--hc-muted);
+}
+.unbox-video__player {
+  width: 100%;
+  max-height: 220px;
+  border-radius: 8px;
+  background: #000;
+}
 .upsell-tip { color: var(--hc-muted); font-size: 13px; margin: 0 0 12px; }
 .upsell-item {
   display: flex;

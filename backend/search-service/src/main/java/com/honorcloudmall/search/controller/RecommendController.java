@@ -49,12 +49,13 @@ public class RecommendController {
     return ApiResponse.ok(profileRecommendService.recommendForCheckout(ids, limit));
   }
 
-  /** 按身份关系推荐生日礼物 / 组合 */
+  /** 按身份关系推荐生日礼物 / 组合；可选 maxBudget 过滤送礼预算 */
   @GetMapping("/gifts")
   public ApiResponse<GiftRecommendResponse> gifts(
       @RequestParam String relation,
-      @RequestParam(defaultValue = "6") int limit) {
-    return ApiResponse.ok(giftRecommendService.recommend(relation, limit));
+      @RequestParam(defaultValue = "6") int limit,
+      @RequestParam(required = false) java.math.BigDecimal maxBudget) {
+    return ApiResponse.ok(giftRecommendService.recommend(relation, limit, maxBudget));
   }
 
   /** 手动刷新订单共现（演示/运维） */
