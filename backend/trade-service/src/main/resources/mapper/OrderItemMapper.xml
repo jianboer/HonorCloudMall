@@ -1,0 +1,64 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+    "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.honorcloudmall.trade.mapper.OrderItemMapper">
+
+  <resultMap id="OrderItemResultMap" type="com.honorcloudmall.trade.domain.OrderItem">
+    <id property="id" column="id"/>
+    <result property="orderId" column="order_id"/>
+    <result property="skuId" column="sku_id"/>
+    <result property="productName" column="product_name"/>
+    <result property="skuName" column="sku_name"/>
+    <result property="price" column="price"/>
+    <result property="quantity" column="quantity"/>
+    <result property="shopId" column="shop_id"/>
+    <result property="specSwapped" column="spec_swapped"/>
+  </resultMap>
+
+  <sql id="Base_Column_List">
+    id, order_id, sku_id, product_name, sku_name, price, quantity, shop_id, spec_swapped
+  </sql>
+
+  <select id="selectDistinctOrderIdsByShopId" resultType="long">
+    SELECT DISTINCT order_id FROM order_items WHERE shop_id = #{shopId}
+  </select>
+
+  <select id="selectByShopId" resultMap="OrderItemResultMap">
+    SELECT <include refid="Base_Column_List"/>
+    FROM order_items
+    WHERE shop_id = #{shopId}
+  </select>
+
+  <select id="selectByOrderId" resultMap="OrderItemResultMap">
+    SELECT <include refid="Base_Column_List"/>
+    FROM order_items
+    WHERE order_id = #{orderId}
+  </select>
+
+  <select id="selectByOrderIds" resultMap="OrderItemResultMap">
+    SELECT <include refid="Base_Column_List"/>
+    FROM order_items
+    <where>
+      <if test="orderIds != null and orderIds.size() &gt; 0">
+        order_id IN
+        <foreach collection="orderIds" item="oid" open="(" separator="," close=")">
+          #{oid}
+        </foreach>
+      </if>
+    </where>
+    ORDER BY id DESC
+  </select>
+
+  <select id="selectBySkuIds" resultMap="OrderItemResultMap">
+    SELECT <include refid="Base_Column_List"/>
+    FROM order_items
+    <where>
+      <if test="skuIds != null and skuIds.size() &gt; 0">
+        sku_id IN
+        <foreach collection="skuIds" item="sid" open="(" separator="," close=")">
+          #{sid}
+        </foreach>
+      </if>
+    </where>
+  </select>
+</mapper>

@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+    "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.honorcloudmall.promotion.mapper.GroupBuyActivityMapper">
+
+  <sql id="Base_Column_List">
+    id, product_id, sku_id, title, group_price, original_price,
+    required_members, hours_to_expire, start_time, end_time, status
+  </sql>
+
+  <select id="selectOngoing" resultType="GroupBuyActivity">
+    SELECT
+    <include refid="Base_Column_List"/>
+    FROM group_buy_activities
+    WHERE status = 1
+      AND start_time &lt;= #{now}
+      AND end_time &gt;= #{now}
+  </select>
+
+  <select id="countByTitle" resultType="long">
+    SELECT COUNT(1)
+    FROM group_buy_activities
+    WHERE title = #{title}
+  </select>
+
+  <select id="selectBySkuId" resultType="GroupBuyActivity">
+    SELECT
+    <include refid="Base_Column_List"/>
+    FROM group_buy_activities
+    WHERE sku_id = #{skuId}
+  </select>
+</mapper>

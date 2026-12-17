@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+    "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.honorcloudmall.product.mapper.BannerMapper">
+
+  <resultMap id="BannerResultMap" type="com.honorcloudmall.product.domain.Banner">
+    <id property="id" column="id"/>
+    <result property="shopId" column="shop_id"/>
+    <result property="title" column="title"/>
+    <result property="imageUrl" column="image_url"/>
+    <result property="linkUrl" column="link_url"/>
+    <result property="sortOrder" column="sort_order"/>
+    <result property="status" column="status"/>
+  </resultMap>
+
+  <sql id="Base_Column_List">
+    id, shop_id, title, image_url, link_url, sort_order, status
+  </sql>
+
+<select id="selectActiveByShopId" resultMap="BannerResultMap">
+    SELECT <include refid="Base_Column_List"/> FROM banners
+    WHERE status = 1 AND shop_id = #{shopId} ORDER BY sort_order ASC
+  </select>
+</mapper>

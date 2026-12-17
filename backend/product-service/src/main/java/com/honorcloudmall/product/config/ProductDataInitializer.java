@@ -1,6 +1,5 @@
 package com.honorcloudmall.product.config;
 
-import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.honorcloudmall.product.domain.Brand;
 import com.honorcloudmall.product.domain.Category;
 import com.honorcloudmall.product.domain.HotKeyword;
@@ -71,8 +70,7 @@ public class ProductDataInitializer implements CommandLineRunner {
   }
 
   private void ensureSceneBundle(String code, String title, String subtitle, String price) {
-    SceneBundle existing = sceneBundleMapper.selectOne(
-        new LambdaQueryWrapper<SceneBundle>().eq(SceneBundle::getCode, code));
+    SceneBundle existing = sceneBundleMapper.selectByCode(code);
     if (existing == null) {
       SceneBundle b = new SceneBundle();
       b.setCode(code);
@@ -98,16 +96,16 @@ public class ProductDataInitializer implements CommandLineRunner {
   }
 
   private void seedDemoProducts() {
-    Brand honor = brandMapper.selectOne(new LambdaQueryWrapper<Brand>().eq(Brand::getName, "荣耀"));
-    Brand daily = brandMapper.selectOne(new LambdaQueryWrapper<Brand>().eq(Brand::getName, "日用百选"));
-    Brand audio = brandMapper.selectOne(new LambdaQueryWrapper<Brand>().eq(Brand::getName, "声动科技"));
-    Shop shop = shopMapper.selectOne(new LambdaQueryWrapper<Shop>().eq(Shop::getName, "荣耀官方旗舰店"));
+    Brand honor = brandMapper.selectByName("荣耀");
+    Brand daily = brandMapper.selectByName("日用百选");
+    Brand audio = brandMapper.selectByName("声动科技");
+    Shop shop = shopMapper.selectByName("荣耀官方旗舰店");
     long shopId = shop != null ? shop.getId() : 1L;
 
-    Category tablet = categoryMapper.selectOne(new LambdaQueryWrapper<Category>().eq(Category::getName, "平板"));
-    Category phone = categoryMapper.selectOne(new LambdaQueryWrapper<Category>().eq(Category::getName, "手机"));
-    Category kitchen = categoryMapper.selectOne(new LambdaQueryWrapper<Category>().eq(Category::getName, "厨具"));
-    Category home = categoryMapper.selectOne(new LambdaQueryWrapper<Category>().eq(Category::getName, "家居"));
+    Category tablet = categoryMapper.selectByName("平板");
+    Category phone = categoryMapper.selectByName("手机");
+    Category kitchen = categoryMapper.selectByName("厨具");
+    Category home = categoryMapper.selectByName("家居");
 
     if (tablet != null && honor != null) {
       Product p1 = ensureProduct("荣耀平板", "11 英寸 2.5K 护眼屏 · 学习办公", tablet.getId(), shopId, honor.getId(), "1999.00", 1280);
@@ -173,9 +171,7 @@ public class ProductDataInitializer implements CommandLineRunner {
   }
 
   private Category ensureCategory(String name, Long parentId, int sort) {
-    Category existing = categoryMapper.selectOne(new LambdaQueryWrapper<Category>()
-        .eq(Category::getName, name)
-        .eq(Category::getParentId, parentId));
+    Category existing = categoryMapper.selectByNameAndParentId(name, parentId);
     if (existing != null) {
       return existing;
     }
@@ -194,7 +190,7 @@ public class ProductDataInitializer implements CommandLineRunner {
       shopMapper.insert(shop);
     } else {
       // 历史数据可能缺店主，导致商家端选择栏看不到已上线店铺
-      Shop flagship = shopMapper.selectOne(new LambdaQueryWrapper<Shop>().eq(Shop::getName, "荣耀官方旗舰店"));
+      Shop flagship = shopMapper.selectByName("荣耀官方旗舰店");
       if (flagship != null && (flagship.getOwnerUserId() == null || flagship.getOwnerUserId() <= 0)) {
         flagship.setOwnerUserId(MERCHANT_USER_ID);
         if (flagship.getStatus() == null) {
@@ -207,7 +203,7 @@ public class ProductDataInitializer implements CommandLineRunner {
       brand("荣耀", "https://placehold.co/64?text=H");
       brand("日用百选", "https://placehold.co/64?text=D");
       brand("声动科技", "https://placehold.co/64?text=A");
-    } else if (brandMapper.selectCount(new LambdaQueryWrapper<Brand>().eq(Brand::getName, "声动科技")) == 0) {
+    } else if (brandMapper.countByName("声动科技") == 0) {
       brand("声动科技", "https://placehold.co/64?text=A");
     }
     if (navEntryMapper.selectCount(null) == 0) {
@@ -235,7 +231,7 @@ public class ProductDataInitializer implements CommandLineRunner {
       }
     } else {
       for (String kw : new String[] {"耳机", "四件套", "电饭煲"}) {
-        if (hotKeywordMapper.selectCount(new LambdaQueryWrapper<HotKeyword>().eq(HotKeyword::getKeyword, kw)) == 0) {
+        if (hotKeywordMapper.countByKeyword(kw) == 0) {
           HotKeyword hk = new HotKeyword();
           hk.setKeyword(kw);
           hk.setShopId(0L);
@@ -254,7 +250,7 @@ public class ProductDataInitializer implements CommandLineRunner {
       Long brandId,
       String minPrice,
       int salesCount) {
-    Product existing = productMapper.selectOne(new LambdaQueryWrapper<Product>().eq(Product::getName, name));
+    Product existing = productMapper.selectByName(name);
     if (existing != null) {
       return existing;
     }
@@ -262,10 +258,7 @@ public class ProductDataInitializer implements CommandLineRunner {
   }
 
   private void ensureSku(Long productId, String skuName, String price) {
-    Long exists = skuMapper.selectCount(new LambdaQueryWrapper<Sku>()
-        .eq(Sku::getProductId, productId)
-        .eq(Sku::getSkuName, skuName));
-    if (exists != null && exists > 0) {
+    if (skuMapper.countByProductIdAndSkuName(productId, skuName) > 0) {
       return;
     }
     insertSku(productId, skuName, price);

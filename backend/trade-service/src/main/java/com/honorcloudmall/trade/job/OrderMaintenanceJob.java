@@ -1,7 +1,5 @@
 package com.honorcloudmall.trade.job;
 
-import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
-import com.honorcloudmall.common.core.constants.OrderStatus;
 import com.honorcloudmall.common.mq.MqTopics;
 import com.honorcloudmall.trade.domain.Order;
 import com.honorcloudmall.trade.domain.OutboxMessage;
@@ -44,9 +42,7 @@ public class OrderMaintenanceJob {
 
   @Scheduled(fixedDelay = 60_000)
   public void cancelExpiredOrders() {
-    List<Order> expired = orderMapper.selectList(new LambdaQueryWrapper<Order>()
-        .eq(Order::getStatus, OrderStatus.CREATED)
-        .lt(Order::getExpireAt, LocalDateTime.now()));
+    List<Order> expired = orderMapper.selectExpiredCreated(LocalDateTime.now());
     for (Order order : expired) {
       tradeOrderService.systemCancel(order.getId());
     }
@@ -56,11 +52,7 @@ public class OrderMaintenanceJob {
   public void autoConfirmShippedOrders() {
     int days = platformSettingService.getInt("order_auto_confirm_days", 7);
     LocalDateTime shippedBefore = LocalDateTime.now().minusDays(days);
-    List<Order> stale = orderMapper.selectList(new LambdaQueryWrapper<Order>()
-        .eq(Order::getStatus, OrderStatus.SHIPPED)
-        .isNotNull(Order::getShippedAt)
-        .lt(Order::getShippedAt, shippedBefore)
-        .last("LIMIT 100"));
+    List<Order> stale = orderMapper.selectStaleShipped(shippedBefore, 100);
     for (Order order : stale) {
       tradeOrderService.systemConfirmReceive(order.getId());
     }
@@ -73,9 +65,7 @@ public class OrderMaintenanceJob {
 
   @Scheduled(fixedDelay = 30_000)
   public void dispatchOutbox() {
-    List<OutboxMessage> pending = outboxMapper.selectList(new LambdaQueryWrapper<OutboxMessage>()
-        .eq(OutboxMessage::getStatus, "PENDING")
-        .last("LIMIT 50"));
+    List<OutboxMessage> pending = outboxMapper.selectPendingBatch(50);
     for (OutboxMessage msg : pending) {
       try {
         rabbitTemplate.convertAndSend(MqTopics.EXCHANGE_ORDER, msg.getTopic(), msg.getPayload());

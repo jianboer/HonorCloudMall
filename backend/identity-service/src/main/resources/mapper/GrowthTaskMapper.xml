@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+    "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.honorcloudmall.identity.mapper.GrowthTaskMapper">
+
+  <resultMap id="GrowthTaskResultMap" type="com.honorcloudmall.identity.domain.GrowthTask">
+    <id property="id" column="id"/>
+    <result property="taskCode" column="task_code"/>
+    <result property="title" column="title"/>
+    <result property="description" column="description"/>
+    <result property="growthReward" column="growth_reward"/>
+    <result property="pointsReward" column="points_reward"/>
+    <result property="daily" column="daily"/>
+  </resultMap>
+
+  <sql id="Base_Column_List">
+    id, task_code, title, description, growth_reward, points_reward, daily
+  </sql>
+
+  <select id="selectByTaskCode" resultMap="GrowthTaskResultMap">
+    SELECT <include refid="Base_Column_List"/>
+    FROM growth_tasks WHERE task_code = #{taskCode} LIMIT 1
+  </select>
+</mapper>

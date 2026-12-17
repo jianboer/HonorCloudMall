@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+    "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.honorcloudmall.product.mapper.NavEntryMapper">
+
+  <resultMap id="NavEntryResultMap" type="com.honorcloudmall.product.domain.NavEntry">
+    <id property="id" column="id"/>
+    <result property="title" column="title"/>
+    <result property="icon" column="icon"/>
+    <result property="linkPath" column="link_path"/>
+    <result property="sortOrder" column="sort_order"/>
+    <result property="status" column="status"/>
+  </resultMap>
+
+  <sql id="Base_Column_List">
+    id, title, icon, link_path, sort_order, status
+  </sql>
+
+<select id="selectActiveOrdered" resultMap="NavEntryResultMap">
+    SELECT <include refid="Base_Column_List"/> FROM nav_entries WHERE status = 1 ORDER BY sort_order ASC
+  </select>
+</mapper>

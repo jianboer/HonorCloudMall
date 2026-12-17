@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+    "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.honorcloudmall.promotion.mapper.FlashPromotionItemMapper">
+
+  <sql id="Base_Column_List">
+    id, promotion_id, sku_id, product_id, flash_price, stock_limit, sold_count
+  </sql>
+
+  <select id="selectByPromotionId" resultType="FlashPromotionItem">
+    SELECT
+    <include refid="Base_Column_List"/>
+    FROM flash_promotion_items
+    WHERE promotion_id = #{promotionId}
+  </select>
+
+  <select id="selectBySkuId" resultType="FlashPromotionItem">
+    SELECT
+    <include refid="Base_Column_List"/>
+    FROM flash_promotion_items
+    WHERE sku_id = #{skuId}
+  </select>
+</mapper>

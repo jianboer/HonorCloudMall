@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+    "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.honorcloudmall.identity.mapper.SysMenuMapper">
+
+  <resultMap id="SysMenuResultMap" type="com.honorcloudmall.identity.domain.SysMenu">
+    <id property="id" column="id"/>
+    <result property="parentId" column="parent_id"/>
+    <result property="title" column="title"/>
+    <result property="path" column="path"/>
+    <result property="scope" column="scope"/>
+    <result property="sortOrder" column="sort_order"/>
+  </resultMap>
+
+  <sql id="Base_Column_List">
+    id, parent_id, title, path, scope, sort_order
+  </sql>
+
+  <select id="selectByScopeOrderBySortOrder" resultMap="SysMenuResultMap">
+    SELECT <include refid="Base_Column_List"/>
+    FROM sys_menus
+    <where>
+      <if test="scope != null and scope != ''">
+        scope = #{scope}
+      </if>
+    </where>
+    ORDER BY sort_order ASC
+  </select>
+</mapper>

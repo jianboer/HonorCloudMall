@@ -1,0 +1,198 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+    "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.honorcloudmall.trade.mapper.OrderMapper">
+
+  <resultMap id="OrderResultMap" type="com.honorcloudmall.trade.domain.Order">
+    <id property="id" column="id"/>
+    <result property="orderNo" column="order_no"/>
+    <result property="userId" column="user_id"/>
+    <result property="totalAmount" column="total_amount"/>
+    <result property="discountAmount" column="discount_amount"/>
+    <result property="payAmount" column="pay_amount"/>
+    <result property="couponCode" column="coupon_code"/>
+    <result property="status" column="status"/>
+    <result property="receiverName" column="receiver_name"/>
+    <result property="receiverPhone" column="receiver_phone"/>
+    <result property="receiverAddress" column="receiver_address"/>
+    <result property="remark" column="remark"/>
+    <result property="shippingCompany" column="shipping_company"/>
+    <result property="trackingNo" column="tracking_no"/>
+    <result property="createdAt" column="created_at"/>
+    <result property="paidAt" column="paid_at"/>
+    <result property="shippedAt" column="shipped_at"/>
+    <result property="completedAt" column="completed_at"/>
+    <result property="shippingFee" column="shipping_fee"/>
+    <result property="pointsUsed" column="points_used"/>
+    <result property="expireAt" column="expire_at"/>
+    <result property="invoiceTitle" column="invoice_title"/>
+    <result property="invoiceTaxNo" column="invoice_tax_no"/>
+    <result property="tradeInQuoteId" column="trade_in_quote_id"/>
+    <result property="tradeInDeduct" column="trade_in_deduct"/>
+    <result property="giftMode" column="gift_mode"/>
+    <result property="giftMessage" column="gift_message"/>
+    <result property="hidePriceOnReceipt" column="hide_price_on_receipt"/>
+    <result property="deliveryPreference" column="delivery_preference"/>
+    <result property="lateCompensation" column="late_compensation"/>
+    <result property="flexDeliveryDiscount" column="flex_delivery_discount"/>
+    <result property="preferredDeliveryDate" column="preferred_delivery_date"/>
+  </resultMap>
+
+  <sql id="Base_Column_List">
+    id, order_no, user_id, total_amount, discount_amount, pay_amount, coupon_code, status,
+    receiver_name, receiver_phone, receiver_address, remark, shipping_company, tracking_no,
+    created_at, paid_at, shipped_at, completed_at, shipping_fee, points_used, expire_at,
+    invoice_title, invoice_tax_no, trade_in_quote_id, trade_in_deduct, gift_mode, gift_message,
+    hide_price_on_receipt, delivery_preference, late_compensation, flex_delivery_discount,
+    preferred_delivery_date
+  </sql>
+
+  <sql id="OptionalStatusFilter">
+    <if test="status != null and status != ''">
+      AND status = #{status}
+    </if>
+  </sql>
+
+  <sql id="OrderIdsIn">
+    <if test="orderIds != null and orderIds.size() &gt; 0">
+      id IN
+      <foreach collection="orderIds" item="oid" open="(" separator="," close=")">
+        #{oid}
+      </foreach>
+    </if>
+    <if test="orderIds == null or orderIds.size() == 0">
+      1 = 0
+    </if>
+  </sql>
+
+  <sql id="StatusesIn">
+    <foreach collection="statuses" item="st" open="(" separator="," close=")">
+      #{st}
+    </foreach>
+  </sql>
+
+  <select id="selectByOrderNo" resultMap="OrderResultMap">
+    SELECT <include refid="Base_Column_List"/>
+    FROM orders
+    WHERE order_no = #{orderNo}
+    LIMIT 1
+  </select>
+
+  <select id="selectUserPage" resultMap="OrderResultMap">
+    SELECT <include refid="Base_Column_List"/>
+    FROM orders
+    WHERE user_id = #{userId}
+    <if test="status != null and status != ''">
+      AND status = #{status}
+    </if>
+    <if test="keyword != null and keyword != ''">
+      AND order_no LIKE CONCAT('%', #{keyword}, '%')
+    </if>
+    ORDER BY id DESC
+  </select>
+
+  <select id="selectAdminPage" resultMap="OrderResultMap">
+    SELECT <include refid="Base_Column_List"/>
+    FROM orders
+    <where>
+      <include refid="OptionalStatusFilter"/>
+    </where>
+    ORDER BY id DESC
+  </select>
+
+  <select id="selectAdminList" resultMap="OrderResultMap">
+    SELECT <include refid="Base_Column_List"/>
+    FROM orders
+    <where>
+      <include refid="OptionalStatusFilter"/>
+    </where>
+    ORDER BY id DESC
+    LIMIT #{limit}
+  </select>
+
+  <select id="countByStatus" resultType="long">
+    SELECT COUNT(1) FROM orders WHERE status = #{status}
+  </select>
+
+  <select id="selectByIds" resultMap="OrderResultMap">
+    SELECT <include refid="Base_Column_List"/>
+    FROM orders
+    WHERE <include refid="OrderIdsIn"/>
+  </select>
+
+  <select id="selectPageByIds" resultMap="OrderResultMap">
+    SELECT <include refid="Base_Column_List"/>
+    FROM orders
+    WHERE <include refid="OrderIdsIn"/>
+    <include refid="OptionalStatusFilter"/>
+    ORDER BY id DESC
+  </select>
+
+  <select id="selectListByIdsWithStatusLimit" resultMap="OrderResultMap">
+    SELECT <include refid="Base_Column_List"/>
+    FROM orders
+    WHERE <include refid="OrderIdsIn"/>
+    <include refid="OptionalStatusFilter"/>
+    ORDER BY id DESC
+    LIMIT #{limit}
+  </select>
+
+  <select id="selectExpiredCreated" resultMap="OrderResultMap">
+    SELECT <include refid="Base_Column_List"/>
+    FROM orders
+    WHERE status = 'CREATED' AND expire_at &lt; #{now}
+  </select>
+
+  <select id="selectStaleShipped" resultMap="OrderResultMap">
+    SELECT <include refid="Base_Column_List"/>
+    FROM orders
+    WHERE status = 'SHIPPED'
+      AND shipped_at IS NOT NULL
+      AND shipped_at &lt; #{shippedBefore}
+    LIMIT #{limit}
+  </select>
+
+  <select id="selectRecentForDuplicateCheck" resultMap="OrderResultMap">
+    SELECT <include refid="Base_Column_List"/>
+    FROM orders
+    WHERE user_id = #{userId}
+      AND status IN <include refid="StatusesIn"/>
+      AND created_at &gt;= #{since}
+    ORDER BY id DESC
+    LIMIT #{limit}
+  </select>
+
+  <select id="selectOpenForDeliveryConflict" resultMap="OrderResultMap">
+    SELECT <include refid="Base_Column_List"/>
+    FROM orders
+    WHERE user_id = #{userId}
+      AND status IN <include refid="StatusesIn"/>
+    ORDER BY id DESC
+    LIMIT #{limit}
+  </select>
+
+  <select id="selectPurchasedByUser" resultMap="OrderResultMap">
+    SELECT <include refid="Base_Column_List"/>
+    FROM orders
+    WHERE user_id = #{userId}
+      AND status IN <include refid="StatusesIn"/>
+    ORDER BY id DESC
+    LIMIT #{limit}
+  </select>
+
+  <select id="selectPaidBaskets" resultMap="OrderResultMap">
+    SELECT <include refid="Base_Column_List"/>
+    FROM orders
+    WHERE status IN <include refid="StatusesIn"/>
+    ORDER BY id DESC
+    LIMIT #{limit}
+  </select>
+
+  <select id="countByUserIdAndIdsAndStatuses" resultType="long">
+    SELECT COUNT(1)
+    FROM orders
+    WHERE user_id = #{userId}
+      AND <include refid="OrderIdsIn"/>
+      AND status IN <include refid="StatusesIn"/>
+  </select>
+</mapper>

@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+    "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.honorcloudmall.product.mapper.HomeProductPickMapper">
+
+  <resultMap id="HomeProductPickResultMap" type="com.honorcloudmall.product.domain.HomeProductPick">
+    <id property="id" column="id"/>
+    <result property="productId" column="product_id"/>
+    <result property="pickType" column="pick_type"/>
+    <result property="sortOrder" column="sort_order"/>
+  </resultMap>
+
+  <sql id="Base_Column_List">
+    id, product_id, pick_type, sort_order
+  </sql>
+
+<select id="selectByPickTypeOrdered" resultMap="HomeProductPickResultMap">
+    SELECT <include refid="Base_Column_List"/> FROM home_product_picks
+    WHERE pick_type = #{pickType} ORDER BY sort_order ASC LIMIT #{limit}
+  </select>
+  <select id="countByPickTypeAndProductId" resultType="long">
+    SELECT COUNT(1) FROM home_product_picks WHERE pick_type = #{pickType} AND product_id = #{productId}
+  </select>
+</mapper>

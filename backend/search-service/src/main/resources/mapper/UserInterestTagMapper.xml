@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+    "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.honorcloudmall.search.mapper.UserInterestTagMapper">
+  <resultMap id="UserInterestTagResultMap" type="com.honorcloudmall.search.domain.UserInterestTag">
+    <result property="userId" column="user_id"/>
+    <result property="tag" column="tag"/>
+    <result property="tagType" column="tag_type"/>
+    <result property="score" column="score"/>
+    <result property="updatedAt" column="updated_at"/>
+  </resultMap>
+  <sql id="Base_Column_List">user_id, tag, tag_type, score, updated_at</sql>
+  <select id="selectTopByUserId" resultMap="UserInterestTagResultMap">
+    SELECT <include refid="Base_Column_List"/> FROM user_interest_tags
+    WHERE user_id = #{userId} ORDER BY score DESC LIMIT #{limit}
+  </select>
+  <delete id="deleteByUserId">DELETE FROM user_interest_tags WHERE user_id = #{userId}</delete>
+</mapper>

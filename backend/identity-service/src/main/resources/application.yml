@@ -31,5 +31,7 @@ management:
       exposure:
         include: health,info,prometheus
 mybatis-plus:
+  mapper-locations: classpath*:/mapper/**/*.xml
+  type-aliases-package: com.honorcloudmall.identity.domain
   configuration:
     map-underscore-to-camel-case: true

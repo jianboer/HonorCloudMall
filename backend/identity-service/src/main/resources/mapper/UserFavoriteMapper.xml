@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+    "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.honorcloudmall.identity.mapper.UserFavoriteMapper">
+
+  <resultMap id="UserFavoriteResultMap" type="com.honorcloudmall.identity.domain.UserFavorite">
+    <id property="id" column="id"/>
+    <result property="userId" column="user_id"/>
+    <result property="productId" column="product_id"/>
+    <result property="createdAt" column="created_at"/>
+  </resultMap>
+
+  <sql id="Base_Column_List">
+    id, user_id, product_id, created_at
+  </sql>
+
+  <select id="selectByUserId" resultMap="UserFavoriteResultMap">
+    SELECT <include refid="Base_Column_List"/>
+    FROM user_favorites
+    WHERE user_id = #{userId}
+    ORDER BY id DESC
+  </select>
+
+  <select id="countByUserIdAndProductId" resultType="long">
+    SELECT COUNT(1) FROM user_favorites
+    WHERE user_id = #{userId} AND product_id = #{productId}
+  </select>
+
+  <delete id="deleteByUserIdAndProductId">
+    DELETE FROM user_favorites
+    WHERE user_id = #{userId} AND product_id = #{productId}
+  </delete>
+</mapper>

@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+    "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.honorcloudmall.promotion.mapper.GroupBuyMemberMapper">
+
+  <sql id="Base_Column_List">
+    id, team_id, user_id, joined_at
+  </sql>
+
+  <select id="selectByTeamId" resultType="GroupBuyMember">
+    SELECT
+    <include refid="Base_Column_List"/>
+    FROM group_buy_members
+    WHERE team_id = #{teamId}
+  </select>
+
+  <select id="countByTeamIdAndUserId" resultType="long">
+    SELECT COUNT(1)
+    FROM group_buy_members
+    WHERE team_id = #{teamId}
+      AND user_id = #{userId}
+  </select>
+</mapper>

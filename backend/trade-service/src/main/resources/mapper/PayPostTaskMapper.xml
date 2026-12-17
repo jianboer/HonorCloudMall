@@ -1,0 +1,53 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+    "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.honorcloudmall.trade.mapper.PayPostTaskMapper">
+
+  <resultMap id="PayPostTaskResultMap" type="com.honorcloudmall.trade.domain.PayPostTask">
+    <id property="id" column="id"/>
+    <result property="orderId" column="order_id"/>
+    <result property="taskType" column="task_type"/>
+    <result property="skuId" column="sku_id"/>
+    <result property="quantity" column="quantity"/>
+    <result property="userId" column="user_id"/>
+    <result property="pointsDelta" column="points_delta"/>
+    <result property="refNo" column="ref_no"/>
+    <result property="status" column="status"/>
+    <result property="retryCount" column="retry_count"/>
+    <result property="lastError" column="last_error"/>
+    <result property="createdAt" column="created_at"/>
+    <result property="updatedAt" column="updated_at"/>
+  </resultMap>
+
+  <sql id="Base_Column_List">
+    id, order_id, task_type, sku_id, quantity, user_id, points_delta, ref_no, status, retry_count, last_error, created_at, updated_at
+  </sql>
+
+  <select id="selectPendingBatch" resultMap="PayPostTaskResultMap">
+    SELECT <include refid="Base_Column_List"/>
+    FROM pay_post_tasks
+    WHERE status = 'PENDING' AND retry_count &lt; #{maxRetry}
+    ORDER BY id ASC
+    LIMIT #{limit}
+  </select>
+
+  <select id="selectForAdmin" resultMap="PayPostTaskResultMap">
+    SELECT <include refid="Base_Column_List"/>
+    FROM pay_post_tasks
+    WHERE status IN ('PENDING', 'DEAD')
+    ORDER BY id DESC
+    LIMIT #{limit}
+  </select>
+
+  <select id="countByStatus" resultType="long">
+    SELECT COUNT(1) FROM pay_post_tasks WHERE status = #{status}
+  </select>
+
+  <select id="selectDeadForRetry" resultMap="PayPostTaskResultMap">
+    SELECT <include refid="Base_Column_List"/>
+    FROM pay_post_tasks
+    WHERE status = 'DEAD'
+    ORDER BY id ASC
+    LIMIT #{limit}
+  </select>
+</mapper>

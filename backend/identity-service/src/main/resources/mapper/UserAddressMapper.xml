@@ -1,0 +1,46 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+    "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.honorcloudmall.identity.mapper.UserAddressMapper">
+
+  <resultMap id="UserAddressResultMap" type="com.honorcloudmall.identity.domain.UserAddress">
+    <id property="id" column="id"/>
+    <result property="userId" column="user_id"/>
+    <result property="receiverName" column="receiver_name"/>
+    <result property="receiverPhone" column="receiver_phone"/>
+    <result property="province" column="province"/>
+    <result property="city" column="city"/>
+    <result property="district" column="district"/>
+    <result property="detail" column="detail"/>
+    <result property="isDefault" column="is_default"/>
+    <result property="createdAt" column="created_at"/>
+  </resultMap>
+
+  <sql id="Base_Column_List">
+    id, user_id, receiver_name, receiver_phone, province, city, district, detail, is_default, created_at
+  </sql>
+
+  <select id="selectByUserId" resultMap="UserAddressResultMap">
+    SELECT <include refid="Base_Column_List"/>
+    FROM user_addresses
+    WHERE user_id = #{userId}
+    ORDER BY is_default DESC, id DESC
+  </select>
+
+  <update id="clearDefaultByUserId">
+  <![CDATA[
+    UPDATE user_addresses SET is_default = 0 WHERE user_id = #{userId}
+  ]]>
+  </update>
+
+  <select id="countDuplicate" resultType="long">
+    SELECT COUNT(1) FROM user_addresses
+    WHERE user_id = #{userId}
+      AND receiver_name = #{receiverName}
+      AND receiver_phone = #{receiverPhone}
+      AND detail = #{detail}
+    <if test="excludeId != null">
+      AND id &lt;&gt; #{excludeId}
+    </if>
+  </select>
+</mapper>

@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+    "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.honorcloudmall.product.mapper.UserProductAlertMapper">
+
+  <resultMap id="UserProductAlertResultMap" type="com.honorcloudmall.product.domain.UserProductAlert">
+    <id property="id" column="id"/>
+    <result property="userId" column="user_id"/>
+    <result property="productId" column="product_id"/>
+    <result property="alertType" column="alert_type"/>
+    <result property="baselinePrice" column="baseline_price"/>
+    <result property="targetPrice" column="target_price"/>
+    <result property="notified" column="notified"/>
+    <result property="createdAt" column="created_at"/>
+  </resultMap>
+
+  <sql id="Base_Column_List">
+    id, user_id, product_id, alert_type, baseline_price, target_price, notified, created_at
+  </sql>
+
+<select id="selectByUserOrdered" resultMap="UserProductAlertResultMap">
+    SELECT <include refid="Base_Column_List"/> FROM user_product_alerts WHERE user_id = #{userId} ORDER BY id DESC
+  </select>
+  <select id="selectByUserProductAndType" resultMap="UserProductAlertResultMap">
+    SELECT <include refid="Base_Column_List"/> FROM user_product_alerts
+    WHERE user_id = #{userId} AND product_id = #{productId} AND alert_type = #{alertType} LIMIT 1
+  </select>
+  <delete id="deleteByUserProductAndType">
+    DELETE FROM user_product_alerts WHERE user_id = #{userId} AND product_id = #{productId} AND alert_type = #{alertType}
+  </delete>
+  <select id="selectPending" resultMap="UserProductAlertResultMap">
+    SELECT <include refid="Base_Column_List"/> FROM user_product_alerts WHERE notified = 0
+  </select>
+</mapper>

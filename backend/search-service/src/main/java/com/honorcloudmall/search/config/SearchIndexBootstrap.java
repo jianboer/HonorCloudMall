@@ -21,8 +21,8 @@ public class SearchIndexBootstrap implements CommandLineRunner {
 
   @Override
   public void run(String... args) {
-    Long count = indexMapper.selectCount(null);
-    if (count != null && count > 0) {
+    long count = indexMapper.countAll();
+    if (count > 0) {
       return;
     }
     try {

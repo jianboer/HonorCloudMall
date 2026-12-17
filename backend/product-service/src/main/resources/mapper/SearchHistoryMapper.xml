@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+    "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.honorcloudmall.product.mapper.SearchHistoryMapper">
+
+  <resultMap id="SearchHistoryResultMap" type="com.honorcloudmall.product.domain.SearchHistory">
+    <id property="id" column="id"/>
+    <result property="userId" column="user_id"/>
+    <result property="keyword" column="keyword"/>
+    <result property="createdAt" column="created_at"/>
+  </resultMap>
+
+  <sql id="Base_Column_List">
+    id, user_id, keyword, created_at
+  </sql>
+
+<select id="selectRecentByUser" resultMap="SearchHistoryResultMap">
+    SELECT <include refid="Base_Column_List"/> FROM search_history
+    WHERE user_id = #{userId} ORDER BY id DESC LIMIT #{limit}
+  </select>
+</mapper>

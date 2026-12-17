@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+    "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.honorcloudmall.trade.mapper.OrderStatusLogMapper">
+
+  <resultMap id="OrderStatusLogResultMap" type="com.honorcloudmall.trade.domain.OrderStatusLog">
+    <id property="id" column="id"/>
+    <result property="orderId" column="order_id"/>
+    <result property="fromStatus" column="from_status"/>
+    <result property="toStatus" column="to_status"/>
+    <result property="operator" column="operator"/>
+    <result property="note" column="note"/>
+    <result property="createdAt" column="created_at"/>
+  </resultMap>
+
+  <sql id="Base_Column_List">
+    id, order_id, from_status, to_status, operator, note, created_at
+  </sql>
+
+  <select id="selectByOrderIdAsc" resultMap="OrderStatusLogResultMap">
+    SELECT <include refid="Base_Column_List"/>
+    FROM order_status_logs
+    WHERE order_id = #{orderId}
+    ORDER BY id ASC
+  </select>
+</mapper>

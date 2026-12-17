@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+    "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.honorcloudmall.product.mapper.SubjectMapper">
+
+  <resultMap id="SubjectResultMap" type="com.honorcloudmall.product.domain.Subject">
+    <id property="id" column="id"/>
+    <result property="title" column="title"/>
+    <result property="subtitle" column="subtitle"/>
+    <result property="coverUrl" column="cover_url"/>
+    <result property="categoryLabel" column="category_label"/>
+    <result property="sortOrder" column="sort_order"/>
+    <result property="status" column="status"/>
+  </resultMap>
+
+  <sql id="Base_Column_List">
+    id, title, subtitle, cover_url, category_label, sort_order, status
+  </sql>
+
+<select id="selectActiveOrderedWithLimit" resultMap="SubjectResultMap">
+    SELECT <include refid="Base_Column_List"/> FROM subjects WHERE status = 1 ORDER BY sort_order ASC LIMIT #{limit}
+  </select>
+  <select id="selectByTitle" resultMap="SubjectResultMap">
+    SELECT <include refid="Base_Column_List"/> FROM subjects WHERE title = #{title} LIMIT 1
+  </select>
+</mapper>

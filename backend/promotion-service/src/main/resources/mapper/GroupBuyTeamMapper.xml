@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+    "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.honorcloudmall.promotion.mapper.GroupBuyTeamMapper">
+
+  <sql id="Base_Column_List">
+    id, activity_id, share_code, leader_user_id, member_count, status, expire_at, created_at
+  </sql>
+
+  <select id="selectByShareCode" resultType="GroupBuyTeam">
+    SELECT
+    <include refid="Base_Column_List"/>
+    FROM group_buy_teams
+    WHERE share_code = #{shareCode}
+    LIMIT 1
+  </select>
+</mapper>

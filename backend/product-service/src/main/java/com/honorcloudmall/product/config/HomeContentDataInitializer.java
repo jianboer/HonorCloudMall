@@ -1,6 +1,5 @@
 package com.honorcloudmall.product.config;
 
-import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.honorcloudmall.product.domain.HomeBrandPick;
 import com.honorcloudmall.product.domain.HomeProductPick;
 import com.honorcloudmall.product.domain.Product;
@@ -53,7 +52,7 @@ public class HomeContentDataInitializer implements CommandLineRunner {
   }
 
   private void ensureSubject(String title, String subtitle, String label, String cover, Long... productIds) {
-    Subject existing = subjectMapper.selectOne(new LambdaQueryWrapper<Subject>().eq(Subject::getTitle, title));
+    Subject existing = subjectMapper.selectByTitle(title);
     if (existing != null) {
       return;
     }
@@ -103,10 +102,7 @@ public class HomeContentDataInitializer implements CommandLineRunner {
     if (productId == null) {
       return;
     }
-    Long exists = homeProductPickMapper.selectCount(new LambdaQueryWrapper<HomeProductPick>()
-        .eq(HomeProductPick::getPickType, type)
-        .eq(HomeProductPick::getProductId, productId));
-    if (exists != null && exists > 0) {
+    if (homeProductPickMapper.countByPickTypeAndProductId(type, productId) > 0) {
       return;
     }
     HomeProductPick pick = new HomeProductPick();
@@ -117,7 +113,7 @@ public class HomeContentDataInitializer implements CommandLineRunner {
   }
 
   private Long productIdByName(String name) {
-    Product p = productMapper.selectOne(new LambdaQueryWrapper<Product>().eq(Product::getName, name));
+    Product p = productMapper.selectByName(name);
     return p == null ? null : p.getId();
   }
 }

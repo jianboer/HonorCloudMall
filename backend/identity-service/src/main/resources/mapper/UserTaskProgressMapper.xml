@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+    "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.honorcloudmall.identity.mapper.UserTaskProgressMapper">
+
+  <resultMap id="UserTaskProgressResultMap" type="com.honorcloudmall.identity.domain.UserTaskProgress">
+    <id property="id" column="id"/>
+    <result property="userId" column="user_id"/>
+    <result property="taskId" column="task_id"/>
+    <result property="progressDate" column="progress_date"/>
+    <result property="completed" column="completed"/>
+    <result property="claimed" column="claimed"/>
+  </resultMap>
+
+  <sql id="Base_Column_List">
+    id, user_id, task_id, progress_date, completed, claimed
+  </sql>
+
+  <select id="selectByUserIdTaskIdAndDate" resultMap="UserTaskProgressResultMap">
+    SELECT <include refid="Base_Column_List"/>
+    FROM user_task_progress
+    WHERE user_id = #{userId}
+      AND task_id = #{taskId}
+      AND progress_date = #{progressDate}
+    LIMIT 1
+  </select>
+</mapper>

@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+    "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.honorcloudmall.identity.mapper.MemberPointsMapper">
+
+  <resultMap id="MemberPointsResultMap" type="com.honorcloudmall.identity.domain.MemberPoints">
+    <id property="userId" column="user_id"/>
+    <result property="balance" column="balance"/>
+    <result property="tier" column="tier"/>
+    <result property="earnRate" column="earn_rate"/>
+    <result property="tierLocked" column="tier_locked"/>
+    <result property="updatedAt" column="updated_at"/>
+  </resultMap>
+
+  <sql id="Base_Column_List">
+    user_id, balance, tier, earn_rate, tier_locked, updated_at
+  </sql>
+</mapper>

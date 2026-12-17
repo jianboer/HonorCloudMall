@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+    "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.honorcloudmall.product.mapper.WarrantyRecordMapper">
+
+  <resultMap id="WarrantyRecordResultMap" type="com.honorcloudmall.product.domain.WarrantyRecord">
+    <id property="id" column="id"/>
+    <result property="deviceProfileId" column="device_profile_id"/>
+    <result property="warrantyType" column="warranty_type"/>
+    <result property="startDate" column="start_date"/>
+    <result property="endDate" column="end_date"/>
+    <result property="extended" column="extended"/>
+    <result property="repairNotes" column="repair_notes"/>
+  </resultMap>
+
+  <sql id="Base_Column_List">
+    id, device_profile_id, warranty_type, start_date, end_date, extended, repair_notes
+  </sql>
+
+<select id="selectFirstByDeviceProfileId" resultMap="WarrantyRecordResultMap">
+    SELECT <include refid="Base_Column_List"/> FROM warranty_records
+    WHERE device_profile_id = #{deviceProfileId} LIMIT 1
+  </select>
+</mapper>

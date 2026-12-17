@@ -1,6 +1,5 @@
 package com.honorcloudmall.product.config;
 
-import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.honorcloudmall.product.domain.Banner;
 import com.honorcloudmall.product.mapper.BannerMapper;
 import org.springframework.boot.CommandLineRunner;

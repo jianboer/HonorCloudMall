@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+    "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.honorcloudmall.product.mapper.ShopFollowMapper">
+
+  <resultMap id="ShopFollowResultMap" type="com.honorcloudmall.product.domain.ShopFollow">
+    <id property="id" column="id"/>
+    <result property="userId" column="user_id"/>
+    <result property="shopId" column="shop_id"/>
+    <result property="createdAt" column="created_at"/>
+  </resultMap>
+
+  <sql id="Base_Column_List">
+    id, user_id, shop_id, created_at
+  </sql>
+
+<select id="countByUserAndShop" resultType="long">
+    SELECT COUNT(1) FROM shop_follows WHERE user_id = #{userId} AND shop_id = #{shopId}
+  </select>
+  <delete id="deleteByUserAndShop">
+    DELETE FROM shop_follows WHERE user_id = #{userId} AND shop_id = #{shopId}
+  </delete>
+  <select id="selectByUserOrdered" resultMap="ShopFollowResultMap">
+    SELECT <include refid="Base_Column_List"/> FROM shop_follows WHERE user_id = #{userId} ORDER BY id DESC
+  </select>
+</mapper>

@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+    "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.honorcloudmall.search.mapper.InterestTagRelationMapper">
+  <resultMap id="InterestTagRelationResultMap" type="com.honorcloudmall.search.domain.InterestTagRelation">
+    <id property="id" column="id"/>
+    <result property="sourceTag" column="source_tag"/>
+    <result property="relatedTag" column="related_tag"/>
+    <result property="strength" column="strength"/>
+    <result property="relationType" column="relation_type"/>
+  </resultMap>
+  <sql id="Base_Column_List">id, source_tag, related_tag, strength, relation_type</sql>
+  <select id="selectBySourceTag" resultMap="InterestTagRelationResultMap">
+    SELECT <include refid="Base_Column_List"/> FROM interest_tag_relations WHERE source_tag = #{sourceTag}
+  </select>
+</mapper>

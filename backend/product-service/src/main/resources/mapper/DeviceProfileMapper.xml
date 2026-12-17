@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+    "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.honorcloudmall.product.mapper.DeviceProfileMapper">
+
+  <resultMap id="DeviceProfileResultMap" type="com.honorcloudmall.product.domain.DeviceProfile">
+    <id property="id" column="id"/>
+    <result property="userId" column="user_id"/>
+    <result property="orderId" column="order_id"/>
+    <result property="orderNo" column="order_no"/>
+    <result property="productId" column="product_id"/>
+    <result property="skuId" column="sku_id"/>
+    <result property="deviceName" column="device_name"/>
+    <result property="serialNo" column="serial_no"/>
+    <result property="imei" column="imei"/>
+    <result property="boundAt" column="bound_at"/>
+  </resultMap>
+
+  <sql id="Base_Column_List">
+    id, user_id, order_id, order_no, product_id, sku_id, device_name, serial_no, imei, bound_at
+  </sql>
+
+<select id="countByOrderId" resultType="long">SELECT COUNT(1) FROM device_profiles WHERE order_id = #{orderId}</select>
+  <select id="selectByUserOrdered" resultMap="DeviceProfileResultMap">
+    SELECT <include refid="Base_Column_List"/> FROM device_profiles WHERE user_id = #{userId} ORDER BY id DESC
+  </select>
+</mapper>

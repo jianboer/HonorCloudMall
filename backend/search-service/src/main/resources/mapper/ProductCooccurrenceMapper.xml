@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+    "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.honorcloudmall.search.mapper.ProductCooccurrenceMapper">
+  <resultMap id="ProductCooccurrenceResultMap" type="com.honorcloudmall.search.domain.ProductCooccurrence">
+    <result property="productIdA" column="product_id_a"/>
+    <result property="productIdB" column="product_id_b"/>
+    <result property="hitCount" column="hit_count"/>
+    <result property="updatedAt" column="updated_at"/>
+  </resultMap>
+  <sql id="Base_Column_List">product_id_a, product_id_b, hit_count, updated_at</sql>
+  <select id="selectByPair" resultMap="ProductCooccurrenceResultMap">
+    SELECT <include refid="Base_Column_List"/> FROM product_cooccurrence
+    WHERE product_id_a = #{productIdA} AND product_id_b = #{productIdB} LIMIT 1
+  </select>
+  <update id="updateByPair">
+    UPDATE product_cooccurrence SET hit_count = #{hitCount}, updated_at = #{updatedAt}
+    WHERE product_id_a = #{productIdA} AND product_id_b = #{productIdB}
+  </update>
+  <select id="selectByProductIdOrderByHits" resultMap="ProductCooccurrenceResultMap">
+    SELECT <include refid="Base_Column_List"/> FROM product_cooccurrence
+    WHERE product_id_a = #{productId} OR product_id_b = #{productId}
+    ORDER BY hit_count DESC LIMIT #{limit}
+  </select>
+</mapper>

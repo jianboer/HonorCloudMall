@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+    "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.honorcloudmall.product.mapper.HotKeywordMapper">
+
+  <resultMap id="HotKeywordResultMap" type="com.honorcloudmall.product.domain.HotKeyword">
+    <id property="id" column="id"/>
+    <result property="keyword" column="keyword"/>
+    <result property="shopId" column="shop_id"/>
+    <result property="sortOrder" column="sort_order"/>
+    <result property="status" column="status"/>
+  </resultMap>
+
+  <sql id="Base_Column_List">
+    id, keyword, shop_id, sort_order, status
+  </sql>
+
+<select id="countByKeyword" resultType="long">
+    SELECT COUNT(1) FROM hot_keywords WHERE keyword = #{keyword}
+  </select>
+  <select id="selectActiveByShopId" resultMap="HotKeywordResultMap">
+    SELECT <include refid="Base_Column_List"/> FROM hot_keywords
+    WHERE status = 1 AND shop_id = #{shopId} ORDER BY sort_order ASC
+  </select>
+</mapper>

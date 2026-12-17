@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+    "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.honorcloudmall.identity.mapper.BirthdayContactMapper">
+
+  <resultMap id="BirthdayContactResultMap" type="com.honorcloudmall.identity.domain.BirthdayContact">
+    <id property="id" column="id"/>
+    <result property="userId" column="user_id"/>
+    <result property="personName" column="person_name"/>
+    <result property="relationType" column="relation_type"/>
+    <result property="birthdayMonth" column="birthday_month"/>
+    <result property="birthdayDay" column="birthday_day"/>
+    <result property="birthYear" column="birth_year"/>
+    <result property="remindDays" column="remind_days"/>
+    <result property="note" column="note"/>
+    <result property="lastRemindYear" column="last_remind_year"/>
+    <result property="createdAt" column="created_at"/>
+    <result property="updatedAt" column="updated_at"/>
+  </resultMap>
+
+  <sql id="Base_Column_List">
+    id, user_id, person_name, relation_type, birthday_month, birthday_day, birth_year,
+    remind_days, note, last_remind_year, created_at, updated_at
+  </sql>
+
+  <select id="selectByUserId" resultMap="BirthdayContactResultMap">
+    SELECT <include refid="Base_Column_List"/>
+    FROM birthday_contacts
+    WHERE user_id = #{userId}
+    ORDER BY birthday_month ASC, birthday_day ASC
+  </select>
+</mapper>

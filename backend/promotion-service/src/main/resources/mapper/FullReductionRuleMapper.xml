@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+    "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.honorcloudmall.promotion.mapper.FullReductionRuleMapper">
+
+  <sql id="Base_Column_List">
+    id, title, min_amount, reduction_amount, status
+  </sql>
+
+  <select id="selectActive" resultType="FullReductionRule">
+    SELECT
+    <include refid="Base_Column_List"/>
+    FROM full_reduction_rules
+    WHERE status = 1
+  </select>
+
+  <select id="countByTitle" resultType="long">
+    SELECT COUNT(1)
+    FROM full_reduction_rules
+    WHERE title = #{title}
+  </select>
+</mapper>

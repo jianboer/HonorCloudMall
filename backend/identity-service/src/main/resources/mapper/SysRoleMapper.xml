@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+    "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.honorcloudmall.identity.mapper.SysRoleMapper">
+
+  <resultMap id="SysRoleResultMap" type="com.honorcloudmall.identity.domain.SysRole">
+    <id property="id" column="id"/>
+    <result property="code" column="code"/>
+    <result property="name" column="name"/>
+  </resultMap>
+
+  <sql id="Base_Column_List">
+    id, code, name
+  </sql>
+
+  <select id="selectByCode" resultMap="SysRoleResultMap">
+    SELECT <include refid="Base_Column_List"/>
+    FROM sys_roles WHERE code = #{code} LIMIT 1
+  </select>
+</mapper>

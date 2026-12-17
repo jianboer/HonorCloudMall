@@ -1,0 +1,47 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+    "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.honorcloudmall.inventory.mapper.SkuStockMapper">
+
+  <resultMap id="SkuStockResultMap" type="com.honorcloudmall.inventory.domain.SkuStock">
+    <id property="skuId" column="sku_id"/>
+    <result property="available" column="available"/>
+    <result property="locked" column="locked"/>
+    <result property="version" column="version"/>
+    <result property="updatedAt" column="updated_at"/>
+  </resultMap>
+
+  <sql id="Base_Column_List">
+    sku_id, available, locked, version, updated_at
+  </sql>
+
+  <select id="selectLowStock" resultMap="SkuStockResultMap">
+    SELECT
+    <include refid="Base_Column_List"/>
+    FROM sku_stock
+    WHERE available &lt; #{threshold}
+    ORDER BY available ASC
+    LIMIT #{limit}
+  </select>
+
+  <select id="countLowStock" resultType="long">
+    SELECT COUNT(1)
+    FROM sku_stock
+    WHERE available &lt; #{threshold}
+  </select>
+
+  <select id="selectLowStockForSkus" resultMap="SkuStockResultMap">
+    SELECT
+    <include refid="Base_Column_List"/>
+    FROM sku_stock
+    WHERE available &lt; #{threshold}
+    <if test="skuIds != null and skuIds.size() &gt; 0">
+      AND sku_id IN
+      <foreach collection="skuIds" item="id" open="(" separator="," close=")">
+        #{id}
+      </foreach>
+    </if>
+    ORDER BY available ASC
+    LIMIT #{limit}
+  </select>
+</mapper>

@@ -7,7 +7,6 @@ import com.honorcloudmall.product.client.dto.RemoteCatalogProduct;
 import com.honorcloudmall.product.domain.Product;
 import com.honorcloudmall.product.domain.Shop;
 import com.honorcloudmall.product.domain.Sku;
-import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.honorcloudmall.product.mapper.ProductMapper;
 import com.honorcloudmall.product.mapper.SkuMapper;
 import com.honorcloudmall.product.service.FootprintService;
@@ -110,14 +109,10 @@ public class ProductInternalController {
       if (p == null || (p.getStatus() != null && p.getStatus() == 0)) {
         continue;
       }
-      List<Sku> skus = skuMapper.selectList(new LambdaQueryWrapper<Sku>()
-          .eq(Sku::getProductId, productId)
-          .orderByAsc(Sku::getPrice)
-          .last("LIMIT 1"));
-      if (skus.isEmpty()) {
+      Sku sku = skuMapper.selectCheapestByProductId(productId);
+      if (sku == null) {
         continue;
       }
-      Sku sku = skus.get(0);
       Map<String, Object> row = new LinkedHashMap<>();
       row.put("productId", productId);
       row.put("name", p.getName());

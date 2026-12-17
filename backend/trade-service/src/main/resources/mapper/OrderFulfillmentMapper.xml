@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+    "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.honorcloudmall.trade.mapper.OrderFulfillmentMapper">
+
+  <resultMap id="OrderFulfillmentResultMap" type="com.honorcloudmall.trade.domain.OrderFulfillment">
+    <id property="id" column="id"/>
+    <result property="orderId" column="order_id"/>
+    <result property="shopId" column="shop_id"/>
+    <result property="status" column="status"/>
+    <result property="shippingCompany" column="shipping_company"/>
+    <result property="trackingNo" column="tracking_no"/>
+    <result property="shippedAt" column="shipped_at"/>
+  </resultMap>
+
+  <sql id="Base_Column_List">
+    id, order_id, shop_id, status, shipping_company, tracking_no, shipped_at
+  </sql>
+
+  <select id="selectByOrderId" resultMap="OrderFulfillmentResultMap">
+    SELECT <include refid="Base_Column_List"/>
+    FROM order_fulfillments
+    WHERE order_id = #{orderId}
+  </select>
+
+  <select id="selectByOrderIdAndShopId" resultMap="OrderFulfillmentResultMap">
+    SELECT <include refid="Base_Column_List"/>
+    FROM order_fulfillments
+    WHERE order_id = #{orderId} AND shop_id = #{shopId}
+    LIMIT 1
+  </select>
+
+  <select id="selectByOrderIdAndShopIdList" resultMap="OrderFulfillmentResultMap">
+    SELECT <include refid="Base_Column_List"/>
+    FROM order_fulfillments
+    WHERE order_id = #{orderId} AND shop_id = #{shopId}
+  </select>
+</mapper>

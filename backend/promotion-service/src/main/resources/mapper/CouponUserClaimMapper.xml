@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+    "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.honorcloudmall.promotion.mapper.CouponUserClaimMapper">
+
+  <sql id="Base_Column_List">
+    id, user_id, coupon_code, claimed_at, used_order_no, used_at
+  </sql>
+
+  <select id="selectByUserId" resultType="CouponUserClaim">
+    SELECT
+    <include refid="Base_Column_List"/>
+    FROM coupon_user_claims
+    WHERE user_id = #{userId}
+  </select>
+
+  <select id="selectByUserIdOrderByIdDesc" resultType="CouponUserClaim">
+    SELECT
+    <include refid="Base_Column_List"/>
+    FROM coupon_user_claims
+    WHERE user_id = #{userId}
+    ORDER BY id DESC
+  </select>
+
+  <select id="selectByUserIdAndCouponCode" resultType="CouponUserClaim">
+    SELECT
+    <include refid="Base_Column_List"/>
+    FROM coupon_user_claims
+    WHERE user_id = #{userId}
+      AND coupon_code = #{couponCode}
+    LIMIT 1
+  </select>
+
+  <select id="countByUserIdAndCouponCode" resultType="long">
+    SELECT COUNT(1)
+    FROM coupon_user_claims
+    WHERE user_id = #{userId}
+      AND coupon_code = #{couponCode}
+  </select>
+</mapper>

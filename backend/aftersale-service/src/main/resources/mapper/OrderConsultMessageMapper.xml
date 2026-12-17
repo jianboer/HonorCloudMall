@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+    "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.honorcloudmall.aftersale.mapper.OrderConsultMessageMapper">
+
+  <resultMap id="OrderConsultMessageResultMap" type="com.honorcloudmall.aftersale.domain.OrderConsultMessage">
+    <id property="id" column="id"/>
+    <result property="threadId" column="thread_id"/>
+    <result property="senderRole" column="sender_role"/>
+    <result property="senderId" column="sender_id"/>
+    <result property="content" column="content"/>
+    <result property="createdAt" column="created_at"/>
+  </resultMap>
+
+  <sql id="Base_Column_List">
+    id, thread_id, sender_role, sender_id, content, created_at
+  </sql>
+
+  <select id="selectByThreadIdOrderByIdAsc" resultMap="OrderConsultMessageResultMap">
+    SELECT
+    <include refid="Base_Column_List"/>
+    FROM order_consult_messages
+    WHERE thread_id = #{threadId}
+    ORDER BY id ASC
+  </select>
+
+  <select id="selectLastByThreadId" resultMap="OrderConsultMessageResultMap">
+    SELECT
+    <include refid="Base_Column_List"/>
+    FROM order_consult_messages
+    WHERE thread_id = #{threadId}
+    ORDER BY id DESC
+    LIMIT 1
+  </select>
+</mapper>

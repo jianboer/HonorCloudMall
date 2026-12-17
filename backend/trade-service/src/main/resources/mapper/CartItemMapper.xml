@@ -1,0 +1,49 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+    "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.honorcloudmall.trade.mapper.CartItemMapper">
+
+  <resultMap id="CartItemResultMap" type="com.honorcloudmall.trade.domain.CartItem">
+    <id property="id" column="id"/>
+    <result property="userId" column="user_id"/>
+    <result property="skuId" column="sku_id"/>
+    <result property="quantity" column="quantity"/>
+  </resultMap>
+
+  <sql id="Base_Column_List">
+    id, user_id, sku_id, quantity
+  </sql>
+
+  <select id="selectByUserIdAndSkuId" resultMap="CartItemResultMap">
+    SELECT <include refid="Base_Column_List"/>
+    FROM cart_items
+    WHERE user_id = #{userId} AND sku_id = #{skuId}
+    LIMIT 1
+  </select>
+
+  <select id="selectByUserId" resultMap="CartItemResultMap">
+    SELECT <include refid="Base_Column_List"/>
+    FROM cart_items
+    WHERE user_id = #{userId}
+  </select>
+
+  <delete id="deleteByUserIdAndSkuId">
+    DELETE FROM cart_items
+    WHERE user_id = #{userId} AND sku_id = #{skuId}
+  </delete>
+
+  <delete id="deleteByUserId">
+    DELETE FROM cart_items WHERE user_id = #{userId}
+  </delete>
+
+  <delete id="deleteByUserIdAndSkuIds">
+    DELETE FROM cart_items
+    WHERE user_id = #{userId}
+    <if test="skuIds != null and skuIds.size() &gt; 0">
+      AND sku_id IN
+      <foreach collection="skuIds" item="sid" open="(" separator="," close=")">
+        #{sid}
+      </foreach>
+    </if>
+  </delete>
+</mapper>

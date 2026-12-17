@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+    "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.honorcloudmall.identity.mapper.AdminAuditLogMapper">
+
+  <resultMap id="AdminAuditLogResultMap" type="com.honorcloudmall.identity.domain.AdminAuditLog">
+    <id property="id" column="id"/>
+    <result property="operatorId" column="operator_id"/>
+    <result property="operatorName" column="operator_name"/>
+    <result property="action" column="action"/>
+    <result property="resource" column="resource"/>
+    <result property="method" column="method"/>
+    <result property="path" column="path"/>
+    <result property="detail" column="detail"/>
+    <result property="createdAt" column="created_at"/>
+  </resultMap>
+
+  <sql id="Base_Column_List">
+    id, operator_id, operator_name, action, resource, method, path, detail, created_at
+  </sql>
+
+  <select id="selectRecent" resultMap="AdminAuditLogResultMap">
+    SELECT <include refid="Base_Column_List"/>
+    FROM admin_audit_logs
+    ORDER BY id DESC
+    LIMIT #{limit}
+  </select>
+</mapper>

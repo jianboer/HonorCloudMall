@@ -1,5 +1,12 @@
 # 工程化能力说明（tyf 分支）
 
+## 分层约定（Mapper / Service）
+
+- **Service**：一律 `XxxService` 接口 + `service/impl/XxxServiceImpl`（`@Service`）；控制器只依赖接口。
+- **Mapper**：接口可继续 `extends BaseMapper`；自定义查询写在接口方法 + `src/main/resources/mapper/*Mapper.xml`（`resultMap` + SQL）。
+- **配置**：各业务服务 `application.yml` 配置 `mybatis-plus.mapper-locations: classpath*:/mapper/**/*.xml` 与 `type-aliases-package`。
+- 业务层不再使用 `LambdaQueryWrapper` / `UpdateWrapper` 拼查询。
+
 ## 基础设施依赖
 
 - **Redis**：分布式锁、幂等键、限流计数（网关秒杀、登录）。

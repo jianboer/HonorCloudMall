@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+    "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.honorcloudmall.promotion.mapper.PointsRedeemItemMapper">
+
+  <sql id="Base_Column_List">
+    id, title, coupon_code, points_cost, stock, status, created_at
+  </sql>
+
+  <select id="selectActiveInStock" resultType="PointsRedeemItem">
+    SELECT
+    <include refid="Base_Column_List"/>
+    FROM points_redeem_items
+    WHERE status = 1
+      AND stock &gt; 0
+    ORDER BY points_cost ASC
+  </select>
+</mapper>

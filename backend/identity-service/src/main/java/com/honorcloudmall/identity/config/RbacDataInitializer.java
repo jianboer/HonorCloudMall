@@ -1,6 +1,5 @@
 package com.honorcloudmall.identity.config;
 
-import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.honorcloudmall.identity.domain.SysMenu;
 import com.honorcloudmall.identity.domain.SysRole;
 import com.honorcloudmall.identity.domain.SysRoleMenu;
@@ -80,7 +79,7 @@ public class RbacDataInitializer implements CommandLineRunner {
   }
 
   private Long roleId(String code) {
-    SysRole r = roleMapper.selectOne(new LambdaQueryWrapper<SysRole>().eq(SysRole::getCode, code));
+    SysRole r = roleMapper.selectByCode(code);
     return r != null ? r.getId() : null;
   }
 

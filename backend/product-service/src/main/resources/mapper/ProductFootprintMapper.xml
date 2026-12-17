@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+    "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.honorcloudmall.product.mapper.ProductFootprintMapper">
+
+  <resultMap id="ProductFootprintResultMap" type="com.honorcloudmall.product.domain.ProductFootprint">
+    <id property="id" column="id"/>
+    <result property="userId" column="user_id"/>
+    <result property="productId" column="product_id"/>
+    <result property="viewedAt" column="viewed_at"/>
+  </resultMap>
+
+  <sql id="Base_Column_List">
+    id, user_id, product_id, viewed_at
+  </sql>
+
+<select id="selectRecentByUser" resultMap="ProductFootprintResultMap">
+    SELECT <include refid="Base_Column_List"/> FROM product_footprints
+    WHERE user_id = #{userId} ORDER BY viewed_at DESC LIMIT #{limit}
+  </select>
+  <select id="selectByUserSince" resultMap="ProductFootprintResultMap">
+    SELECT <include refid="Base_Column_List"/> FROM product_footprints
+    WHERE user_id = #{userId} AND viewed_at &gt;= #{since} ORDER BY viewed_at DESC LIMIT #{limit}
+  </select>
+</mapper>

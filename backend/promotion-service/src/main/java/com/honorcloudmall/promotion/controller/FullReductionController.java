@@ -4,7 +4,6 @@ import com.honorcloudmall.common.core.constants.ServiceConstants;
 import com.honorcloudmall.common.core.result.ApiResponse;
 import com.honorcloudmall.common.web.RequireRole;
 import com.honorcloudmall.promotion.domain.FullReductionRule;
-import com.honorcloudmall.promotion.mapper.FullReductionRuleMapper;
 import com.honorcloudmall.promotion.service.FullReductionService;
 import java.math.BigDecimal;
 import java.util.List;
@@ -19,11 +18,9 @@ import org.springframework.web.bind.annotation.RestController;
 @RequestMapping("/api/promotions/full-reduction")
 public class FullReductionController {
   private final FullReductionService fullReductionService;
-  private final FullReductionRuleMapper ruleMapper;
 
-  public FullReductionController(FullReductionService fullReductionService, FullReductionRuleMapper ruleMapper) {
+  public FullReductionController(FullReductionService fullReductionService) {
     this.fullReductionService = fullReductionService;
-    this.ruleMapper = ruleMapper;
   }
 
   @GetMapping("/rules")
@@ -40,8 +37,6 @@ public class FullReductionController {
   @PostMapping("/admin/save")
   @RequireRole(ServiceConstants.ROLE_ADMIN)
   public ApiResponse<Long> save(@RequestBody FullReductionRule rule) {
-    rule.setStatus(1);
-    ruleMapper.insert(rule);
-    return ApiResponse.ok(rule.getId());
+    return ApiResponse.ok(fullReductionService.save(rule));
   }
 }

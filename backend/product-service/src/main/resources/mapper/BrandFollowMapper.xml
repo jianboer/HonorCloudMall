@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+    "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.honorcloudmall.product.mapper.BrandFollowMapper">
+
+  <resultMap id="BrandFollowResultMap" type="com.honorcloudmall.product.domain.BrandFollow">
+    <id property="id" column="id"/>
+    <result property="userId" column="user_id"/>
+    <result property="brandId" column="brand_id"/>
+    <result property="createdAt" column="created_at"/>
+  </resultMap>
+
+  <sql id="Base_Column_List">
+    id, user_id, brand_id, created_at
+  </sql>
+
+<select id="countByUserAndBrand" resultType="long">
+    SELECT COUNT(1) FROM brand_follows WHERE user_id = #{userId} AND brand_id = #{brandId}
+  </select>
+  <delete id="deleteByUserAndBrand">
+    DELETE FROM brand_follows WHERE user_id = #{userId} AND brand_id = #{brandId}
+  </delete>
+  <select id="selectByUserOrdered" resultMap="BrandFollowResultMap">
+    SELECT <include refid="Base_Column_List"/> FROM brand_follows
+    WHERE user_id = #{userId} ORDER BY created_at DESC
+  </select>
+</mapper>

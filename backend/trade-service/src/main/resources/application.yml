@@ -44,5 +44,7 @@ springdoc:
   api-docs:
     path: /v3/api-docs
 mybatis-plus:
+  mapper-locations: classpath*:/mapper/**/*.xml
+  type-aliases-package: com.honorcloudmall.trade.domain
   configuration:
     map-underscore-to-camel-case: true

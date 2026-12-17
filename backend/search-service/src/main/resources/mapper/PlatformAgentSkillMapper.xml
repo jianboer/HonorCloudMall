@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+    "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.honorcloudmall.search.mapper.PlatformAgentSkillMapper">
+  <resultMap id="PlatformAgentSkillResultMap" type="com.honorcloudmall.search.domain.PlatformAgentSkill">
+    <id property="id" column="id"/>
+    <result property="userId" column="user_id"/>
+    <result property="skillCode" column="skill_code"/>
+    <result property="title" column="title"/>
+    <result property="configJson" column="config_json"/>
+    <result property="enabled" column="enabled"/>
+    <result property="sortOrder" column="sort_order"/>
+    <result property="updatedAt" column="updated_at"/>
+  </resultMap>
+  <sql id="Base_Column_List">id, user_id, skill_code, title, config_json, enabled, sort_order, updated_at</sql>
+  <select id="selectByUserIdOrderBySort" resultMap="PlatformAgentSkillResultMap">
+    SELECT <include refid="Base_Column_List"/> FROM platform_agent_skills
+    WHERE user_id = #{userId} ORDER BY sort_order ASC, id ASC
+  </select>
+  <select id="selectByUserIdAndSkillCode" resultMap="PlatformAgentSkillResultMap">
+    SELECT <include refid="Base_Column_List"/> FROM platform_agent_skills
+    WHERE user_id = #{userId} AND skill_code = #{skillCode} LIMIT 1
+  </select>
+  <delete id="deleteByIdAndUserId">DELETE FROM platform_agent_skills WHERE id = #{id} AND user_id = #{userId}</delete>
+  <select id="selectEnabledByUserIdOrderBySort" resultMap="PlatformAgentSkillResultMap">
+    SELECT <include refid="Base_Column_List"/> FROM platform_agent_skills
+    WHERE user_id = #{userId} AND enabled = 1 ORDER BY sort_order ASC
+  </select>
+</mapper>

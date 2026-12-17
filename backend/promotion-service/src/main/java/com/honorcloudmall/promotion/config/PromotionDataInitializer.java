@@ -1,6 +1,5 @@
 package com.honorcloudmall.promotion.config;
 
-import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.honorcloudmall.promotion.domain.Coupon;
 import com.honorcloudmall.promotion.domain.FullReductionRule;
 import com.honorcloudmall.promotion.domain.FlashPromotion;
@@ -13,9 +12,9 @@ import com.honorcloudmall.promotion.mapper.FlashPromotionMapper;
 import com.honorcloudmall.promotion.mapper.FullReductionRuleMapper;
 import com.honorcloudmall.promotion.mapper.GroupBuyActivityMapper;
 import com.honorcloudmall.promotion.mapper.SeckillActivityMapper;
-import java.util.List;
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
+import java.util.List;
 import org.springframework.boot.CommandLineRunner;
 import org.springframework.stereotype.Component;
 
@@ -58,7 +57,7 @@ public class PromotionDataInitializer implements CommandLineRunner {
   }
 
   private void seed(String code, String title, String discount, String min, String category) {
-    Long count = couponMapper.selectCount(new LambdaQueryWrapper<Coupon>().eq(Coupon::getCode, code));
+    long count = couponMapper.countByCode(code);
     if (count > 0) {
       return;
     }
@@ -73,8 +72,7 @@ public class PromotionDataInitializer implements CommandLineRunner {
   }
 
   private void seedFullReduction(String title, String min, String reduction) {
-    Long count = fullReductionRuleMapper.selectCount(new LambdaQueryWrapper<FullReductionRule>()
-        .eq(FullReductionRule::getTitle, title));
+    long count = fullReductionRuleMapper.countByTitle(title);
     if (count > 0) {
       return;
     }
@@ -87,9 +85,8 @@ public class PromotionDataInitializer implements CommandLineRunner {
   }
 
   private void seedGroupBuy() {
-    Long count = groupBuyActivityMapper.selectCount(new LambdaQueryWrapper<GroupBuyActivity>()
-        .eq(GroupBuyActivity::getTitle, "2人拼团体验装"));
-    if (count != null && count > 0) {
+    long count = groupBuyActivityMapper.countByTitle("2人拼团体验装");
+    if (count > 0) {
       return;
     }
     GroupBuyActivity g = new GroupBuyActivity();
@@ -107,9 +104,8 @@ public class PromotionDataInitializer implements CommandLineRunner {
   }
 
   private void seedFlash() {
-    Long count = flashPromotionMapper.selectCount(new LambdaQueryWrapper<FlashPromotion>()
-        .eq(FlashPromotion::getTitle, "入门限时购"));
-    if (count != null && count > 0) {
+    long count = flashPromotionMapper.countByTitle("入门限时购");
+    if (count > 0) {
       return;
     }
     FlashPromotion promo = new FlashPromotion();
@@ -129,8 +125,7 @@ public class PromotionDataInitializer implements CommandLineRunner {
   }
 
   private void repairDemoSkuIds() {
-    List<FlashPromotionItem> badFlash = flashPromotionItemMapper.selectList(
-        new LambdaQueryWrapper<FlashPromotionItem>().eq(FlashPromotionItem::getSkuId, 1L));
+    List<FlashPromotionItem> badFlash = flashPromotionItemMapper.selectBySkuId(1L);
     for (FlashPromotionItem row : badFlash) {
       row.setSkuId(DEMO_SKU_ID);
       if (row.getProductId() == null || row.getProductId() == 1L) {
@@ -138,14 +133,12 @@ public class PromotionDataInitializer implements CommandLineRunner {
       }
       flashPromotionItemMapper.updateById(row);
     }
-    List<SeckillActivity> badSeckill = seckillActivityMapper.selectList(
-        new LambdaQueryWrapper<SeckillActivity>().eq(SeckillActivity::getSkuId, 1L));
+    List<SeckillActivity> badSeckill = seckillActivityMapper.selectBySkuId(1L);
     for (SeckillActivity row : badSeckill) {
       row.setSkuId(DEMO_SKU_ID);
       seckillActivityMapper.updateById(row);
     }
-    List<GroupBuyActivity> badGroup = groupBuyActivityMapper.selectList(
-        new LambdaQueryWrapper<GroupBuyActivity>().eq(GroupBuyActivity::getSkuId, 1L));
+    List<GroupBuyActivity> badGroup = groupBuyActivityMapper.selectBySkuId(1L);
     for (GroupBuyActivity row : badGroup) {
       row.setSkuId(DEMO_SKU_ID);
       groupBuyActivityMapper.updateById(row);

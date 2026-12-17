@@ -1,0 +1,127 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+    "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.honorcloudmall.product.mapper.ProductMapper">
+
+  <resultMap id="ProductResultMap" type="com.honorcloudmall.product.domain.Product">
+    <id property="id" column="id"/>
+    <result property="shopId" column="shop_id"/>
+    <result property="brandId" column="brand_id"/>
+    <result property="categoryId" column="category_id"/>
+    <result property="name" column="name"/>
+    <result property="subtitle" column="subtitle"/>
+    <result property="coverUrl" column="cover_url"/>
+    <result property="salesCount" column="sales_count"/>
+    <result property="minPrice" column="min_price"/>
+    <result property="status" column="status"/>
+    <result property="auditStatus" column="audit_status"/>
+    <result property="createdAt" column="created_at"/>
+  </resultMap>
+
+  <sql id="Base_Column_List">
+    id, shop_id, brand_id, category_id, name, subtitle, cover_url, sales_count, min_price, status, audit_status, created_at
+  </sql>
+
+  <sql id="On_Sale_Where">
+    status = 1
+    AND (audit_status = 'APPROVED' OR audit_status IS NULL)
+  </sql>
+
+  <select id="selectIdListByShopId" resultType="long">
+    SELECT id FROM products WHERE shop_id = #{shopId}
+  </select>
+
+  <select id="countByBrandId" resultType="long">
+    SELECT COUNT(1) FROM products WHERE brand_id = #{brandId}
+  </select>
+
+  <select id="selectDistinctBrandIdsByShopId" resultType="long">
+    SELECT DISTINCT brand_id FROM products
+    WHERE shop_id = #{shopId} AND brand_id IS NOT NULL
+  </select>
+
+  <select id="selectIdListByShopIdLimited" resultType="long">
+    SELECT id FROM products WHERE shop_id = #{shopId} LIMIT #{limit}
+  </select>
+
+  <select id="selectByName" resultMap="ProductResultMap">
+    SELECT <include refid="Base_Column_List"/> FROM products WHERE name = #{name} LIMIT 1
+  </select>
+
+  <select id="selectCatalogPage" resultMap="ProductResultMap">
+    SELECT <include refid="Base_Column_List"/> FROM products
+    WHERE status = 1
+    <if test="keyword != null and keyword != ''">
+      AND name LIKE CONCAT('%', #{keyword}, '%')
+    </if>
+    ORDER BY id DESC
+  </select>
+
+  <select id="searchProductsPage" resultMap="ProductResultMap">
+    SELECT <include refid="Base_Column_List"/> FROM products
+    <where>
+      <if test="onlyApproved">
+        AND status = 1
+        AND (audit_status = 'APPROVED' OR audit_status IS NULL)
+      </if>
+      <if test="keyword != null and keyword != ''">
+        AND name LIKE CONCAT('%', #{keyword}, '%')
+      </if>
+      <if test="categoryId != null">
+        AND category_id = #{categoryId}
+      </if>
+      <if test="brandId != null">
+        AND brand_id = #{brandId}
+      </if>
+      <if test="shopId != null">
+        AND shop_id = #{shopId}
+      </if>
+      <if test="minPrice != null">
+        AND min_price &gt;= #{minPrice}
+      </if>
+      <if test="maxPrice != null">
+        AND min_price &lt;= #{maxPrice}
+      </if>
+    </where>
+    <choose>
+      <when test="sort != null and sort.equalsIgnoreCase('sales')">
+        ORDER BY sales_count DESC
+      </when>
+      <when test="sort != null and sort.equalsIgnoreCase('new')">
+        ORDER BY created_at DESC, id DESC
+      </when>
+      <when test="sort != null and sort.equalsIgnoreCase('price_asc')">
+        ORDER BY min_price ASC
+      </when>
+      <when test="sort != null and sort.equalsIgnoreCase('price_desc')">
+        ORDER BY min_price DESC
+      </when>
+      <otherwise>
+        ORDER BY id DESC
+      </otherwise>
+    </choose>
+  </select>
+
+  <select id="selectPendingPage" resultMap="ProductResultMap">
+    SELECT <include refid="Base_Column_List"/> FROM products
+    WHERE audit_status = 'PENDING'
+    ORDER BY id DESC
+  </select>
+
+  <select id="selectOnSaleOrdered" resultMap="ProductResultMap">
+    SELECT <include refid="Base_Column_List"/> FROM products
+    WHERE <include refid="On_Sale_Where"/>
+    <choose>
+      <when test="orderMode == 'NEW'">
+        ORDER BY created_at DESC, id DESC
+      </when>
+      <when test="orderMode == 'SALES'">
+        ORDER BY sales_count DESC, id DESC
+      </when>
+      <otherwise>
+        ORDER BY id DESC
+      </otherwise>
+    </choose>
+    LIMIT #{limit}
+  </select>
+</mapper>

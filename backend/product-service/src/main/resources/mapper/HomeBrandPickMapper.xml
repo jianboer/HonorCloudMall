@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+    "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.honorcloudmall.product.mapper.HomeBrandPickMapper">
+
+  <resultMap id="HomeBrandPickResultMap" type="com.honorcloudmall.product.domain.HomeBrandPick">
+    <id property="id" column="id"/>
+    <result property="brandId" column="brand_id"/>
+    <result property="sortOrder" column="sort_order"/>
+  </resultMap>
+
+  <sql id="Base_Column_List">
+    id, brand_id, sort_order
+  </sql>
+
+<select id="selectOrderedWithLimit" resultMap="HomeBrandPickResultMap">
+    SELECT <include refid="Base_Column_List"/> FROM home_brand_picks ORDER BY sort_order ASC LIMIT #{limit}
+  </select>
+</mapper>

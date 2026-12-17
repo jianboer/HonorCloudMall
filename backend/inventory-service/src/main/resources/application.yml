@@ -31,6 +31,8 @@ spring:
             connectTimeout: 3000
             readTimeout: 8000
 mybatis-plus:
+  mapper-locations: classpath*:/mapper/**/*.xml
+  type-aliases-package: com.honorcloudmall.inventory.domain
   configuration:
     map-underscore-to-camel-case: true
 management:

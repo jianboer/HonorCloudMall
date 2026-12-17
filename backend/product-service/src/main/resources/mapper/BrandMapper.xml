@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+    "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.honorcloudmall.product.mapper.BrandMapper">
+
+  <resultMap id="BrandResultMap" type="com.honorcloudmall.product.domain.Brand">
+    <id property="id" column="id"/>
+    <result property="name" column="name"/>
+    <result property="logoUrl" column="logo_url"/>
+    <result property="shopId" column="shop_id"/>
+  </resultMap>
+
+  <sql id="Base_Column_List">
+    id, name, logo_url, shop_id
+  </sql>
+
+<select id="selectByName" resultMap="BrandResultMap">
+    SELECT <include refid="Base_Column_List"/> FROM brands WHERE name = #{name} LIMIT 1
+  </select>
+  <select id="countByName" resultType="long">
+    SELECT COUNT(1) FROM brands WHERE name = #{name}
+  </select>
+  <select id="selectForShopListing" resultMap="BrandResultMap">
+    SELECT <include refid="Base_Column_List"/> FROM brands
+    <where>
+      <if test="shopId != null">
+        AND (shop_id = #{shopId} OR shop_id IS NULL)
+      </if>
+    </where>
+    ORDER BY id ASC
+  </select>
+  <select id="selectOrderedWithLimit" resultMap="BrandResultMap">
+    SELECT <include refid="Base_Column_List"/> FROM brands ORDER BY id ASC LIMIT #{limit}
+  </select>
+</mapper>

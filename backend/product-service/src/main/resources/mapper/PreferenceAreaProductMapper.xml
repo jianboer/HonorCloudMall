@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+    "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.honorcloudmall.product.mapper.PreferenceAreaProductMapper">
+
+  <resultMap id="PreferenceAreaProductResultMap" type="com.honorcloudmall.product.domain.PreferenceAreaProduct">
+    <id property="id" column="id"/>
+    <result property="areaId" column="area_id"/>
+    <result property="productId" column="product_id"/>
+    <result property="sortOrder" column="sort_order"/>
+  </resultMap>
+
+  <sql id="Base_Column_List">
+    id, area_id, product_id, sort_order
+  </sql>
+
+<delete id="deleteByAreaId">DELETE FROM preference_area_products WHERE area_id = #{areaId}</delete>
+  <select id="selectByAreaIdOrdered" resultMap="PreferenceAreaProductResultMap">
+    SELECT <include refid="Base_Column_List"/> FROM preference_area_products
+    WHERE area_id = #{areaId} ORDER BY sort_order ASC
+  </select>
+</mapper>

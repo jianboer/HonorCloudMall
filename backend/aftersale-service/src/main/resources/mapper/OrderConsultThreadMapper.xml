@@ -1,0 +1,50 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+    "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.honorcloudmall.aftersale.mapper.OrderConsultThreadMapper">
+
+  <resultMap id="OrderConsultThreadResultMap" type="com.honorcloudmall.aftersale.domain.OrderConsultThread">
+    <id property="id" column="id"/>
+    <result property="orderId" column="order_id"/>
+    <result property="orderNo" column="order_no"/>
+    <result property="userId" column="user_id"/>
+    <result property="status" column="status"/>
+    <result property="subject" column="subject"/>
+    <result property="lastMessageAt" column="last_message_at"/>
+    <result property="createdAt" column="created_at"/>
+    <result property="updatedAt" column="updated_at"/>
+  </resultMap>
+
+  <sql id="Base_Column_List">
+    id, order_id, order_no, user_id, status, subject, last_message_at, created_at, updated_at
+  </sql>
+
+  <select id="selectByOrderIdAndUserId" resultMap="OrderConsultThreadResultMap">
+    SELECT
+    <include refid="Base_Column_List"/>
+    FROM order_consult_threads
+    WHERE order_id = #{orderId}
+      AND user_id = #{userId}
+    LIMIT 1
+  </select>
+
+  <select id="selectByUserIdOrderByLastMessageAtDesc" resultMap="OrderConsultThreadResultMap">
+    SELECT
+    <include refid="Base_Column_List"/>
+    FROM order_consult_threads
+    WHERE user_id = #{userId}
+    ORDER BY last_message_at DESC, id DESC
+  </select>
+
+  <select id="selectAdminPage" resultMap="OrderConsultThreadResultMap">
+    SELECT
+    <include refid="Base_Column_List"/>
+    FROM order_consult_threads
+    <where>
+      <if test="status != null and status != ''">
+        AND status = #{status}
+      </if>
+    </where>
+    ORDER BY last_message_at DESC, id DESC
+  </select>
+</mapper>

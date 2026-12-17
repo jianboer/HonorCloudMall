@@ -1,6 +1,5 @@
 package com.honorcloudmall.identity.config;
 
-import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.honorcloudmall.common.core.constants.ServiceConstants;
 import com.honorcloudmall.identity.domain.User;
 import com.honorcloudmall.identity.mapper.UserMapper;
@@ -26,7 +25,7 @@ public class DataInitializer implements CommandLineRunner {
   }
 
   private void seed(String username, String nickname, String role) {
-    Long count = userMapper.selectCount(new LambdaQueryWrapper<User>().eq(User::getUsername, username));
+    long count = userMapper.countByUsername(username);
     if (count > 0) {
       return;
     }
