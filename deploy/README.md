@@ -210,4 +210,5 @@ docker compose -f docker-compose.yml -f docker-compose.web.yml up -d --build buy
 
 - [docs/API.md](../docs/API.md) — 接口摘要  
 - [docs/SRS_COVERAGE.md](../docs/SRS_COVERAGE.md) — 需求说明书对照  
+- [scripts/LOADTEST.md](scripts/LOADTEST.md) — 远程并发 / 鲁棒性测试  
 - [backend/Dockerfile](../backend/Dockerfile) — 后端镜像多阶段构建（可选）

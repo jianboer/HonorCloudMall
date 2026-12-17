@@ -111,7 +111,7 @@ git checkout tyf
 | 后端 | **JDK 17**、**Maven 3.9+** |
 | 前端 | **Node.js 18+**、npm |
 | 基础设施 | **Docker** + Docker Compose（MySQL、Redis、RabbitMQ、Nacos） |
-| 可选 | 微信开发者工具（小程序）、[k6](https://k6.io/)（`deploy/scripts/k6-smoke.js`） |
+| 可选 | 微信开发者工具（小程序）、Python 3（`deploy/scripts/loadtest.py`）、[k6](https://k6.io/)（`deploy/scripts/k6-*.js`） |
 
 占用端口参考：网关 **8080**、业务 **8081–8086**、Nacos **8848**、前端 **5173–5175**、统一门户 **8088**（见部署文档）。
 
@@ -224,7 +224,7 @@ cd frontend/merchant-web && npm install && npm run dev  # :5175
 | **补偿** | Outbox（MQ 死信重发）；`pay_post_tasks`（销量、积分、券核销、发票登记） |
 | **并发** | 下单按 `userId` Redis 锁，避免并发双单 |
 | **可观测** | TraceId、Prometheus 端点、管理端 `GET /api/admin/health` |
-| **压测 / 混沌** | `deploy/scripts/k6-smoke.js`、`deploy/scripts/chaos-demo.md` |
+| **压测 / 混沌** | `deploy/scripts/loadtest.py`（并发/越权/幂等/注入）、`k6-smoke.js` / `k6-concurrency.js` / `k6-robustness.js`、`chaos-demo.md`。远程测法见 [deploy/scripts/LOADTEST.md](deploy/scripts/LOADTEST.md) |
 
 **版本演进**：v1.4 订单 CSV / 券过期 / 低库存 → v1.5 支付后补偿表 → v1.6 Refresh/审计/积分商城 → v1.6.1 前端自动续期与小程序发票 → **v1.7 鲁棒性全集**。
 
@@ -284,7 +284,7 @@ HonorCloudMall/
 ├── deploy/
 │   ├── docker-compose.yml
 │   ├── mysql/                  # init.sql + migrate-v*.sql
-│   └── scripts/                # 启停、k6、chaos-demo.md
+│   └── scripts/                # 启停、loadtest、k6、chaos-demo.md
 ├── docs/
 │   ├── API.md
 │   ├── ENGINEERING.md
@@ -354,6 +354,7 @@ HonorCloudMall/
 | [docs/API.md](docs/API.md) | HTTP 接口摘要 |
 | [docs/ENGINEERING.md](docs/ENGINEERING.md) | 幂等/限流/Outbox/补偿/版本变更说明 |
 | [docs/SRS_COVERAGE.md](docs/SRS_COVERAGE.md) | 与需求说明书功能对照 |
+| [deploy/scripts/LOADTEST.md](deploy/scripts/LOADTEST.md) | 远程并发 / 鲁棒性测试（Python + k6） |
 | [deploy/scripts/chaos-demo.md](deploy/scripts/chaos-demo.md) | 停服与补偿演练步骤 |
 | `docs/网上商城系统/*.pdf` | 软件需求规格说明书、概要设计说明书 |
 
