@@ -40,7 +40,7 @@ HTTPS 自签证书加 `--insecure`。
 |-------|--------|
 | `smoke` | 首页/商品/搜索、三角色登录、解析 SKU、准备地址 |
 | `authz` | 未登录、伪造 JWT、伪造 `X-User-Id`、角色越权、订单 IDOR、内部钱包接口是否对外暴露 |
-| `malformed` | 坏 JSON、空 body、超大分页、非法数量、缺幂等键、负充值 |
+| `malformed` | 坏 JSON / 非数字路径参数应 **HTTP 400**（勿 500「系统繁忙」）、空 body、超大分页、非法数量、缺幂等键、负充值 |
 | `injection` | SQL/XSS/路径/超长关键词、登录注入、备注 XSS、CRLF 头 |
 | `idempotency` | 充值/下单/支付/领券同一幂等键重放 |
 | `concurrency` | 并发浏览、加购、同账号下单锁、同单并发支付、秒杀抢购、并发注册、refreshToken 一次性 |

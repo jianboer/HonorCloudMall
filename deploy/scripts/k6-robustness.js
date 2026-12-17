@@ -28,7 +28,16 @@ export default function () {
   const badJson = http.post(`${BASE}/api/auth/login`, '{bad', {
     headers: { 'Content-Type': 'application/json' }
   })
-  check(badJson, { 'bad json not 5xx': (r) => r.status < 500 })
+  check(badJson, {
+    'bad json is 400': (r) => r.status === 400,
+    'bad json not 5xx': (r) => r.status < 500
+  })
+
+  const badId = http.get(`${BASE}/api/products/not-a-number`)
+  check(badId, {
+    'non-numeric id is 400': (r) => r.status === 400,
+    'non-numeric id not 5xx': (r) => r.status < 500
+  })
 
   const p = payloads[Math.floor(Math.random() * payloads.length)]
   const search = http.get(`${BASE}/api/products?page=1&size=5&keyword=${encodeURIComponent(p)}`)

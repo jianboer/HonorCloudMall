@@ -457,8 +457,12 @@ def suite_malformed(http: Http, ctx: Ctx):
 
     def bad_json():
         r = http.call("POST", "/api/auth/login", data=b"{not-json", content_type="application/json")
-        ok = r.status < 500
-        return (PASS if ok else FAIL, f"status={r.status}", r.status)
+        # 期望明确 400，而不是笼统 500「系统繁忙」
+        if r.status == 400 or _code(r) == 400:
+            return PASS, f"status={r.status} code={_code(r)} {_msg(r)}", r.status
+        if r.status >= 500:
+            return FAIL, f"损坏 JSON 不应 5xx: status={r.status} {_msg(r)}", r.status
+        return WARN, f"期望 HTTP/业务 400，实际 status={r.status} code={_code(r)}", r.status
 
     run_case(ctx, "malformed", "损坏 JSON 登录", bad_json)
 
@@ -485,8 +489,11 @@ def suite_malformed(http: Http, ctx: Ctx):
 
     def bad_id():
         r = http.call("GET", "/api/products/not-a-number")
-        ok = r.status < 500
-        return (PASS if ok else FAIL, f"status={r.status}", r.status)
+        if r.status == 400 or _code(r) == 400:
+            return PASS, f"status={r.status} code={_code(r)} {_msg(r)}", r.status
+        if r.status >= 500:
+            return FAIL, f"非数字 ID 不应 5xx: status={r.status} {_msg(r)}", r.status
+        return WARN, f"期望 HTTP/业务 400，实际 status={r.status} code={_code(r)}", r.status
 
     run_case(ctx, "malformed", "非数字商品 ID", bad_id)
 
