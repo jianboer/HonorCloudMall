@@ -1,0 +1,5 @@
+.page { padding: 24rpx; }
+.card { background: #fff; border-radius: 16rpx; padding: 24rpx; margin-bottom: 20rpx; }
+.title { font-weight: 600; display: block; }
+.price { color: #e11d48; font-size: 36rpx; margin: 12rpx 0; display: block; }
+.empty { text-align: center; color: #94a3b8; padding: 80rpx; }

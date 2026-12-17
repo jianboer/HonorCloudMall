@@ -1,0 +1,39 @@
+{
+  "pages": [
+    "pages/index/index",
+    "pages/login/login",
+    "pages/cart/cart",
+    "pages/product/product",
+    "pages/orders/orders",
+    "pages/profile/profile",
+    "pages/messages/messages",
+    "pages/wallet/wallet",
+    "pages/aftersale/aftersale",
+    "pages/order/order",
+    "pages/member/member",
+    "pages/logistics/logistics",
+    "pages/coupons/coupons",
+    "pages/password/password",
+    "pages/invoices/invoices",
+    "pages/addresses/addresses",
+    "pages/seckill/seckill"
+  ],
+  "window": {
+    "navigationBarTitleText": "HonorCloudMall",
+    "navigationBarBackgroundColor": "#2563eb",
+    "navigationBarTextStyle": "white",
+    "backgroundColor": "#f4f6fb"
+  },
+  "tabBar": {
+    "color": "#64748b",
+    "selectedColor": "#2563eb",
+    "backgroundColor": "#ffffff",
+    "borderStyle": "white",
+    "list": [
+      { "pagePath": "pages/index/index", "text": "首页" },
+      { "pagePath": "pages/cart/cart", "text": "购物车" },
+      { "pagePath": "pages/orders/orders", "text": "订单" },
+      { "pagePath": "pages/profile/profile", "text": "我的" }
+    ]
+  }
+}

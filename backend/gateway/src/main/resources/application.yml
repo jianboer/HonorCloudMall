@@ -1,0 +1,111 @@
+server:
+  port: 8080
+spring:
+  application:
+    name: gateway
+  codec:
+    default-charset: UTF-8
+  servlet:
+    encoding:
+      charset: UTF-8
+      enabled: true
+      force: true
+  cloud:
+    nacos:
+      discovery:
+        server-addr: 127.0.0.1:8848
+    gateway:
+      discovery:
+        locator:
+          enabled: false
+      globalcors:
+        cors-configurations:
+          '[/**]':
+            allowedOriginPatterns: "*"
+            allowedMethods: "*"
+            allowedHeaders: "*"
+            allowCredentials: true
+      routes:
+        # mall-portal 门面：/api/portal/** → 各业务 /api/**
+        - id: portal-product
+          uri: lb://product-service
+          predicates:
+            - Path=/api/portal/products/**,/api/portal/home/**,/api/portal/brands/**,/api/portal/shops/**
+          filters:
+            - RewritePath=/api/portal/(?<segment>.*), /api/${segment}
+        - id: portal-identity
+          uri: lb://identity-service
+          predicates:
+            - Path=/api/portal/auth/**,/api/portal/users/**
+          filters:
+            - RewritePath=/api/portal/(?<segment>.*), /api/${segment}
+        - id: portal-trade
+          uri: lb://trade-service
+          predicates:
+            - Path=/api/portal/trade/**
+          filters:
+            - RewritePath=/api/portal/(?<segment>.*), /api/${segment}
+        - id: portal-promotion
+          uri: lb://promotion-service
+          predicates:
+            - Path=/api/portal/promotions/**
+          filters:
+            - RewritePath=/api/portal/(?<segment>.*), /api/${segment}
+        - id: portal-aftersale
+          uri: lb://aftersale-service
+          predicates:
+            - Path=/api/portal/aftersale/**
+          filters:
+            - RewritePath=/api/portal/(?<segment>.*), /api/${segment}
+        - id: portal-inventory
+          uri: lb://inventory-service
+          predicates:
+            - Path=/api/portal/inventory/**
+          filters:
+            - RewritePath=/api/portal/(?<segment>.*), /api/${segment}
+        - id: portal-search
+          uri: lb://search-service
+          predicates:
+            - Path=/api/portal/search/**
+          filters:
+            - RewritePath=/api/portal/(?<segment>.*), /api/${segment}
+        - id: identity
+          uri: lb://identity-service
+          predicates:
+            - Path=/api/auth/**,/api/users/**
+        - id: trade-merchant
+          uri: lb://trade-service
+          predicates:
+            - Path=/api/merchant/orders/**
+        - id: search
+          uri: lb://search-service
+          predicates:
+            - Path=/api/search/**
+        - id: product
+          uri: lb://product-service
+          predicates:
+            - Path=/api/products/**,/api/home/**,/api/merchant/**,/api/shops/**,/api/brands/**
+        - id: inventory
+          uri: lb://inventory-service
+          predicates:
+            - Path=/api/inventory/**
+        - id: trade
+          uri: lb://trade-service
+          predicates:
+            - Path=/api/trade/**
+        - id: promotion
+          uri: lb://promotion-service
+          predicates:
+            - Path=/api/promotions/**
+        - id: aftersale
+          uri: lb://aftersale-service
+          predicates:
+            - Path=/api/aftersale/**
+  data:
+    redis:
+      host: 127.0.0.1
+      port: 6379
+honor:
+  jwt:
+    secret: honorcloudmall-jwt-secret-change-in-production-32chars
+    expire-seconds: 86400

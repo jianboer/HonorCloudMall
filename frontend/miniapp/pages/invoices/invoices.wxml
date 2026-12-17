@@ -1,0 +1,13 @@
+<view class="page">
+  <view class="card" wx:for="{{rows}}" wx:key="orderNo">
+    <text>订单 {{item.orderNo}} · {{item.title}}</text>
+    <text>金额 {{item.amount}} · {{item.status}}</text>
+  </view>
+  <view class="form">
+    <text class="h">申请开票</text>
+    <input placeholder="订单ID（数字）" type="number" bindinput="onOrderId" />
+    <input placeholder="发票抬头" bindinput="onTitle" />
+    <input placeholder="税号（可选）" bindinput="onTaxNo" />
+    <button type="primary" bindtap="apply">提交申请</button>
+  </view>
+</view>

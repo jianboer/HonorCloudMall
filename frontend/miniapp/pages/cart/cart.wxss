@@ -1,0 +1,30 @@
+.wrap {
+  padding: 24rpx;
+  display: flex;
+  flex-direction: column;
+  gap: 20rpx;
+}
+
+.line {
+  background: #fff;
+  border-radius: 16rpx;
+  padding: 24rpx;
+  box-shadow: 0 6rpx 24rpx rgba(15, 23, 42, 0.05);
+}
+
+.tag.ok {
+  color: #10b981;
+  font-size: 24rpx;
+}
+
+.tag.bad {
+  color: #f43f5e;
+  font-size: 24rpx;
+}
+
+.points {
+  margin: 16rpx 0;
+  background: #fff;
+  border-radius: 16rpx;
+  padding: 20rpx 24rpx;
+}

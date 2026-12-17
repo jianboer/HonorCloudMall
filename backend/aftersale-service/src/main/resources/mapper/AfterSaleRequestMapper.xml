@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.honorcloudmall.aftersale.mapper.AfterSaleRequestMapper">
+  <select id="selectByIdXml" parameterType="java.lang.Long" resultType="com.honorcloudmall.aftersale.domain.AfterSaleRequest">
+    SELECT * FROM after_sale_requests WHERE id = #{id}
+  </select>
+</mapper>

@@ -1,0 +1,48 @@
+server:
+  port: 8084
+spring:
+  application:
+    name: trade-service
+  datasource:
+    url: jdbc:mysql://127.0.0.1:3306/honor_trade?useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=Asia/Shanghai&useUnicode=true&characterEncoding=UTF-8&connectionCollation=utf8mb4_unicode_ci
+    username: root
+    password: root
+    hikari:
+      maximum-pool-size: 10
+      minimum-idle: 2
+      connection-timeout: 30000
+      idle-timeout: 600000
+      max-lifetime: 1800000
+  rabbitmq:
+    host: 127.0.0.1
+    port: 5672
+    username: guest
+    password: guest
+  cloud:
+    nacos:
+      discovery:
+        server-addr: 127.0.0.1:8848
+    openfeign:
+      # 课设/联调：支付链路强依赖 inventory，熔断打开后易长时间走 Fallback（即使服务已恢复）
+      circuitbreaker:
+        enabled: false
+      client:
+        config:
+          default:
+            connectTimeout: 3000
+            readTimeout: 8000
+  data:
+    redis:
+      host: 127.0.0.1
+      port: 6379
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,prometheus
+springdoc:
+  api-docs:
+    path: /v3/api-docs
+mybatis-plus:
+  configuration:
+    map-underscore-to-camel-case: true

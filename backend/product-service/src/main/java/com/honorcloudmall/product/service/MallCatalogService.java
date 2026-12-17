@@ -1,0 +1,54 @@
+package com.honorcloudmall.product.service;
+
+import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
+import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
+import com.honorcloudmall.common.core.exception.BusinessException;
+import com.honorcloudmall.common.core.exception.ErrorCodes;
+import com.honorcloudmall.common.core.result.PageResult;
+import com.honorcloudmall.product.client.dto.RemoteCatalogProduct;
+import com.honorcloudmall.product.domain.Brand;
+import com.honorcloudmall.product.domain.Category;
+import com.honorcloudmall.product.domain.HotKeyword;
+import com.honorcloudmall.product.domain.NavEntry;
+import com.honorcloudmall.product.domain.Product;
+import com.honorcloudmall.product.domain.Shop;
+import com.honorcloudmall.product.domain.SpecAttr;
+import com.honorcloudmall.product.domain.SpecAttrValue;
+import com.honorcloudmall.product.dto.CategoryTreeNode;
+import com.honorcloudmall.product.mapper.BrandMapper;
+import com.honorcloudmall.product.mapper.CategoryMapper;
+import com.honorcloudmall.product.mapper.HotKeywordMapper;
+import com.honorcloudmall.product.mapper.NavEntryMapper;
+import com.honorcloudmall.product.mapper.ProductMapper;
+import com.honorcloudmall.product.mapper.ShopMapper;
+import com.honorcloudmall.product.mapper.SpecAttrMapper;
+import com.honorcloudmall.product.mapper.SpecAttrValueMapper;
+import java.math.BigDecimal;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import org.springframework.stereotype.Service;
+
+public interface MallCatalogService {
+  public List<CategoryTreeNode> categoryTree();
+  public PageResult<Shop> listShops(int page, int size, String keyword);
+  public Shop getShop(Long shopId);
+  public List<NavEntry> navEntries();
+  public List<HotKeyword> hotKeywords(Long shopId);
+  public List<Brand> brands();
+  public Long saveBrand(String name);
+  public Long saveShop(Shop shop);
+  public void auditShop(Long shopId, int status);
+  public Long saveHotKeyword(String keyword, Long shopId);
+  public Long saveSpecAttr(String name, List<String> values);
+  public List<SpecAttr> listAttrs();
+  public List<SpecAttrValue> listAttrValues(Long attrId);
+  public Shop shopByOwner(Long userId);
+  public Long saveCategory(String name, Long parentId, Integer sortOrder);
+  public void deleteCategory(Long id);
+  public PageResult<Product> pendingProducts(int page, int size);
+  public void auditProduct(Long productId, boolean pass);
+  public RemoteCatalogProduct catalogProductForSearch(Long productId);
+  public void bumpSales(Long productId, int quantity);
+}

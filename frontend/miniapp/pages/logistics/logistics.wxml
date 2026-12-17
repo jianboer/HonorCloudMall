@@ -1,0 +1,7 @@
+<view class="card" wx:if="{{trace}}">
+  <text>{{trace.shippingCompany}} {{trace.trackingNo}}</text>
+  <view wx:for="{{trace.nodes}}" wx:key="time" class="node">
+    <text>{{item.location}}</text>
+    <text class="sub">{{item.description}}</text>
+  </view>
+</view>

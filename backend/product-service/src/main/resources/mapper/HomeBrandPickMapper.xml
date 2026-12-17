@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.honorcloudmall.product.mapper.HomeBrandPickMapper">
+  <select id="selectByIdXml" parameterType="java.lang.Long" resultType="com.honorcloudmall.product.domain.HomeBrandPick">
+    SELECT * FROM home_brand_picks WHERE id = #{id}
+  </select>
+</mapper>

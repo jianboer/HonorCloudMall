@@ -1,0 +1,4 @@
+<view class="card" wx:if="{{wallet}}">
+  <text class="bal">余额 ¥{{wallet.balance}}</text>
+  <button size="mini" bindtap="recharge">模拟充值 100</button>
+</view>

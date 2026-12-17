@@ -1,0 +1,7 @@
+<view class="card" wx:if="{{points}}">
+  <text>{{points.tier}} · 积分 {{points.balance}}</text>
+  <view wx:for="{{plans}}" wx:key="tier" class="plan">
+    <text>{{item.title}} — 积分{{item.pointsCost}} / ¥{{item.walletCost}}</text>
+    <button size="mini" data-tier="{{item.tier}}" data-pay="POINTS" bindtap="upgrade">积分升级</button>
+  </view>
+</view>

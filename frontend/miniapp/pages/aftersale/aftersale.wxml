@@ -1,0 +1,5 @@
+<view class="item" wx:for="{{rows}}" wx:key="id">
+  <text>{{item.orderNo}} · {{item.status}}</text>
+  <text class="sub">{{item.reason}}</text>
+</view>
+<view wx:if="{{!rows.length}}" class="empty">暂无售后单</view>

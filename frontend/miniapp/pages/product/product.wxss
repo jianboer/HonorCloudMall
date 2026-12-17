@@ -1,0 +1,41 @@
+.wrap {
+  padding: 24rpx;
+  background: #f4f6fb;
+  min-height: 100vh;
+  box-sizing: border-box;
+}
+
+.cover {
+  width: 100%;
+  height: 400rpx;
+  border-radius: 20rpx;
+  background: #e2e8f0;
+  display: block;
+  margin-bottom: 20rpx;
+}
+
+.title {
+  display: block;
+  font-size: 34rpx;
+  font-weight: 700;
+  margin-bottom: 8rpx;
+}
+
+.sub {
+  display: block;
+  color: #64748b;
+  font-size: 26rpx;
+  margin-bottom: 24rpx;
+}
+
+.sku {
+  background: #fff;
+  border-radius: 16rpx;
+  padding: 24rpx;
+  margin-bottom: 16rpx;
+  box-shadow: 0 6rpx 24rpx rgba(15, 23, 42, 0.05);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12rpx;
+}

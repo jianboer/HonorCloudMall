@@ -1,0 +1,7 @@
+<view class="wrap">
+  <view wx:for="{{list}}" wx:key="id" class="msg">
+    <text class="title">{{item.title}}</text>
+    <text class="content">{{item.content}}</text>
+    <button wx:if="{{item.readFlag === 0}}" size="mini" data-id="{{item.id}}" bindtap="read">已读</button>
+  </view>
+</view>

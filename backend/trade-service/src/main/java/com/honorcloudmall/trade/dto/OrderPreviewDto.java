@@ -1,0 +1,13 @@
+package com.honorcloudmall.trade.dto;
+
+import java.math.BigDecimal;
+
+public record OrderPreviewDto(
+    BigDecimal goodsTotal,
+    BigDecimal couponDiscount,
+    BigDecimal fullReductionDiscount,
+    BigDecimal shippingFee,
+    BigDecimal pointsDiscount,
+    BigDecimal payAmount,
+    boolean freeShipping,
+    int shopCount) {}

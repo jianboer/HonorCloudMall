@@ -1,0 +1,13 @@
+<view class="page">
+  <view class="card">
+    <text class="title">新增地址</text>
+    <input placeholder="收货人" data-field="receiverName" bindinput="onInput" />
+    <input placeholder="电话" data-field="receiverPhone" bindinput="onInput" />
+    <input placeholder="详细地址" data-field="detail" bindinput="onInput" />
+    <button type="primary" bindtap="save">保存</button>
+  </view>
+  <view class="card" wx:for="{{list}}" wx:key="id">
+    <text>{{item.receiverName}} {{item.receiverPhone}}</text>
+    <text class="addr">{{item.detail}}</text>
+  </view>
+</view>
