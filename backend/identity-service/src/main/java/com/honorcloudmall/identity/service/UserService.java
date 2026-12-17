@@ -13,57 +13,10 @@ import java.util.List;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 
-@Service
-public class UserService {
-  private final UserMapper userMapper;
-  private final PasswordEncoder passwordEncoder;
-
-  public UserService(UserMapper userMapper, PasswordEncoder passwordEncoder) {
-    this.userMapper = userMapper;
-    this.passwordEncoder = passwordEncoder;
-  }
-
-  public UserProfileResponse profile(Long userId) {
-    User user = requireUser(userId);
-    return new UserProfileResponse(user.getId(), user.getUsername(), user.getNickname(), user.getPhone(), user.getRole());
-  }
-
-  public void updateProfile(Long userId, ProfileUpdateRequest request) {
-    User user = requireUser(userId);
-    if (request.nickname() != null) {
-      user.setNickname(request.nickname());
-    }
-    if (request.phone() != null) {
-      PhoneValidator.requireValidIfPresent(request.phone());
-      user.setPhone(request.phone().trim());
-    }
-    userMapper.updateById(user);
-  }
-
-  public void changePassword(Long userId, PasswordChangeRequest request) {
-    User user = requireUser(userId);
-    if (!passwordEncoder.matches(request.oldPassword(), user.getPasswordHash())) {
-      throw new BusinessException(ErrorCodes.UNAUTHORIZED, "原密码错误");
-    }
-    user.setPasswordHash(passwordEncoder.encode(request.newPassword()));
-    userMapper.updateById(user);
-  }
-
-  public List<User> listAll() {
-    return userMapper.selectList(new LambdaQueryWrapper<User>().orderByDesc(User::getId));
-  }
-
-  public void setStatus(Long userId, int status) {
-    User user = requireUser(userId);
-    user.setStatus(status);
-    userMapper.updateById(user);
-  }
-
-  private User requireUser(Long userId) {
-    User user = userMapper.selectById(userId);
-    if (user == null) {
-      throw new BusinessException(ErrorCodes.NOT_FOUND, "用户不存在");
-    }
-    return user;
-  }
+public interface UserService {
+  public UserProfileResponse profile(Long userId);
+  public void updateProfile(Long userId, ProfileUpdateRequest request);
+  public void changePassword(Long userId, PasswordChangeRequest request);
+  public List<User> listAll();
+  public void setStatus(Long userId, int status);
 }

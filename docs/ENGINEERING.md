@@ -4,7 +4,7 @@
 
 - **Redis**：分布式锁、幂等键、限流计数（网关秒杀、登录）。
 - **RabbitMQ**：订单支付后发 `order.paid` 事件；**Outbox** 表由定时任务补偿发送。
-- **MySQL**：`migrate-v0.5.sql` 增加运费/积分/超时、履约单、通知、优惠券领取记录等。
+- **MySQL**：`deploy/mysql/init.sql` 增加运费/积分/超时、履约单、通知、优惠券领取记录等。
 
 ## 模块一览
 
@@ -75,7 +75,7 @@
 
 - **低库存明细页**：管理端库存 →「低库存明细」Tab；看板统计可跳转 `?tab=low`。
 - **券有效期创建**：营销页新建券可设 `startTime`/`endTime`。
-- **支付后补偿**：表 `pay_post_tasks`（`migrate-v0.9.sql`）；销量/积分失败入队，20s 定时重试；`GET /api/trade/admin/pay-post-tasks`。
+- **支付后补偿**：表 `pay_post_tasks`（`deploy/mysql/init.sql`）；销量/积分失败入队，20s 定时重试；`GET /api/trade/admin/pay-post-tasks`。
 
 ## v1.4 运营工具
 

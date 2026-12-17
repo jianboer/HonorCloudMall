@@ -6,37 +6,7 @@ import org.slf4j.LoggerFactory;
 import org.springframework.scheduling.annotation.Async;
 import org.springframework.stereotype.Service;
 
-@Service
-public class SearchIndexNotifyService {
-  private static final Logger log = LoggerFactory.getLogger(SearchIndexNotifyService.class);
-
-  private final SearchIndexClient searchIndexClient;
-
-  public SearchIndexNotifyService(SearchIndexClient searchIndexClient) {
-    this.searchIndexClient = searchIndexClient;
-  }
-
-  @Async
-  public void syncProduct(Long productId) {
-    if (productId == null) {
-      return;
-    }
-    try {
-      searchIndexClient.sync(productId);
-    } catch (Exception ex) {
-      log.warn("Search index sync failed for product {}: {}", productId, ex.getMessage());
-    }
-  }
-
-  @Async
-  public void removeProduct(Long productId) {
-    if (productId == null) {
-      return;
-    }
-    try {
-      searchIndexClient.remove(productId);
-    } catch (Exception ex) {
-      log.warn("Search index remove failed for product {}: {}", productId, ex.getMessage());
-    }
-  }
+public interface SearchIndexNotifyService {
+  public void syncProduct(Long productId);
+  public void removeProduct(Long productId);
 }

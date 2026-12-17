@@ -5,4 +5,5 @@ import com.honorcloudmall.aftersale.domain.AfterSaleStatusLog;
 import org.apache.ibatis.annotations.Mapper;
 
 @Mapper
-public interface AfterSaleStatusLogMapper extends BaseMapper<AfterSaleStatusLog> {}
+public interface AfterSaleStatusLogMapper extends BaseMapper<AfterSaleStatusLog> {
+  AfterSaleStatusLog selectByIdXml(@org.apache.ibatis.annotations.Param("id") Long id);}

@@ -61,6 +61,6 @@
 | 领券中心 | ✅ 分类 + 使用状态 |
 | 商家数据中心 | ✅ merchant 仪表盘统计 |
 
-增量库表见 `migrate-v0.4.sql`～`migrate-v0.8.sql`（`init.sql` 已合并）。
+??????? `deploy/mysql/init.sql`?
 
 详细接口见 [API.md](./API.md)。

@@ -514,3 +514,114 @@ CREATE TABLE IF NOT EXISTS search_products (
   KEY idx_category (category_id),
   KEY idx_sales (sales_count)
 );
+-- Product alerts and group buying (included for fresh installations)
+-- 商品提醒 + 拼团活动
+USE honor_product;
+
+CREATE TABLE IF NOT EXISTS user_product_alerts (
+  id BIGINT PRIMARY KEY AUTO_INCREMENT,
+  user_id BIGINT NOT NULL,
+  product_id BIGINT NOT NULL,
+  alert_type VARCHAR(16) NOT NULL,
+  baseline_price DECIMAL(12,2) DEFAULT NULL,
+  target_price DECIMAL(12,2) DEFAULT NULL,
+  notified TINYINT NOT NULL DEFAULT 0,
+  created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  UNIQUE KEY uk_user_product_type (user_id, product_id, alert_type),
+  KEY idx_alert_product (product_id, alert_type, notified)
+);
+
+USE honor_promotion;
+
+CREATE TABLE IF NOT EXISTS group_buy_activities (
+  id BIGINT PRIMARY KEY AUTO_INCREMENT,
+  product_id BIGINT NOT NULL,
+  sku_id BIGINT NOT NULL,
+  title VARCHAR(128) NOT NULL,
+  group_price DECIMAL(12,2) NOT NULL,
+  original_price DECIMAL(12,2) NOT NULL,
+  required_members INT NOT NULL DEFAULT 2,
+  hours_to_expire INT NOT NULL DEFAULT 24,
+  start_time DATETIME NOT NULL,
+  end_time DATETIME NOT NULL,
+  status TINYINT NOT NULL DEFAULT 1
+);
+
+CREATE TABLE IF NOT EXISTS group_buy_teams (
+  id BIGINT PRIMARY KEY AUTO_INCREMENT,
+  activity_id BIGINT NOT NULL,
+  share_code VARCHAR(16) NOT NULL,
+  leader_user_id BIGINT NOT NULL,
+  member_count INT NOT NULL DEFAULT 1,
+  status VARCHAR(16) NOT NULL DEFAULT 'OPEN',
+  expire_at DATETIME NOT NULL,
+  created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  UNIQUE KEY uk_share_code (share_code),
+  KEY idx_activity (activity_id)
+);
+
+CREATE TABLE IF NOT EXISTS group_buy_members (
+  id BIGINT PRIMARY KEY AUTO_INCREMENT,
+  team_id BIGINT NOT NULL,
+  user_id BIGINT NOT NULL,
+  joined_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  UNIQUE KEY uk_team_user (team_id, user_id)
+);
+-- Default RBAC menus and grants
+-- RBAC 菜单补齐 + 默认授权（已存在库升级用）
+USE honor_identity;
+
+INSERT INTO sys_menus (parent_id, title, path, scope, sort_order)
+SELECT 0, '库存管理', '/inventory', 'PLATFORM', 6 FROM DUAL
+WHERE NOT EXISTS (SELECT 1 FROM sys_menus WHERE path = '/inventory' AND scope = 'PLATFORM');
+
+INSERT INTO sys_menus (parent_id, title, path, scope, sort_order)
+SELECT 0, '发票', '/invoices', 'PLATFORM', 8 FROM DUAL
+WHERE NOT EXISTS (SELECT 1 FROM sys_menus WHERE path = '/invoices' AND scope = 'PLATFORM');
+
+INSERT INTO sys_menus (parent_id, title, path, scope, sort_order)
+SELECT 0, '用户管理', '/users', 'PLATFORM', 9 FROM DUAL
+WHERE NOT EXISTS (SELECT 1 FROM sys_menus WHERE path = '/users' AND scope = 'PLATFORM');
+
+INSERT INTO sys_menus (parent_id, title, path, scope, sort_order)
+SELECT 0, '营销', '/promotions', 'PLATFORM', 10 FROM DUAL
+WHERE NOT EXISTS (SELECT 1 FROM sys_menus WHERE path = '/promotions' AND scope = 'PLATFORM');
+
+INSERT INTO sys_menus (parent_id, title, path, scope, sort_order)
+SELECT 0, '售后', '/aftersale', 'PLATFORM', 11 FROM DUAL
+WHERE NOT EXISTS (SELECT 1 FROM sys_menus WHERE path = '/aftersale' AND scope = 'PLATFORM');
+
+INSERT INTO sys_menus (parent_id, title, path, scope, sort_order)
+SELECT 0, 'Outbox', '/outbox', 'PLATFORM', 12 FROM DUAL
+WHERE NOT EXISTS (SELECT 1 FROM sys_menus WHERE path = '/outbox' AND scope = 'PLATFORM');
+
+INSERT INTO sys_menus (parent_id, title, path, scope, sort_order)
+SELECT 0, '全员通知', '/broadcast', 'PLATFORM', 13 FROM DUAL
+WHERE NOT EXISTS (SELECT 1 FROM sys_menus WHERE path = '/broadcast' AND scope = 'PLATFORM');
+
+INSERT INTO sys_menus (parent_id, title, path, scope, sort_order)
+SELECT 0, '操作审计', '/audit-logs', 'PLATFORM', 14 FROM DUAL
+WHERE NOT EXISTS (SELECT 1 FROM sys_menus WHERE path = '/audit-logs' AND scope = 'PLATFORM');
+
+INSERT INTO sys_menus (parent_id, title, path, scope, sort_order)
+SELECT 0, '店铺热搜', '/hot', 'MERCHANT', 5 FROM DUAL
+WHERE NOT EXISTS (SELECT 1 FROM sys_menus WHERE path = '/hot' AND scope = 'MERCHANT');
+
+INSERT INTO sys_menus (parent_id, title, path, scope, sort_order)
+SELECT 0, '评价回复', '/reviews', 'MERCHANT', 6 FROM DUAL
+WHERE NOT EXISTS (SELECT 1 FROM sys_menus WHERE path = '/reviews' AND scope = 'MERCHANT');
+
+-- 为 ADMIN 绑定全部 PLATFORM 菜单（若尚未绑定）
+INSERT INTO sys_role_menus (role_id, menu_id)
+SELECT r.id, m.id
+FROM sys_roles r
+JOIN sys_menus m ON m.scope = 'PLATFORM'
+LEFT JOIN sys_role_menus rm ON rm.role_id = r.id AND rm.menu_id = m.id
+WHERE r.code = 'ADMIN' AND rm.role_id IS NULL;
+
+INSERT INTO sys_role_menus (role_id, menu_id)
+SELECT r.id, m.id
+FROM sys_roles r
+JOIN sys_menus m ON m.scope = 'MERCHANT'
+LEFT JOIN sys_role_menus rm ON rm.role_id = r.id AND rm.menu_id = m.id
+WHERE r.code = 'MERCHANT' AND rm.role_id IS NULL;

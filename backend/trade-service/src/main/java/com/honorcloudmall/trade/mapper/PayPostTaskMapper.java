@@ -5,4 +5,5 @@ import com.honorcloudmall.trade.domain.PayPostTask;
 import org.apache.ibatis.annotations.Mapper;
 
 @Mapper
-public interface PayPostTaskMapper extends BaseMapper<PayPostTask> {}
+public interface PayPostTaskMapper extends BaseMapper<PayPostTask> {
+  PayPostTask selectByIdXml(@org.apache.ibatis.annotations.Param("id") Long id);}

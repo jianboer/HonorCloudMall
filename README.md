@@ -89,7 +89,7 @@ git checkout tyf
 
 架构与 [macrozheng/mall](https://github.com/macrozheng/mall) 模块对照见 [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)。买家 API 除直连 `/api/**` 外，网关提供 **`/api/portal/**`** 门面（与 mall-portal 同角色）。
 
-已有旧库时按 [deploy/README.md](deploy/README.md) 顺序执行增量脚本（含 `migrate-v1.2.sql` 首页运营、`migrate-v1.3.sql` 搜索库）；全新环境只需 `init.sql`。
+全新环境执行 `deploy/mysql/init.sql` 即可创建完整数据库；已有数据库请先备份并单独制定迁移方案。
 
 ### 前端应用
 
@@ -283,7 +283,7 @@ HonorCloudMall/
 │   └── miniapp/
 ├── deploy/
 │   ├── docker-compose.yml
-│   ├── mysql/                  # init.sql + migrate-v*.sql
+│   ├── mysql/                  # init.sql
 │   └── scripts/                # 启停、k6、chaos-demo.md
 ├── docs/
 │   ├── API.md

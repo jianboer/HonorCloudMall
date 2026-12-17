@@ -31,11 +31,7 @@ chmod +x scripts/start-infra.sh scripts/start-backend.sh
 | RabbitMQ | 订单等消息 |
 | Nacos | 服务注册与发现（默认 `127.0.0.1:8848`） |
 
-**已有旧库时**：按版本顺序执行增量脚本（仅需执行你当前库尚未包含的版本）：
-
-`migrate-v0.3.sql` → … → [migrate-v1.4.sql](mysql/migrate-v1.4.sql)（RBAC）→ [migrate-v1.5.sql](mysql/migrate-v1.5.sql)（`sku_stock.version` 乐观锁字段）→ [migrate-v1.6.sql](mysql/migrate-v1.6.sql)（商品提醒 `user_product_alerts`、拼团表）。
-
-全新环境只需 `init.sql`，已合并至 v0.8 结构。
+**数据库初始化**：全新环境执行 [mysql/init.sql](mysql/init.sql)，一次创建完整库表、字段和基础数据。已有数据库请先备份并单独制定迁移方案；`init.sql` 不是原地升级脚本。
 
 ---
 
@@ -148,7 +144,8 @@ Mac 正常、Windows 乱码时，通常是 **GBK 控制台 / JDBC / SQL 导入�
 | buyer1 | 123456 | BUYER | buyer-web / miniapp |
 | merchant1 | 123456 | MERCHANT | merchant-web |
 
-`product-service` 种子数据会为 **merchant1**（对应用户 ID 一般为 **3**）绑定店铺「荣耀官方旗舰店」。若商家端提示「尚未绑定店铺」，请使用全新数据库或确认已执行最新 `init.sql` / `migrate-v0.3.sql` 且 product、identity 服务均已成功启动过一次。
+`product-service` 种子数据会为 **merchant1** 绑定店铺「荣耀官方旗舰店」。若商家端提示「尚未绑定店铺」，请确认已使用最新 `init.sql` 初始化，且 product、identity 服务均已成功启动过一次。
+
 
 ---
 
@@ -170,7 +167,7 @@ Mac 正常、Windows 乱码时，通常是 **GBK 控制台 / JDBC / SQL 导入�
 | 跨域 | 经网关与 Vite 代理访问，勿绕过网关直连接口服务端口 |
 | Maven 模块找不到 | 在 `backend` 目录执行，父 POM 为 `backend/pom.xml` |
 | 支付提示库存服务不可用 | **不是卖家问题**。支付时 `trade-service` 必须 Feign 调通 `inventory-service` 扣 SKU 库存。检查：① `inventory-service`(8083) 已启动；② Nacos 有 `inventory-service` 实例（可跑 `deploy/scripts/check-services.sh`）；③ MySQL 库 `honor_inventory` 存在；④ 基础设施含 MySQL/Redis/Nacos（RabbitMQ 未起时可设 `honor.inventory.order-paid-listener=false`）。管理端登录后可看聚合健康 `GET /api/admin/health`。 |
-| 支付失败且 inventory 日志有扣库存/更新 0 行 | 多为 **`sku_stock.version` 乐观锁**：`inventory-service` 需注册 `OptimisticLockerInnerInterceptor`（`tyf` 已补）；旧库执行 `migrate-v1.5.sql` 后**重启 inventory-service**。 |
+| 支付失败且 inventory 日志有扣库存/更新 0 行 | 检查 `sku_stock.version` 字段和 `inventory-service` 的 `OptimisticLockerInnerInterceptor` 配置。 |
 
 ---
 
