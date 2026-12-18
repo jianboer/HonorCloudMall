@@ -195,4 +195,12 @@
       AND <include refid="OrderIdsIn"/>
       AND status IN <include refid="StatusesIn"/>
   </select>
+
+  <update id="casUpdateStatus">
+    UPDATE orders
+    SET status = #{toStatus},
+        paid_at = #{paidAt}
+    WHERE id = #{orderId}
+      AND status = #{fromStatus}
+  </update>
 </mapper>

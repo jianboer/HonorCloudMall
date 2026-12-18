@@ -880,12 +880,26 @@ def suite_concurrency(http: Http, ctx: Ctx):
 
         resps = _parallel(8, one)
         success = sum(1 for r in resps if _code(r) == 0)
+        conflict = sum(
+            1
+            for r in resps
+            if r.status == 409
+            or _code(r) == 409
+            or "正在支付" in _msg(r)
+            or "重复支付" in _msg(r)
+            or "不可支付" in _msg(r)
+            or "已支付" in _msg(r)
+        )
         fivexx = sum(1 for r in resps if r.status >= 500 or r.status == 0)
         detail_r = http.call("GET", f"/api/trade/orders/{oid}", token=token)
         st = ((_data(detail_r) or {}).get("order") or {}).get("status")
-        detail = f"pay_ok={success} 5xx={fivexx} order_status={st}"
+        detail = f"pay_ok={success} conflict={conflict} 5xx={fivexx} order_status={st}"
         if fivexx:
             return FAIL, detail, None
+        if success > 1:
+            return FAIL, detail + "（同一订单并发出现多次支付成功）", None
+        if success == 0:
+            return WARN, detail + "（无一成功，可能库存/环境问题）", None
         if st not in ("PAID", "SHIPPED", "COMPLETED", "REFUNDING", "REFUNDED"):
             return WARN, detail, None
         return PASS, detail, 200

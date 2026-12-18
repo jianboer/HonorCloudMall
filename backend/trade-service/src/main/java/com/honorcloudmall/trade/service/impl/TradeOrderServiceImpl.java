@@ -839,67 +839,98 @@ public class TradeOrderServiceImpl implements TradeOrderService {
   }
 
   private Order doPay(Long userId, Long orderId, String payChannel) {
-    Order order = requireUserOrder(userId, orderId);
-    if (!OrderStatus.CREATED.equals(order.getStatus())) {
-      throw new BusinessException(ErrorCodes.CONFLICT, "订单状态不可支付");
+    // 同一订单并发支付：Redis 锁 + CAS 状态机，避免重复扣款/扣库存/记支付成功
+    String lockKey = "trade:pay-lock:" + orderId;
+    String lockToken = redisLockService.tryLock(lockKey, Duration.ofSeconds(45));
+    if (lockToken == null) {
+      throw new BusinessException(ErrorCodes.CONFLICT, "订单正在支付中，请稍候");
     }
-    String channel = payChannel != null && !payChannel.isBlank() ? payChannel.toUpperCase() : "MOCK";
     boolean walletPaid = false;
-    if ("WALLET".equals(channel)) {
-      Map<String, Object> payBody = new HashMap<>();
-      payBody.put("userId", userId);
-      payBody.put("amount", order.getPayAmount());
-      payBody.put("refNo", order.getOrderNo());
-      unwrap(walletClient.pay(payBody), "余额支付失败");
-      walletPaid = true;
-    }
-    List<OrderItem> items = orderItems(orderId);
+    boolean inventoryDeducted = false;
+    List<OrderItem> items = List.of();
+    Order order;
     try {
+      order = requireUserOrder(userId, orderId);
+      if (OrderStatus.PAID.equals(order.getStatus())
+          || OrderStatus.SHIPPED.equals(order.getStatus())
+          || OrderStatus.COMPLETED.equals(order.getStatus())) {
+        throw new BusinessException(ErrorCodes.CONFLICT, "订单已支付，请勿重复支付");
+      }
+      if (!OrderStatus.CREATED.equals(order.getStatus())) {
+        throw new BusinessException(ErrorCodes.CONFLICT, "订单状态不可支付");
+      }
+      if (paymentRecordMapper.selectLatestByOrderNo(order.getOrderNo()) != null) {
+        throw new BusinessException(ErrorCodes.CONFLICT, "订单已支付，请勿重复支付");
+      }
+      String channel = payChannel != null && !payChannel.isBlank() ? payChannel.toUpperCase() : "MOCK";
+      if ("WALLET".equals(channel)) {
+        Map<String, Object> payBody = new HashMap<>();
+        payBody.put("userId", userId);
+        payBody.put("amount", order.getPayAmount());
+        payBody.put("refNo", order.getOrderNo());
+        unwrap(walletClient.pay(payBody), "余额支付失败");
+        walletPaid = true;
+      }
+      items = orderItems(orderId);
+      try {
+        for (OrderItem item : items) {
+          unwrap(inventoryClient.deduct(new DeductStockRequest(item.getSkuId(), item.getQuantity())), "库存扣减失败");
+        }
+        inventoryDeducted = true;
+      } catch (RuntimeException ex) {
+        compensatingWalletRefund(userId, order, walletPaid);
+        throw ex;
+      }
+      LocalDateTime paidAt = LocalDateTime.now();
+      int cas = orderMapper.casUpdateStatus(orderId, OrderStatus.CREATED, OrderStatus.PAID, paidAt);
+      if (cas <= 0) {
+        compensatingInventoryRestock(items, inventoryDeducted);
+        compensatingWalletRefund(userId, order, walletPaid);
+        throw new BusinessException(ErrorCodes.CONFLICT, "订单已支付或状态已变更，请勿重复支付");
+      }
+      String from = OrderStatus.CREATED;
+      order.setStatus(OrderStatus.PAID);
+      order.setPaidAt(paidAt);
+      logStatus(order.getId(), from, OrderStatus.PAID, "buyer", "支付成功");
       for (OrderItem item : items) {
-        unwrap(inventoryClient.deduct(new DeductStockRequest(item.getSkuId(), item.getQuantity())), "库存扣减失败");
+        try {
+          unwrap(productInternalClient.bumpSales(item.getSkuId(), item.getQuantity()), "销量更新失败");
+        } catch (RuntimeException ex) {
+          payPostTaskService.enqueueSalesBump(
+              order.getId(), item.getSkuId(), item.getQuantity(), ex.getMessage());
+        }
       }
-    } catch (RuntimeException ex) {
-      compensatingWalletRefund(userId, order, walletPaid);
-      throw ex;
-    }
-    String from = order.getStatus();
-    order.setStatus(OrderStatus.PAID);
-    order.setPaidAt(LocalDateTime.now());
-    orderMapper.updateById(order);
-    logStatus(order.getId(), from, OrderStatus.PAID, "buyer", "支付成功");
-    for (OrderItem item : items) {
+      int points = order.getPayAmount().intValue();
+      if (points > 0) {
+        Map<String, Object> body = new HashMap<>();
+        body.put("userId", userId);
+        body.put("delta", points);
+        body.put("reason", "订单支付赠送积分");
+        body.put("refNo", order.getOrderNo());
+        try {
+          unwrap(pointsClient.earn(body), "积分发放失败");
+        } catch (RuntimeException ex) {
+          payPostTaskService.enqueuePointsEarn(order.getId(), userId, points, order.getOrderNo(), ex.getMessage());
+        }
+      }
+      recordPayment(order, channel);
       try {
-        unwrap(productInternalClient.bumpSales(item.getSkuId(), item.getQuantity()), "销量更新失败");
+        invoiceService.createPendingIfNeeded(order);
       } catch (RuntimeException ex) {
-        payPostTaskService.enqueueSalesBump(
-            order.getId(), item.getSkuId(), item.getQuantity(), ex.getMessage());
+        payPostTaskService.enqueueInvoicePending(order.getId(), ex.getMessage());
       }
+      enqueueOrderPaid(order.getOrderNo());
+      notifyUser(userId, "支付成功", "订单 " + order.getOrderNo() + " 已支付，等待商家发货");
+      return order;
+    } finally {
+      redisLockService.unlock(lockKey, lockToken);
     }
-    int points = order.getPayAmount().intValue();
-    if (points > 0) {
-      Map<String, Object> body = new HashMap<>();
-      body.put("userId", userId);
-      body.put("delta", points);
-      body.put("reason", "订单支付赠送积分");
-      body.put("refNo", order.getOrderNo());
-      try {
-        unwrap(pointsClient.earn(body), "积分发放失败");
-      } catch (RuntimeException ex) {
-        payPostTaskService.enqueuePointsEarn(order.getId(), userId, points, order.getOrderNo(), ex.getMessage());
-      }
-    }
-    recordPayment(order, channel);
-    try {
-      invoiceService.createPendingIfNeeded(order);
-    } catch (RuntimeException ex) {
-      payPostTaskService.enqueueInvoicePending(order.getId(), ex.getMessage());
-    }
-    enqueueOrderPaid(order.getOrderNo());
-    notifyUser(userId, "支付成功", "订单 " + order.getOrderNo() + " 已支付，等待商家发货");
-    return order;
   }
 
   private void recordPayment(Order order, String channel) {
+    if (paymentRecordMapper.selectLatestByOrderNo(order.getOrderNo()) != null) {
+      return;
+    }
     PaymentRecord record = new PaymentRecord();
     record.setOrderNo(order.getOrderNo());
     record.setChannel(channel);
@@ -907,6 +938,19 @@ public class TradeOrderServiceImpl implements TradeOrderService {
     record.setStatus("SUCCESS");
     record.setPaidAt(LocalDateTime.now());
     paymentRecordMapper.insert(record);
+  }
+
+  private void compensatingInventoryRestock(List<OrderItem> items, boolean inventoryDeducted) {
+    if (!inventoryDeducted || items == null || items.isEmpty()) {
+      return;
+    }
+    for (OrderItem item : items) {
+      try {
+        unwrap(inventoryClient.restock(new DeductStockRequest(item.getSkuId(), item.getQuantity())), "支付冲突库存回滚失败");
+      } catch (RuntimeException ignored) {
+        // 尽力回滚，不阻断主错误
+      }
+    }
   }
 
   @Transactional
