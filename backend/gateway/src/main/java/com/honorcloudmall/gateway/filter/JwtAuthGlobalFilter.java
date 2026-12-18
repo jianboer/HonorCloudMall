@@ -5,6 +5,8 @@ import com.honorcloudmall.common.security.JwtProperties;
 import com.honorcloudmall.common.security.JwtUtils;
 import io.jsonwebtoken.Claims;
 import java.nio.charset.StandardCharsets;
+import java.util.List;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.cloud.gateway.filter.GatewayFilterChain;
 import org.springframework.cloud.gateway.filter.GlobalFilter;
 import org.springframework.core.Ordered;
@@ -21,9 +23,17 @@ import reactor.core.publisher.Mono;
 @Component
 public class JwtAuthGlobalFilter implements GlobalFilter, Ordered {
   private final JwtProperties jwtProperties;
+  private final String internalToken;
+  private final List<String> extraPublicPaths;
 
-  public JwtAuthGlobalFilter(JwtProperties jwtProperties) {
+  public JwtAuthGlobalFilter(JwtProperties jwtProperties,
+      @Value("${honor.internal.token:}") String internalToken,
+      @Value("${honor.gateway.public-paths:}") List<String> extraPublicPaths) {
     this.jwtProperties = jwtProperties;
+    this.internalToken = internalToken;
+    this.extraPublicPaths = extraPublicPaths == null
+        ? List.of()
+        : extraPublicPaths.stream().filter(p -> p != null && !p.isBlank()).toList();
   }
 
   @Override
@@ -36,6 +46,11 @@ public class JwtAuthGlobalFilter implements GlobalFilter, Ordered {
     // CORS 预检不带 Authorization，必须放行
     if (HttpMethod.OPTIONS.matches(method)) {
       return chain.filter(stripIdentityHeaders(exchange));
+    }
+
+    // internal 接口独立鉴权，不经过用户 JWT，且剥离任何伪造的用户身份头
+    if (path.contains("/internal/")) {
+      return handleInternal(exchange, chain);
     }
 
     boolean publicPath = isPublic(path, method);
@@ -158,36 +173,44 @@ public class JwtAuthGlobalFilter implements GlobalFilter, Ordered {
     return s.replace("\\", "\\\\").replace("\"", "\\\"");
   }
 
+  /** 任意方法都可匿名访问的公开前缀，集中维护避免散落 if 链漏配。 */
+  private static final List<String> ANY_METHOD_PUBLIC_PREFIXES = List.of(
+      "/api/auth/",
+      "/api/trade/payments/mock/",
+      "/api/search/assistant/",
+      "/api/aftersale/diagnosis/");
+
+  /** 仅 GET 匿名可访问的公开前缀。 */
+  private static final List<String> GET_ONLY_PUBLIC_PREFIXES = List.of(
+      "/api/home/",
+      "/api/aftersale/return-reasons",
+      "/api/promotions/seckill/ongoing",
+      "/api/promotions/group-buy/ongoing",
+      "/api/promotions/flash/ongoing",
+      "/api/trade/settings/return-address",
+      "/api/promotions/group-buy/teams/code/",
+      "/api/products/scene-bundles",
+      "/api/products/compare/summary",
+      "/api/promotions/full-reduction/rules",
+      "/api/users/points/tier-plans");
+
   private boolean isPublic(String path, String method) {
-    if (path.startsWith("/api/auth/")) {
-      return true;
-    }
-    if (path.contains("/internal/")) {
-      return true;
-    }
-    if (path.startsWith("/api/trade/payments/mock/")) {
-      return true;
-    }
-    if (path.startsWith("/api/search/assistant/")) {
-      return true;
-    }
-    if (isAgentPublic(path)) {
-      return true;
-    }
-    if (path.startsWith("/api/aftersale/diagnosis/")) {
+    if (ANY_METHOD_PUBLIC_PREFIXES.stream().anyMatch(path::startsWith)
+        || isAgentPublic(path)
+        || extraPublicPaths.stream().anyMatch(path::startsWith)) {
       return true;
     }
     if (!"GET".equalsIgnoreCase(method)) {
       return false;
+    }
+    if (GET_ONLY_PUBLIC_PREFIXES.stream().anyMatch(path::startsWith)) {
+      return true;
     }
     if (path.startsWith("/api/products")) {
       return !requiresProductAuth(path);
     }
     if (path.startsWith("/api/promotions/coupons")) {
       return !path.startsWith("/api/promotions/coupons/mine");
-    }
-    if (path.startsWith("/api/home/")) {
-      return true;
     }
     if (path.startsWith("/api/search/") && !path.startsWith("/api/search/admin/")) {
       // Agent 除公开接口外必须鉴权
@@ -196,37 +219,19 @@ public class JwtAuthGlobalFilter implements GlobalFilter, Ordered {
     if (path.startsWith("/api/brands")) {
       return !requiresBrandAuth(path);
     }
-    if (path.equals("/api/aftersale/return-reasons")) {
-      return true;
-    }
-    if (path.startsWith("/api/promotions/seckill/ongoing")) {
-      return true;
-    }
-    if (path.startsWith("/api/promotions/group-buy/ongoing")) {
-      return true;
-    }
-    if (path.startsWith("/api/promotions/flash/ongoing")) {
-      return true;
-    }
-    if (path.equals("/api/trade/settings/return-address")) {
-      return true;
-    }
-    if (path.startsWith("/api/promotions/group-buy/teams/code/")) {
-      return true;
-    }
-    if (path.startsWith("/api/products/scene-bundles")) {
-      return true;
-    }
-    if (path.startsWith("/api/products/compare/summary")) {
-      return true;
-    }
-    if (path.startsWith("/api/promotions/full-reduction/rules")) {
-      return true;
-    }
-    if (path.startsWith("/api/users/points/tier-plans")) {
-      return true;
-    }
     return path.matches("/api/inventory/\\d+");
+  }
+
+  /** internal 接口要求携带共享内部令牌，校验通过后剥离一切用户身份头再转发。 */
+  private Mono<Void> handleInternal(ServerWebExchange exchange, GatewayFilterChain chain) {
+    if (internalToken == null || internalToken.isBlank()) {
+      return forbidden(exchange, "网关未配置内部令牌，无法转发 internal 请求");
+    }
+    String token = exchange.getRequest().getHeaders().getFirst(ServiceConstants.HEADER_INTERNAL_TOKEN);
+    if (!internalToken.equals(token)) {
+      return forbidden(exchange, "internal 接口仅限服务间调用");
+    }
+    return chain.filter(stripIdentityHeaders(exchange));
   }
 
   private static boolean requiresProductAuth(String path) {

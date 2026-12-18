@@ -1,14 +1,12 @@
 package com.honorcloudmall.trade.service;
 
 import com.honorcloudmall.common.core.result.PageResult;
-import com.honorcloudmall.trade.domain.CartItem;
 import com.honorcloudmall.trade.domain.Order;
 import com.honorcloudmall.trade.domain.OrderFulfillment;
 import com.honorcloudmall.trade.domain.OrderItem;
 import com.honorcloudmall.trade.domain.OrderStatusLog;
 import com.honorcloudmall.trade.domain.OutboxMessage;
 import com.honorcloudmall.trade.dto.AftersaleEligibilityDto;
-import com.honorcloudmall.trade.dto.CartLineDto;
 import com.honorcloudmall.trade.dto.CreateOrderRequest;
 import com.honorcloudmall.trade.dto.DeliveryConflictRequest;
 import com.honorcloudmall.trade.dto.DeliveryConflictResult;
@@ -32,13 +30,6 @@ import java.math.BigDecimal;
 import java.util.List;
 
 public interface TradeOrderService {
-  void addCart(Long userId, Long skuId, int quantity);
-  void updateCart(Long userId, Long skuId, int quantity);
-  void removeCart(Long userId, Long skuId);
-  void mergeCart(Long userId, List<com.honorcloudmall.trade.dto.CartAddRequest> lines);
-  List<CartItem> cart(Long userId);
-  int cartCount(Long userId);
-  List<CartLineDto> cartDetails(Long userId);
   OrderPreviewDto previewOrder(Long userId, CreateOrderRequest request);
   OrderDetailDto createFromCart(Long userId, CreateOrderRequest request, String idempotentKey);
   OrderDetailDto createDirect(Long userId, DirectOrderRequest request, String idempotentKey);

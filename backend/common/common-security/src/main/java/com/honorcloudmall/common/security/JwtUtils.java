@@ -32,7 +32,16 @@ public final class JwtUtils {
   }
 
   private static SecretKey key(JwtProperties props) {
-    byte[] bytes = props.getSecret().getBytes(StandardCharsets.UTF_8);
+    String secret = props.getSecret();
+    if (secret == null || secret.isBlank()) {
+      throw new IllegalStateException(
+          "JWT 密钥未配置：请通过环境变量 HONOR_JWT_SECRET 注入，禁止硬编码默认值");
+    }
+    byte[] bytes = secret.getBytes(StandardCharsets.UTF_8);
+    if (bytes.length < 32) {
+      throw new IllegalStateException(
+          "JWT 密钥长度不足：HS256 要求至少 32 字节，当前 " + bytes.length + " 字节");
+    }
     return Keys.hmacShaKeyFor(bytes);
   }
 }

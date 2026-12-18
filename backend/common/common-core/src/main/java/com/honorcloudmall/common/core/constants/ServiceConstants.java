@@ -8,6 +8,7 @@ public final class ServiceConstants {
   public static final String HEADER_AUTHORIZATION = "Authorization";
   public static final String HEADER_IDEMPOTENT_KEY = "X-Idempotent-Key";
   public static final String HEADER_TRACE_ID = "X-Trace-Id";
+  public static final String HEADER_INTERNAL_TOKEN = "X-Internal-Token";
   public static final String BEARER_PREFIX = "Bearer ";
 
   public static final String ROLE_BUYER = "BUYER";

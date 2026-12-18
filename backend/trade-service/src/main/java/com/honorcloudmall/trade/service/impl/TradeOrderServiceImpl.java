@@ -24,7 +24,6 @@ import com.honorcloudmall.trade.client.dto.RemoteSku;
 import com.honorcloudmall.trade.client.dto.RemoteStock;
 import com.honorcloudmall.trade.client.dto.FlashOrderContext;
 import com.honorcloudmall.trade.client.dto.SeckillOrderContext;
-import com.honorcloudmall.trade.domain.CartItem;
 import com.honorcloudmall.trade.domain.Order;
 import com.honorcloudmall.trade.domain.OrderFulfillment;
 import com.honorcloudmall.trade.domain.OrderItem;
@@ -61,13 +60,13 @@ import com.honorcloudmall.trade.dto.ShipOrderRequest;
 import com.honorcloudmall.trade.dto.RobustnessStatsDto;
 import com.honorcloudmall.trade.dto.TradeStatsDto;
 import com.honorcloudmall.trade.support.LogisticsGeoResolver;
-import com.honorcloudmall.trade.mapper.CartItemMapper;
 import com.honorcloudmall.trade.mapper.OrderFulfillmentMapper;
 import com.honorcloudmall.trade.mapper.OrderItemMapper;
 import com.honorcloudmall.trade.mapper.OrderMapper;
 import com.honorcloudmall.trade.mapper.OrderStatusLogMapper;
 import com.honorcloudmall.trade.mapper.OutboxMessageMapper;
 import com.honorcloudmall.trade.mapper.PaymentRecordMapper;
+import com.honorcloudmall.trade.service.CartService;
 import com.honorcloudmall.trade.service.InvoiceService;
 import com.honorcloudmall.trade.service.PayPostTaskService;
 import com.honorcloudmall.trade.service.TradeInService;
@@ -91,6 +90,8 @@ import java.util.Set;
 import java.util.stream.Collectors;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 @Service
 public class TradeOrderServiceImpl implements TradeOrderService {
@@ -99,7 +100,6 @@ public class TradeOrderServiceImpl implements TradeOrderService {
   private static final int ORDER_EXPIRE_MINUTES = 30;
   private static final BigDecimal FREE_SHIPPING_THRESHOLD = new BigDecimal("99.00");
   private static final BigDecimal FLEX_DELIVERY_DISCOUNT = new BigDecimal("3.00");
-  private static final int MAX_CART_LINE_QTY = 99;
   /** 重复下单雷达：回看天数 */
   private static final int DUPLICATE_LOOKBACK_DAYS = 14;
   /** 规格后悔锁：支付后短窗口（分钟），且必须未发货 */
@@ -107,7 +107,7 @@ public class TradeOrderServiceImpl implements TradeOrderService {
   private static final int ETA_NORMAL_DAYS = 2;
   private static final int ETA_FLEX_DAYS = 4;
 
-  private final CartItemMapper cartItemMapper;
+  private final CartService cartService;
   private final OrderMapper orderMapper;
   private final OrderItemMapper orderItemMapper;
   private final OrderStatusLogMapper statusLogMapper;
@@ -128,7 +128,7 @@ public class TradeOrderServiceImpl implements TradeOrderService {
   private final TradeInService tradeInService;
 
   public TradeOrderServiceImpl(
-      CartItemMapper cartItemMapper,
+      CartService cartService,
       OrderMapper orderMapper,
       OrderItemMapper orderItemMapper,
       OrderStatusLogMapper statusLogMapper,
@@ -147,7 +147,7 @@ public class TradeOrderServiceImpl implements TradeOrderService {
       PayPostTaskService payPostTaskService,
       RedisLockService redisLockService,
       TradeInService tradeInService) {
-    this.cartItemMapper = cartItemMapper;
+    this.cartService = cartService;
     this.orderMapper = orderMapper;
     this.orderItemMapper = orderItemMapper;
     this.statusLogMapper = statusLogMapper;
@@ -168,90 +168,13 @@ public class TradeOrderServiceImpl implements TradeOrderService {
     this.tradeInService = tradeInService;
   }
 
-  @Override
-  public void addCart(Long userId, Long skuId, int quantity) {
-    ensureCartQuantity(quantity);
-    CartItem existing = cartItemMapper.selectByUserIdAndSkuId(userId, skuId);
-    if (existing == null) {
-      CartItem item = new CartItem();
-      item.setUserId(userId);
-      item.setSkuId(skuId);
-      item.setQuantity(quantity);
-      cartItemMapper.insert(item);
-    } else {
-      int next = existing.getQuantity() + quantity;
-      if (next > MAX_CART_LINE_QTY) {
-        throw new BusinessException(ErrorCodes.BAD_REQUEST, "单 SKU 购物车数量不能超过 " + MAX_CART_LINE_QTY);
-      }
-      existing.setQuantity(next);
-      cartItemMapper.updateById(existing);
-    }
-  }
-
-  @Override
-  public void updateCart(Long userId, Long skuId, int quantity) {
-    ensureCartQuantity(quantity);
-    CartItem existing = cartItemMapper.selectByUserIdAndSkuId(userId, skuId);
-    if (existing == null) {
-      throw new BusinessException(ErrorCodes.NOT_FOUND, "购物车条目不存在");
-    }
-    existing.setQuantity(quantity);
-    cartItemMapper.updateById(existing);
-  }
-
-  @Override
-  public void removeCart(Long userId, Long skuId) {
-    cartItemMapper.deleteByUserIdAndSkuId(userId, skuId);
-  }
-
-  @Override
-  public void mergeCart(Long userId, List<com.honorcloudmall.trade.dto.CartAddRequest> lines) {
-    if (lines == null) {
-      return;
-    }
-    for (var line : lines) {
-      if (line.skuId() != null && line.quantity() != null) {
-        addCart(userId, line.skuId(), line.quantity());
-      }
-    }
-  }
-
-  @Override
-  public List<CartItem> cart(Long userId) {
-    return cartItemMapper.selectByUserId(userId);
-  }
-
-  @Override
-  public int cartCount(Long userId) {
-    return cart(userId).stream().mapToInt(CartItem::getQuantity).sum();
-  }
-
-  @Override
-  public List<CartLineDto> cartDetails(Long userId) {
-    List<CartLineDto> lines = new ArrayList<>();
-    for (CartItem item : cart(userId)) {
-      try {
-        RemoteSku sku = unwrap(productClient.getSku(item.getSkuId()), "商品服务不可用");
-        RemoteProductDetail product = unwrap(productClient.getProduct(sku.getProductId()), "商品信息不可用");
-        RemoteStock stock = unwrap(inventoryClient.getStock(item.getSkuId()), "库存服务不可用");
-        boolean valid = stock.getAvailable() >= item.getQuantity();
-        String reason = valid ? null : "库存不足";
-        lines.add(new CartLineDto(
-            item.getSkuId(), item.getQuantity(), sku.getSkuName(), sku.getPrice(), product.getName(), valid, reason));
-      } catch (BusinessException ex) {
-        lines.add(new CartLineDto(item.getSkuId(), item.getQuantity(), null, null, null, false, ex.getMessage()));
-      }
-    }
-    return lines;
-  }
-
   /** 结算试算（运费/满减/券/积分），与下单逻辑一致但不落库 */
   @Override
   public OrderPreviewDto previewOrder(Long userId, CreateOrderRequest request) {
     if (request == null) {
       request = emptyCreateRequest();
     }
-    List<CartLineDto> details = cartDetails(userId);
+    List<CartLineDto> details = cartService.cartDetails(userId);
     if (request.skuIds() != null && !request.skuIds().isEmpty()) {
       Set<Long> picked = new HashSet<>(request.skuIds());
       details = details.stream().filter(d -> picked.contains(d.skuId())).toList();
@@ -330,7 +253,7 @@ public class TradeOrderServiceImpl implements TradeOrderService {
         Long orderId = Long.valueOf(cached);
         Order order = orderMapper.selectById(orderId);
         if (order != null) {
-          return new OrderDetailDto(order, orderItems(orderId));
+          return OrderDetailDto.of(order, orderItems(orderId));
         }
       }
       if (!idempotentService.accept(idemScope, idempotentKey, idemTtl)) {
@@ -339,7 +262,7 @@ public class TradeOrderServiceImpl implements TradeOrderService {
           Long orderId = Long.valueOf(retry);
           Order order = orderMapper.selectById(orderId);
           if (order != null) {
-            return new OrderDetailDto(order, orderItems(orderId));
+            return OrderDetailDto.of(order, orderItems(orderId));
           }
         }
         throw new BusinessException(ErrorCodes.CONFLICT, "请勿重复提交订单");
@@ -354,7 +277,7 @@ public class TradeOrderServiceImpl implements TradeOrderService {
     if (request == null) {
       request = emptyCreateRequest();
     }
-    List<CartLineDto> details = cartDetails(userId);
+    List<CartLineDto> details = cartService.cartDetails(userId);
     if (request.skuIds() != null && !request.skuIds().isEmpty()) {
       java.util.Set<Long> picked = new java.util.HashSet<>(request.skuIds());
       details = details.stream().filter(d -> picked.contains(d.skuId())).toList();
@@ -483,12 +406,8 @@ public class TradeOrderServiceImpl implements TradeOrderService {
         payPostTaskService.enqueueCouponMark(order.getId(), userId, coupon, ex.getMessage());
       }
     }
-    if (request.skuIds() != null && !request.skuIds().isEmpty()) {
-      cartItemMapper.deleteByUserIdAndSkuIds(userId, request.skuIds());
-    } else {
-      cartItemMapper.deleteByUserId(userId);
-    }
-    OrderDetailDto result = new OrderDetailDto(order, pendingItems);
+    cartService.clearCart(userId, request.skuIds());
+    OrderDetailDto result = OrderDetailDto.of(order, pendingItems);
     if (idempotentKey != null && !idempotentKey.isBlank()) {
       idempotentService.storeResult(idemScope, idempotentKey, String.valueOf(order.getId()), idemTtl);
     }
@@ -504,7 +423,7 @@ public class TradeOrderServiceImpl implements TradeOrderService {
     if (request == null || request.skuId() == null || request.quantity() == null || request.quantity() <= 0) {
       throw new BusinessException(ErrorCodes.BAD_REQUEST, "立即购买参数无效");
     }
-    addCart(userId, request.skuId(), request.quantity());
+    cartService.addCart(userId, request.skuId(), request.quantity());
     CreateOrderRequest body = new CreateOrderRequest(
         request.couponCode(), request.addressId(), request.remark(), request.pointsToUse(),
         request.invoiceTitle(), request.invoiceTaxNo(), java.util.List.of(request.skuId()),
@@ -580,7 +499,7 @@ public class TradeOrderServiceImpl implements TradeOrderService {
       if (cached != null) {
         Order order = orderMapper.selectById(Long.valueOf(cached));
         if (order != null) {
-          return new OrderDetailDto(order, orderItems(order.getId()));
+          return OrderDetailDto.of(order, orderItems(order.getId()));
         }
       }
       throw new BusinessException(ErrorCodes.CONFLICT, "请勿重复提交秒杀订单");
@@ -637,7 +556,7 @@ public class TradeOrderServiceImpl implements TradeOrderService {
       ff.setStatus("WAIT_SHIP");
       fulfillmentMapper.insert(ff);
     }
-    OrderDetailDto result = new OrderDetailDto(order, List.of(item));
+    OrderDetailDto result = OrderDetailDto.of(order, List.of(item));
     idempotentService.storeResult(idemScope, idempotentKey, String.valueOf(order.getId()), idemTtl);
     notifyUser(userId, "秒杀订单已创建", "订单 " + order.getOrderNo() + " 请在 30 分钟内完成支付");
     return result;
@@ -668,7 +587,7 @@ public class TradeOrderServiceImpl implements TradeOrderService {
       if (cached != null) {
         Order order = orderMapper.selectById(Long.valueOf(cached));
         if (order != null) {
-          return new OrderDetailDto(order, orderItems(order.getId()));
+          return OrderDetailDto.of(order, orderItems(order.getId()));
         }
       }
       throw new BusinessException(ErrorCodes.CONFLICT, "请勿重复提交限时购订单");
@@ -725,7 +644,7 @@ public class TradeOrderServiceImpl implements TradeOrderService {
       ff.setStatus("WAIT_SHIP");
       fulfillmentMapper.insert(ff);
     }
-    OrderDetailDto result = new OrderDetailDto(order, List.of(item));
+    OrderDetailDto result = OrderDetailDto.of(order, List.of(item));
     idempotentService.storeResult(idemScope, idempotentKey, String.valueOf(order.getId()), idemTtl);
     notifyUser(userId, "限时购订单已创建", "订单 " + order.getOrderNo() + " 请在 30 分钟内完成支付");
     return result;
@@ -756,7 +675,7 @@ public class TradeOrderServiceImpl implements TradeOrderService {
       if (cached != null) {
         Order order = orderMapper.selectById(Long.valueOf(cached));
         if (order != null) {
-          return new OrderDetailDto(order, orderItems(order.getId()));
+          return OrderDetailDto.of(order, orderItems(order.getId()));
         }
       }
       throw new BusinessException(ErrorCodes.CONFLICT, "请勿重复提交拼团订单");
@@ -808,7 +727,7 @@ public class TradeOrderServiceImpl implements TradeOrderService {
       ff.setStatus("WAIT_SHIP");
       fulfillmentMapper.insert(ff);
     }
-    OrderDetailDto result = new OrderDetailDto(order, List.of(item));
+    OrderDetailDto result = OrderDetailDto.of(order, List.of(item));
     idempotentService.storeResult(idemScope, idempotentKey, String.valueOf(order.getId()), idemTtl);
     notifyUser(userId, "拼团订单已创建", "订单 " + order.getOrderNo() + " 请尽快支付拼团价");
     return result;
@@ -845,6 +764,7 @@ public class TradeOrderServiceImpl implements TradeOrderService {
     if (lockToken == null) {
       throw new BusinessException(ErrorCodes.CONFLICT, "订单正在支付中，请稍候");
     }
+    registerUnlockAfterTransaction(lockKey, lockToken);
     boolean walletPaid = false;
     boolean inventoryDeducted = false;
     List<OrderItem> items = List.of();
@@ -923,8 +843,22 @@ public class TradeOrderServiceImpl implements TradeOrderService {
       notifyUser(userId, "支付成功", "订单 " + order.getOrderNo() + " 已支付，等待商家发货");
       return order;
     } finally {
-      redisLockService.unlock(lockKey, lockToken);
+      if (!TransactionSynchronizationManager.isSynchronizationActive()) {
+        redisLockService.unlock(lockKey, lockToken);
+      }
     }
+  }
+
+  private void registerUnlockAfterTransaction(String lockKey, String lockToken) {
+    if (!TransactionSynchronizationManager.isSynchronizationActive()) {
+      return;
+    }
+    TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+      @Override
+      public void afterCompletion(int status) {
+        redisLockService.unlock(lockKey, lockToken);
+      }
+    });
   }
 
   private void recordPayment(Order order, String channel) {
@@ -1051,7 +985,7 @@ public class TradeOrderServiceImpl implements TradeOrderService {
   @Override
   public OrderDetailDto detail(Long userId, Long orderId) {
     Order order = requireUserOrder(userId, orderId);
-    return new OrderDetailDto(order, orderItems(orderId));
+    return OrderDetailDto.of(order, orderItems(orderId));
   }
 
   @Override
@@ -1176,7 +1110,7 @@ public class TradeOrderServiceImpl implements TradeOrderService {
     int capped = Math.min(Math.max(limit, 1), 5000);
     List<Long> orderIdList = orderItemMapper.selectDistinctOrderIdsByShopId(shopId);
     Set<Long> orderIds = new LinkedHashSet<>(orderIdList);
-    
+
     if (orderIds.isEmpty()) {
       return "orderNo,userId,status,payAmount,createdAt\n";
     }
@@ -1196,7 +1130,7 @@ public class TradeOrderServiceImpl implements TradeOrderService {
   public PageResult<Order> merchantOrders(Long shopId, String status, int page, int size) {
     List<Long> orderIdList = orderItemMapper.selectDistinctOrderIdsByShopId(shopId);
     Set<Long> orderIds = new LinkedHashSet<>(orderIdList);
-    
+
     if (orderIds.isEmpty()) {
       return new PageResult<>(0, List.of());
     }
@@ -1747,7 +1681,7 @@ public class TradeOrderServiceImpl implements TradeOrderService {
         "规格后悔锁：换为 " + newSku.getSkuName() + "（" + settleNote + "）");
     notifyUser(userId, "规格已更换",
         "订单 " + order.getOrderNo() + " 已换成「" + newSku.getSkuName() + "」，" + settleNote);
-    return new OrderDetailDto(order, orderItems(orderId));
+    return OrderDetailDto.of(order, orderItems(orderId));
   }
 
   private String specSwapBlockReason(Order order, OrderItem item, LocalDateTime now, LocalDateTime deadline) {
@@ -1945,12 +1879,6 @@ public class TradeOrderServiceImpl implements TradeOrderService {
   private static void requireIdempotentKey(String key, String action) {
     if (key == null || key.isBlank()) {
       throw new BusinessException(ErrorCodes.BAD_REQUEST, action + "须携带请求头 X-Idempotent-Key");
-    }
-  }
-
-  private static void ensureCartQuantity(int quantity) {
-    if (quantity <= 0 || quantity > MAX_CART_LINE_QTY) {
-      throw new BusinessException(ErrorCodes.BAD_REQUEST, "数量须为 1～" + MAX_CART_LINE_QTY);
     }
   }
 

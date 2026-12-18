@@ -1,7 +1,7 @@
 package com.honorcloudmall.common.security;
 
 public class JwtProperties {
-  private String secret = "honorcloudmall-jwt-secret-change-in-production-32chars";
+  private String secret = "";
   private long expireSeconds = 86400;
 
   public String getSecret() {

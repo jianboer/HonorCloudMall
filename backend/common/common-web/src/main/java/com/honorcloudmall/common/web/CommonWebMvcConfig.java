@@ -12,14 +12,17 @@ import org.springframework.web.servlet.config.annotation.WebMvcConfigurer;
 @Configuration
 public class CommonWebMvcConfig implements WebMvcConfigurer {
   private final RoleInterceptor roleInterceptor;
+  private final InternalTokenInterceptor internalTokenInterceptor;
 
-  public CommonWebMvcConfig(RoleInterceptor roleInterceptor) {
+  public CommonWebMvcConfig(RoleInterceptor roleInterceptor, InternalTokenInterceptor internalTokenInterceptor) {
     this.roleInterceptor = roleInterceptor;
+    this.internalTokenInterceptor = internalTokenInterceptor;
   }
 
   @Override
   public void addInterceptors(InterceptorRegistry registry) {
-    registry.addInterceptor(roleInterceptor).addPathPatterns("/api/**");
+    registry.addInterceptor(internalTokenInterceptor).addPathPatterns("/api/**").order(0);
+    registry.addInterceptor(roleInterceptor).addPathPatterns("/api/**").order(1);
   }
 
   @Override

@@ -6,7 +6,7 @@ spring:
   datasource:
     url: jdbc:mysql://127.0.0.1:3306/honor_trade?useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=Asia/Shanghai&useUnicode=true&characterEncoding=UTF-8&connectionCollation=utf8mb4_unicode_ci
     username: root
-    password: root
+    password: ${DB_PASSWORD:}
     hikari:
       maximum-pool-size: 10
       minimum-idle: 2
@@ -17,15 +17,14 @@ spring:
     host: 127.0.0.1
     port: 5672
     username: guest
-    password: guest
+    password: ${RABBITMQ_PASSWORD:}
   cloud:
     nacos:
       discovery:
         server-addr: 127.0.0.1:8848
     openfeign:
-      # 课设/联调：支付链路强依赖 inventory，熔断打开后易长时间走 Fallback（即使服务已恢复）
       circuitbreaker:
-        enabled: false
+        enabled: true
       client:
         config:
           default:
@@ -48,3 +47,6 @@ mybatis-plus:
   type-aliases-package: com.honorcloudmall.trade.domain
   configuration:
     map-underscore-to-camel-case: true
+honor:
+  internal:
+    token: ${HONOR_INTERNAL_TOKEN:}

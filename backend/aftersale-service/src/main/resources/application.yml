@@ -6,7 +6,7 @@ spring:
   datasource:
     url: jdbc:mysql://127.0.0.1:3306/honor_aftersale?useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=Asia/Shanghai&useUnicode=true&characterEncoding=UTF-8&connectionCollation=utf8mb4_unicode_ci
     username: root
-    password: root
+    password: ${DB_PASSWORD:}
     hikari:
       maximum-pool-size: 10
       minimum-idle: 2
@@ -34,3 +34,6 @@ mybatis-plus:
   type-aliases-package: com.honorcloudmall.aftersale.domain
   configuration:
     map-underscore-to-camel-case: true
+honor:
+  internal:
+    token: ${HONOR_INTERNAL_TOKEN:}

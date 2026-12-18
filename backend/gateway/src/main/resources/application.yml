@@ -110,5 +110,10 @@ spring:
       port: 6379
 honor:
   jwt:
-    secret: honorcloudmall-jwt-secret-change-in-production-32chars
+    secret: ${HONOR_JWT_SECRET:}
     expire-seconds: 86400
+  internal:
+    token: ${HONOR_INTERNAL_TOKEN:}
+  gateway:
+    # 可选：额外的匿名公开路径前缀，逗号分隔，用于运营临时放行（非 GET 也会放行）
+    public-paths: ${HONOR_GATEWAY_PUBLIC_PATHS:}
