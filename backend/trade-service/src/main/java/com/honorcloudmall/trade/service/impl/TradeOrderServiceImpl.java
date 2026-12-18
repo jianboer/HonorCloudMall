@@ -91,6 +91,8 @@ import java.util.Set;
 import java.util.stream.Collectors;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 @Service
 public class TradeOrderServiceImpl implements TradeOrderService {
@@ -494,7 +496,7 @@ public class TradeOrderServiceImpl implements TradeOrderService {
     }
     return result;
     } finally {
-      redisLockService.unlock(createLockKey, createLockToken);
+      unlockAfterCommit(createLockKey, createLockToken);
     }
   }
 
@@ -923,8 +925,25 @@ public class TradeOrderServiceImpl implements TradeOrderService {
       notifyUser(userId, "支付成功", "订单 " + order.getOrderNo() + " 已支付，等待商家发货");
       return order;
     } finally {
-      redisLockService.unlock(lockKey, lockToken);
+      // 事务提交后再释放锁，避免锁释放与提交之间的并发窗口读到旧状态
+      unlockAfterCommit(lockKey, lockToken);
     }
+  }
+
+  private void unlockAfterCommit(String lockKey, String lockToken) {
+    if (lockKey == null || lockToken == null) {
+      return;
+    }
+    if (TransactionSynchronizationManager.isSynchronizationActive()) {
+      TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+        @Override
+        public void afterCompletion(int status) {
+          redisLockService.unlock(lockKey, lockToken);
+        }
+      });
+      return;
+    }
+    redisLockService.unlock(lockKey, lockToken);
   }
 
   private void recordPayment(Order order, String channel) {

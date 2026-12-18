@@ -5,8 +5,8 @@ spring:
     name: inventory-service
   datasource:
     url: jdbc:mysql://127.0.0.1:3306/honor_inventory?useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=Asia/Shanghai&useUnicode=true&characterEncoding=UTF-8&connectionCollation=utf8mb4_unicode_ci
-    username: root
-    password: root
+    username: ${MYSQL_USERNAME:root}
+    password: ${MYSQL_PASSWORD:root}
     hikari:
       maximum-pool-size: 10
       minimum-idle: 2
@@ -16,8 +16,8 @@ spring:
   rabbitmq:
     host: 127.0.0.1
     port: 5672
-    username: guest
-    password: guest
+    username: ${RABBITMQ_USERNAME:guest}
+    password: ${RABBITMQ_PASSWORD:guest}
   cloud:
     nacos:
       discovery:
@@ -41,6 +41,8 @@ management:
       exposure:
         include: health,info
 honor:
+  internal:
+    token: ${HONOR_INTERNAL_TOKEN}
   inventory:
     # 未起 RabbitMQ 时可设 false，HTTP 扣库存不受影响
     order-paid-listener: true

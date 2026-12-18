@@ -5,8 +5,8 @@ spring:
     name: product-service
   datasource:
     url: jdbc:mysql://127.0.0.1:3306/honor_product?useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=Asia/Shanghai&useUnicode=true&characterEncoding=UTF-8&connectionCollation=utf8mb4_unicode_ci
-    username: root
-    password: root
+    username: ${MYSQL_USERNAME:root}
+    password: ${MYSQL_PASSWORD:root}
     hikari:
       maximum-pool-size: 10
       minimum-idle: 2
@@ -16,8 +16,8 @@ spring:
   rabbitmq:
     host: 127.0.0.1
     port: 5672
-    username: guest
-    password: guest
+    username: ${RABBITMQ_USERNAME:guest}
+    password: ${RABBITMQ_PASSWORD:guest}
   data:
     redis:
       host: 127.0.0.1
@@ -39,3 +39,6 @@ mybatis-plus:
   type-aliases-package: com.honorcloudmall.product.domain
   configuration:
     map-underscore-to-camel-case: true
+honor:
+  internal:
+    token: ${HONOR_INTERNAL_TOKEN}

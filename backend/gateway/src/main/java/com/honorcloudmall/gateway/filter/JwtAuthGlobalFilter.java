@@ -1,10 +1,12 @@
 package com.honorcloudmall.gateway.filter;
 
 import com.honorcloudmall.common.core.constants.ServiceConstants;
+import com.honorcloudmall.common.security.InternalTokenProperties;
 import com.honorcloudmall.common.security.JwtProperties;
 import com.honorcloudmall.common.security.JwtUtils;
 import io.jsonwebtoken.Claims;
 import java.nio.charset.StandardCharsets;
+import java.util.List;
 import org.springframework.cloud.gateway.filter.GatewayFilterChain;
 import org.springframework.cloud.gateway.filter.GlobalFilter;
 import org.springframework.core.Ordered;
@@ -20,10 +22,36 @@ import reactor.core.publisher.Mono;
 
 @Component
 public class JwtAuthGlobalFilter implements GlobalFilter, Ordered {
-  private final JwtProperties jwtProperties;
+  /** 精确匹配的公开路径（任意方法） */
+  private static final List<String> PUBLIC_EXACT = List.of(
+      "/api/aftersale/return-reasons",
+      "/api/trade/settings/return-address");
 
-  public JwtAuthGlobalFilter(JwtProperties jwtProperties) {
+  /** 前缀匹配的公开路径（任意方法） */
+  private static final List<String> PUBLIC_PREFIX_ANY = List.of(
+      "/api/auth/",
+      "/api/trade/payments/mock/",
+      "/api/search/assistant/",
+      "/api/aftersale/diagnosis/");
+
+  /** 仅 GET 公开的前缀 */
+  private static final List<String> PUBLIC_PREFIX_GET = List.of(
+      "/api/home/",
+      "/api/products/scene-bundles",
+      "/api/products/compare/summary",
+      "/api/promotions/seckill/ongoing",
+      "/api/promotions/group-buy/ongoing",
+      "/api/promotions/flash/ongoing",
+      "/api/promotions/group-buy/teams/code/",
+      "/api/promotions/full-reduction/rules",
+      "/api/users/points/tier-plans");
+
+  private final JwtProperties jwtProperties;
+  private final InternalTokenProperties internalTokenProperties;
+
+  public JwtAuthGlobalFilter(JwtProperties jwtProperties, InternalTokenProperties internalTokenProperties) {
     this.jwtProperties = jwtProperties;
+    this.internalTokenProperties = internalTokenProperties;
   }
 
   @Override
@@ -32,6 +60,11 @@ public class JwtAuthGlobalFilter implements GlobalFilter, Ordered {
     String method = exchange.getRequest().getMethod() == null
         ? "GET"
         : exchange.getRequest().getMethod().name();
+
+    // 外部不可经网关访问 internal；服务间走直连 + X-Internal-Token
+    if (path.contains("/internal/")) {
+      return forbidden(exchange, "内部接口不可经网关访问");
+    }
 
     // CORS 预检不带 Authorization，必须放行
     if (HttpMethod.OPTIONS.matches(method)) {
@@ -44,7 +77,7 @@ public class JwtAuthGlobalFilter implements GlobalFilter, Ordered {
 
     if (bearer == null) {
       if (publicPath) {
-        return chain.filter(stripIdentityHeaders(exchange));
+        return chain.filter(withInternalToken(stripIdentityHeaders(exchange)));
       }
       return unauthorized(exchange, "未登录或登录已过期，请重新登录");
     }
@@ -70,7 +103,9 @@ public class JwtAuthGlobalFilter implements GlobalFilter, Ordered {
           .headers(h -> {
             h.remove(ServiceConstants.HEADER_USER_ID);
             h.remove(ServiceConstants.HEADER_USER_ROLE);
-            h.remove("X-Username");
+            h.remove(ServiceConstants.HEADER_USERNAME);
+            h.remove(ServiceConstants.HEADER_INTERNAL_TOKEN);
+            h.set(ServiceConstants.HEADER_INTERNAL_TOKEN, internalTokenProperties.getToken());
             if (userId != null) {
               h.set(ServiceConstants.HEADER_USER_ID, String.valueOf(userId));
             }
@@ -78,17 +113,27 @@ public class JwtAuthGlobalFilter implements GlobalFilter, Ordered {
               h.set(ServiceConstants.HEADER_USER_ROLE, role);
             }
             if (username != null && !username.isBlank()) {
-              h.set("X-Username", username);
+              h.set(ServiceConstants.HEADER_USERNAME, username);
             }
           })
           .build();
       return chain.filter(exchange.mutate().request(mutated).build());
     } catch (Exception ex) {
       if (publicPath) {
-        return chain.filter(stripIdentityHeaders(exchange));
+        return chain.filter(withInternalToken(stripIdentityHeaders(exchange)));
       }
       return unauthorized(exchange, "登录已过期或令牌无效，请重新登录");
     }
+  }
+
+  private ServerWebExchange withInternalToken(ServerWebExchange exchange) {
+    ServerHttpRequest mutated = exchange.getRequest().mutate()
+        .headers(h -> {
+          h.remove(ServiceConstants.HEADER_INTERNAL_TOKEN);
+          h.set(ServiceConstants.HEADER_INTERNAL_TOKEN, internalTokenProperties.getToken());
+        })
+        .build();
+    return exchange.mutate().request(mutated).build();
   }
 
   private static ServerWebExchange stripIdentityHeaders(ServerWebExchange exchange) {
@@ -96,7 +141,8 @@ public class JwtAuthGlobalFilter implements GlobalFilter, Ordered {
         .headers(h -> {
           h.remove(ServiceConstants.HEADER_USER_ID);
           h.remove(ServiceConstants.HEADER_USER_ROLE);
-          h.remove("X-Username");
+          h.remove(ServiceConstants.HEADER_USERNAME);
+          h.remove(ServiceConstants.HEADER_INTERNAL_TOKEN);
         })
         .build();
     return exchange.mutate().request(cleaned).build();
@@ -159,26 +205,26 @@ public class JwtAuthGlobalFilter implements GlobalFilter, Ordered {
   }
 
   private boolean isPublic(String path, String method) {
-    if (path.startsWith("/api/auth/")) {
-      return true;
+    for (String exact : PUBLIC_EXACT) {
+      if (path.equals(exact)) {
+        return true;
+      }
     }
-    if (path.contains("/internal/")) {
-      return true;
-    }
-    if (path.startsWith("/api/trade/payments/mock/")) {
-      return true;
-    }
-    if (path.startsWith("/api/search/assistant/")) {
-      return true;
+    for (String prefix : PUBLIC_PREFIX_ANY) {
+      if (path.startsWith(prefix)) {
+        return true;
+      }
     }
     if (isAgentPublic(path)) {
       return true;
     }
-    if (path.startsWith("/api/aftersale/diagnosis/")) {
-      return true;
-    }
     if (!"GET".equalsIgnoreCase(method)) {
       return false;
+    }
+    for (String prefix : PUBLIC_PREFIX_GET) {
+      if (path.startsWith(prefix)) {
+        return true;
+      }
     }
     if (path.startsWith("/api/products")) {
       return !requiresProductAuth(path);
@@ -186,45 +232,11 @@ public class JwtAuthGlobalFilter implements GlobalFilter, Ordered {
     if (path.startsWith("/api/promotions/coupons")) {
       return !path.startsWith("/api/promotions/coupons/mine");
     }
-    if (path.startsWith("/api/home/")) {
-      return true;
-    }
     if (path.startsWith("/api/search/") && !path.startsWith("/api/search/admin/")) {
-      // Agent 除公开接口外必须鉴权
       return !requiresUserId(path, method);
     }
     if (path.startsWith("/api/brands")) {
       return !requiresBrandAuth(path);
-    }
-    if (path.equals("/api/aftersale/return-reasons")) {
-      return true;
-    }
-    if (path.startsWith("/api/promotions/seckill/ongoing")) {
-      return true;
-    }
-    if (path.startsWith("/api/promotions/group-buy/ongoing")) {
-      return true;
-    }
-    if (path.startsWith("/api/promotions/flash/ongoing")) {
-      return true;
-    }
-    if (path.equals("/api/trade/settings/return-address")) {
-      return true;
-    }
-    if (path.startsWith("/api/promotions/group-buy/teams/code/")) {
-      return true;
-    }
-    if (path.startsWith("/api/products/scene-bundles")) {
-      return true;
-    }
-    if (path.startsWith("/api/products/compare/summary")) {
-      return true;
-    }
-    if (path.startsWith("/api/promotions/full-reduction/rules")) {
-      return true;
-    }
-    if (path.startsWith("/api/users/points/tier-plans")) {
-      return true;
     }
     return path.matches("/api/inventory/\\d+");
   }

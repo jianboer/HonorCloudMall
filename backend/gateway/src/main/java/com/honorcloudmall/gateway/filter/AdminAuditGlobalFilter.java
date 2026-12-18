@@ -1,6 +1,7 @@
 package com.honorcloudmall.gateway.filter;
 
 import com.honorcloudmall.common.core.constants.ServiceConstants;
+import com.honorcloudmall.common.security.InternalTokenProperties;
 import com.honorcloudmall.common.security.JwtProperties;
 import com.honorcloudmall.common.security.JwtUtils;
 import io.jsonwebtoken.Claims;
@@ -21,10 +22,15 @@ import reactor.core.publisher.Mono;
 public class AdminAuditGlobalFilter implements GlobalFilter, Ordered {
   private final WebClient webClient;
   private final JwtProperties jwtProperties;
+  private final InternalTokenProperties internalTokenProperties;
 
-  public AdminAuditGlobalFilter(WebClient.Builder builder, JwtProperties jwtProperties) {
+  public AdminAuditGlobalFilter(
+      WebClient.Builder builder,
+      JwtProperties jwtProperties,
+      InternalTokenProperties internalTokenProperties) {
     this.webClient = builder.build();
     this.jwtProperties = jwtProperties;
+    this.internalTokenProperties = internalTokenProperties;
   }
 
   @Override
@@ -66,6 +72,7 @@ public class AdminAuditGlobalFilter implements GlobalFilter, Ordered {
       body.put("path", path);
       return webClient.post()
           .uri("http://identity-service/api/users/internal/admin-audit")
+          .header(ServiceConstants.HEADER_INTERNAL_TOKEN, internalTokenProperties.getToken())
           .bodyValue(body)
           .retrieve()
           .bodyToMono(Void.class)

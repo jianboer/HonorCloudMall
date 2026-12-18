@@ -5,8 +5,8 @@ spring:
     name: search-service
   datasource:
     url: jdbc:mysql://127.0.0.1:3306/honor_search?useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=Asia/Shanghai&useUnicode=true&characterEncoding=UTF-8&connectionCollation=utf8mb4_unicode_ci
-    username: root
-    password: root
+    username: ${MYSQL_USERNAME:root}
+    password: ${MYSQL_PASSWORD:root}
     hikari:
       maximum-pool-size: 10
       minimum-idle: 2
@@ -30,8 +30,10 @@ mybatis-plus:
     map-underscore-to-camel-case: true
 honor:
   jwt:
-    secret: honorcloudmall-jwt-secret-change-in-production-32chars
+    secret: ${HONOR_JWT_SECRET}
     expire-seconds: 86400
+  internal:
+    token: ${HONOR_INTERNAL_TOKEN}
   ai:
     openai-api-key: ${OPENAI_API_KEY:}
     openai-base-url: ${OPENAI_BASE_URL:https://api.openai.com/v1}

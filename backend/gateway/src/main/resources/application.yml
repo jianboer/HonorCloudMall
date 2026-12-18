@@ -110,5 +110,7 @@ spring:
       port: 6379
 honor:
   jwt:
-    secret: honorcloudmall-jwt-secret-change-in-production-32chars
+    secret: ${HONOR_JWT_SECRET}
     expire-seconds: 86400
+  internal:
+    token: ${HONOR_INTERNAL_TOKEN}
