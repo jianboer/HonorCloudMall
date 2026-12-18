@@ -1,0 +1,574 @@
+.layout.market {
+  --orange: #ff6000;
+  --ink: #2e211c;
+  --hc-primary: var(--orange);
+  --hc-text: var(--ink);
+  --hc-primary-soft: #fff1e6;
+  --el-color-primary: var(--orange);
+  background: #fff7f0;
+  color: var(--ink);
+  font-family: 'Microsoft YaHei', sans-serif;
+}
+.layout.market .main {
+  padding: 16px 2.5% 40px;
+  overflow: visible;
+}
+.layout.market .page-wrap,
+.market .bound {
+  max-width: 1440px;
+  margin: auto;
+}
+.market .bound {
+  width: 95%;
+}
+.market :is(a, button) {
+  color: inherit;
+  text-decoration: none;
+}
+:where(.market) :where(.store-top, .row-title) button {
+  background: none;
+  border: 0;
+  cursor: pointer;
+  font: inherit;
+  padding: 0;
+}
+.market :is(.store-top, .showcase, .row-title) svg:not(.logo svg) {
+  width: 1.23em;
+  height: 1.23em;
+  flex: none;
+}
+:where(.market) :where(.store-top, .showcase, .row-title) :is(a, button),
+:where(.market) :is(.bound, .hot, .finder form, .quick, .row-title) {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.market a:hover,
+.market button:hover {
+  color: #c94000;
+}
+.store-top {
+  background: white;
+  border-bottom: 1px solid #ffd6b5;
+}
+.utility {
+  background: #fff1e4;
+  font-size: 13px;
+}
+.utility .bound {
+  min-height: 35px;
+  gap: 22px;
+  justify-content: flex-end;
+}
+.utility .bound > span:first-child {
+  margin-right: auto;
+}
+.mast {
+  padding: 19px 1% 8px;
+  justify-content: space-between;
+}
+.market .logo {
+  color: var(--orange);
+  font-size: 29px;
+  line-height: 1.15;
+  letter-spacing: 1px;
+}
+.logo svg {
+  width: 64px;
+}
+.logo small {
+  display: block;
+  font-size: 15px;
+  letter-spacing: 0.95px;
+  margin-top: 3px;
+}
+.finder {
+  width: 56%;
+}
+.finder form {
+  border: 2px solid var(--orange);
+  border-radius: 50px;
+  padding: 2px 2px 2px 17px;
+  height: 47px;
+}
+.finder input {
+  border: none;
+  font: inherit;
+  flex: 1;
+  min-width: 0;
+  outline: none;
+  padding: 0 5px;
+}
+.finder form:focus-within {
+  box-shadow: 0 0 0 3px #ffcfad;
+}
+.market .finder form button,
+.market nav.bound a:first-child,
+.market .orchard b {
+  background: var(--orange);
+  color: white;
+  border-radius: 30px;
+  font-weight: 700;
+  padding: 0 35px;
+  height: 100%;
+  justify-content: center;
+}
+.market .hot {
+  font-size: 13px;
+  gap: 14px;
+  white-space: nowrap;
+  overflow: hidden;
+  margin: 7px 0 0 15px;
+  color: #594339;
+}
+.hot svg,
+.market nav.bound svg,
+.market .basket svg,
+.market .quick svg {
+  color: var(--orange);
+}
+.market .basket {
+  padding: 10px 18px;
+  border: 1px solid #ffa771;
+  border-radius: 28px;
+  font-weight: 600;
+}
+.basket b {
+  background: #ed3723;
+  color: white;
+  font-size: 12px;
+  padding: 2px 6px;
+  border-radius: 20px;
+}
+.market nav.bound {
+  justify-content: center;
+  gap: 5%;
+  font-size: 17px;
+  font-weight: 700;
+  padding: 7px 0 12px;
+}
+.market nav.bound a:first-child {
+  height: 32px;
+  padding: 0 26px;
+}
+.showcase {
+  display: grid;
+  grid-template-columns: 17% minmax(0, 1fr) 21%;
+  gap: 14px;
+  --high: clamp(300px, 23vw, 346px);
+}
+.showcase > * {
+  height: var(--high);
+  min-width: 0;
+}
+.showcase > *,
+.shelf,
+.suggest a {
+  background: white;
+  border-radius: 14px;
+  overflow: hidden;
+  box-shadow: 0 2px 9px #9e451009;
+}
+.departments,
+.welcome {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  padding: 14px 8%;
+}
+.market .departments a {
+  gap: 12px;
+  font-size: 15px;
+  flex: 1;
+}
+.market .departments a:first-child {
+  font-weight: 700;
+  font-size: 18px;
+  margin-bottom: 5px;
+}
+.birthday > svg:last-child {
+  margin-left: auto;
+}
+.market .orchard {
+  background:
+    linear-gradient(90deg, #22300055, transparent 67%),
+    url(/store/apple.png) center/cover;
+  height: 100%;
+  flex-direction: column;
+  justify-content: center;
+  align-items: flex-start;
+  padding-left: 7%;
+  color: white;
+  gap: 18px;
+}
+.orchard h1 {
+  font-size: clamp(32px, 3.7vw, 56px);
+  letter-spacing: 1px;
+  transform: skew(-8deg);
+  margin: 0;
+  text-shadow: 0 3px 7px #0005;
+}
+.orchard strong {
+  font-size: clamp(16px, 1.55vw, 24px);
+  padding: 6px 14px;
+  background: #e93918;
+  border-radius: 5px;
+}
+.orchard strong span {
+  margin-left: 10px;
+}
+.market .orchard b {
+  display: flex;
+  align-items: center;
+  height: 40px;
+  padding: 0 22px;
+}
+.ad {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.market .pick {
+  height: 100%;
+  justify-content: space-evenly;
+  font-size: 18px;
+  background: #fff0da;
+}
+.pick .store-photo {
+  width: 32%;
+  margin: 0;
+  mix-blend-mode: multiply;
+}
+.welcome {
+  padding: 8% 6%;
+}
+.market .greeting {
+  gap: 12px;
+  font-size: 18px;
+}
+.greeting > span {
+  display: grid;
+  place-items: center;
+  width: 55px;
+  height: 55px;
+  border-radius: 50%;
+  font-size: 27px;
+  background: #ffe5c9;
+  color: #be5100;
+  flex: none;
+}
+.welcome small {
+  display: block;
+  font-size: 13px;
+  margin-top: 7px;
+  font-weight: 400;
+}
+.greeting small {
+  background: #fff0df;
+  color: #9d4700;
+  padding: 3px 12px;
+  border-radius: 20px;
+  width: fit-content;
+}
+.quick {
+  justify-content: space-around;
+  font-size: 14px;
+}
+.quick a {
+  flex-direction: column;
+}
+.market .quick svg {
+  font-size: 22px;
+}
+.market .birthday {
+  background: #fff0df;
+  color: #a63a00;
+  border-radius: 10px;
+  padding: 14px 6%;
+  gap: 10px;
+  font-size: 17px;
+  font-weight: bold;
+}
+.birthday svg:first-child {
+  font-size: 25px;
+  color: var(--orange);
+}
+.shelf {
+  margin: 16px 0;
+  padding: 0 18px 18px;
+}
+.row-title {
+  min-height: 55px;
+}
+.market .row-title > svg {
+  color: var(--orange);
+  font-size: 21px;
+}
+.row-title h2 {
+  margin: 0;
+  font-size: 22px;
+}
+.row-title span {
+  background: #fff0e6;
+  color: #c33c00;
+  margin-left: 12px;
+  font-weight: bold;
+  font-size: 13px;
+  padding: 4px 10px;
+  border-radius: 6px;
+}
+.row-title :is(a, button) {
+  margin-left: auto;
+  font-size: 14px;
+}
+.featured,
+.suggest {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 10px;
+}
+.featured a {
+  text-align: center;
+  min-width: 0;
+}
+.featured .store-photo {
+  max-width: 155px;
+  width: 80%;
+  transition: transform 0.2s;
+}
+.featured a:hover .store-photo {
+  transform: translateY(-4px);
+}
+.featured strong {
+  display: block;
+  font-size: 15px;
+  margin: 5px 0;
+}
+.featured b,
+.suggest b {
+  display: block;
+  color: #eb3215;
+  font-size: 21px;
+}
+.suggest {
+  grid-template-columns: repeat(5, 1fr);
+  margin-bottom: 26px;
+}
+.suggest a {
+  display: flex;
+  align-items: center;
+  padding: 10px;
+  gap: 8px;
+  font-size: 14px;
+  font-weight: bold;
+}
+.suggest b {
+  font-size: 17px;
+  margin-top: 6px;
+}
+.suggest .store-photo {
+  width: 40%;
+  margin: 0;
+  flex: none;
+}
+.market .hc-product-card .store-photo {
+  max-width: 210px;
+}
+.market .page-title {
+  color: var(--ink);
+}
+.layout.market + .fab-stack button {
+  background: white;
+  color: #b43b00;
+  border: 1px solid #ffd8bd;
+  box-shadow: none;
+}
+@media (max-width: 1100px) {
+  .showcase {
+    grid-template-columns: 180px 1fr 226px;
+    gap: 10px;
+  }
+  .market .logo {
+    font-size: 23px;
+  }
+  .logo svg {
+    width: 46px;
+  }
+  .logo small {
+    font-size: 12px;
+  }
+  .market nav.bound {
+    gap: 3%;
+  }
+  .suggest {
+    grid-template-columns: repeat(3, 1fr);
+  }
+}
+@media (max-width: 900px) {
+  .utility .bound > span:first-child,
+  .welcome {
+    display: none;
+  }
+  .showcase {
+    grid-template-columns: 165px 1fr;
+  }
+  .utility .bound,
+  .market nav.bound {
+    overflow: auto;
+    white-space: nowrap;
+    justify-content: flex-start;
+    gap: 18px;
+  }
+  .mast {
+    flex-wrap: wrap;
+  }
+  .finder {
+    width: 100%;
+    order: 3;
+    margin-top: 10px;
+  }
+  .featured {
+    grid-template-columns: repeat(3, 1fr);
+  }
+}
+@media (max-width: 630px) {
+  .showcase {
+    display: flex;
+    flex-direction: column;
+    --high: 200px;
+  }
+  .departments {
+    height: auto;
+    flex-direction: row;
+    overflow: auto;
+    white-space: nowrap;
+    padding: 10px;
+    gap: 18px;
+  }
+  .departments a:not(:first-child) svg:last-child {
+    display: none;
+  }
+  .market .departments a:first-child {
+    margin: 0;
+    font-size: 15px;
+  }
+  .market .orchard {
+    gap: 10px;
+  }
+  .orchard h1 {
+    font-size: 26px;
+  }
+  .orchard strong {
+    font-size: 14px;
+  }
+  .market .orchard b {
+    height: 32px;
+    font-size: 14px;
+  }
+  .market nav.bound {
+    font-size: 15px;
+  }
+  .market .basket {
+    padding: 7px 10px;
+    font-size: 14px;
+  }
+  .row-title h2 {
+    font-size: 17px;
+  }
+  .row-title span {
+    margin: 0;
+    font-size: 11px;
+  }
+  .featured strong {
+    font-size: 12px;
+  }
+  .featured b {
+    font-size: 16px;
+  }
+  .suggest {
+    grid-template-columns: repeat(2, 1fr);
+  }
+  .suggest a {
+    font-size: 12px;
+  }
+  .shelf {
+    padding: 0 9px 10px;
+  }
+}
+
+#app .layout.market {
+  background: #fff6ef;
+}
+.departments a:not(:first-child) svg:last-child {
+  margin-left: auto;
+}
+.market .departments a:first-child svg {
+  margin-left: 0;
+}
+.layout.market .main .page-wrap {
+  max-width: 1440px;
+}
+.market .orchard {
+  align-items: flex-start;
+}
+.market .row-title button {
+  margin-left: auto;
+}
+.market .row-title span:empty {
+  display: none;
+}
+.market .hc-product-card__cover {
+  background: white;
+}
+.market .hc-product-card__cover .store-photo {
+  height: 100%;
+  width: auto;
+  max-width: 100%;
+  object-fit: contain;
+}
+.market .hc-product-card__cover .sprite {
+  width: auto;
+  aspect-ratio: 1;
+}
+.layout.market + .fab-stack {
+  display: none;
+}
+.market .utility .bound {
+  gap: 18px;
+}
+.market .utility .bound > span:first-child {
+  margin-right: auto;
+}
+.market .utility button {
+  color: inherit;
+}
+.market .pick {
+  justify-content: space-evenly;
+}
+@media (max-width: 630px) {
+  .market .utility .bound {
+    gap: 12px;
+  }
+  .market .utility .bound > a:nth-child(3) {
+    display: none;
+  }
+  .market .pick {
+    font-size: 13px;
+  }
+}
+
+.market .hc-product-card__cover .store-photo { width: 100%; height: auto; max-width: 190px; }
+
+.market .suggest .store-photo {
+  flex: 0 0 40%;
+  width: 40%;
+  margin: 0;
+}
+.market .suggest a > div {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.market .pick .store-photo {
+  width: 32%;
+  margin: 0;
+}

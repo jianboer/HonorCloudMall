@@ -1,117 +1,13 @@
 <template>
   <div class="home">
-    <section class="home-hero">
-      <div class="home-hero__text">
-        <p class="home-hero__eyebrow">B2B2C · 微服务云商城</p>
-        <h1 class="home-hero__title">发现值得买的好物</h1>
-        <p class="home-hero__desc">正品保障 · 满减包邮 · 限时秒杀</p>
-      </div>
-      <div class="home-hero__actions">
-        <el-button type="primary" size="large" round @click="$router.push('/seckill')">去秒杀</el-button>
-        <el-button size="large" round @click="$router.push('/coupons')">领券中心</el-button>
-      </div>
-    </section>
-
-    <el-card v-if="seckillOngoing.length" class="seckill-strip" shadow="never">
-      <div class="seckill-head">
-        <span class="seckill-title">限时秒杀</span>
-        <el-button link type="danger" @click="$router.push('/seckill')">更多秒杀 →</el-button>
-      </div>
-      <div class="seckill-row">
-      <div
-        v-for="s in seckillOngoing.slice(0, 4)"
-        :key="s.id"
-        class="seckill-item"
-        @click="$router.push('/seckill')"
-      >
-        <div class="seckill-thumb">{{ (s.title || '秒').slice(0, 1) }}</div>
-        <p>{{ s.title }}</p>
-        <span class="price">¥{{ s.seckillPrice }}</span>
-      </div>
-      </div>
-    </el-card>
-
-    <el-carousel v-if="banners.length" height="280px" class="banner" indicator-position="outside">
-      <el-carousel-item v-for="b in banners" :key="b.id">
-        <div class="banner-slide" data-a11y-skip>
-          <img :src="b.imageUrl" :alt="b.title" />
-        </div>
-      </el-carousel-item>
-    </el-carousel>
-
-    <div v-if="nav.length" class="nav-grid">
-      <div v-for="n in nav" :key="n.id" class="nav-item" @click="goNav(n.linkPath)">
-        <span class="nav-ico">{{ (n.title || '?').slice(0, 1) }}</span>
-        <span class="nav-label">{{ n.title }}</span>
-      </div>
-    </div>
-
-    <el-card class="search-card" shadow="never">
-      <div class="search-row">
-        <el-input
-          v-model="keyword"
-          placeholder="搜索商品名称、关键词"
-          clearable
-          size="large"
-          class="search-input"
-          @keyup.enter="search"
-        >
-          <template #prefix>
-            <span class="search-prefix">🔍</span>
-          </template>
-        </el-input>
-        <el-button type="primary" size="large" @click="search">搜索</el-button>
-      </div>
-      <div v-if="hotKeywords.length" class="chip-row">
-        <span class="chip-label">热搜</span>
-        <el-tag
-          v-for="h in hotKeywords"
-          :key="h.id"
-          class="chip"
-          effect="plain"
-          round
-          @click="searchKw(h.keyword)"
-        >
-          {{ h.keyword }}
-        </el-tag>
-      </div>
-      <div v-if="searchHistory.length" class="chip-row">
-        <span class="chip-label">最近</span>
-        <el-tag
-          v-for="h in searchHistory"
-          :key="h.id"
-          class="chip"
-          type="info"
-          effect="plain"
-          round
-          @click="searchKw(h.keyword)"
-        >
-          {{ h.keyword }}
-        </el-tag>
-      </div>
-      <div v-if="fullReductionRules.length" class="chip-row promo">
-        <span class="chip-label">活动</span>
-        <el-tag
-          v-for="r in fullReductionRules"
-          :key="r.id"
-          type="danger"
-          effect="light"
-          round
-          class="chip"
-        >
-          {{ r.title }}
-        </el-tag>
-        <el-tag type="success" effect="light" round>满 99 包邮</el-tag>
-      </div>
-    </el-card>
-
+    <StoreFront :products="products" :banners="banners" :deals="seckillOngoing || []" :recommended="forYouItems" :birthday="birthdayUpcoming" :rules="fullReductionRules || []" />
     <div v-if="preferenceAreas.length" class="section-head">
       <h2 class="page-title">优选专区</h2>
-      <p class="page-subtitle">精选场景好物，对标 mall 优选专区</p>
+      <p class="page-subtitle">按场景挑选适合你的商品</p>
     </div>
     <div v-for="area in preferenceAreas" :key="area.id" class="pref-block">
       <div class="pref-block__head">
-        <img v-if="area.imageUrl" :src="area.imageUrl" class="pref-block__pic" alt="" />
+        <img v-if="area.imageUrl && !area.imageUrl.includes('placehold.co')" :src="area.imageUrl" class="pref-block__pic" alt="" />
         <div>
           <h3>{{ area.name }}</h3>
           <p v-if="area.subtitle" class="page-subtitle">{{ area.subtitle }}</p>
@@ -120,7 +16,7 @@
       </div>
       <el-row :gutter="16" class="mini-grid">
         <el-col v-for="p in area.products || []" :key="p.id" :xs="12" :sm="8" :md="6">
-          <ProductCard :product="p" />
+          <ProductCard :name="p.name" :price="p.minPrice" :cover-url="p.coverUrl" @click="$router.push('/products/'+(p.productId||p.id))" />
         </el-col>
       </el-row>
     </div>
@@ -136,7 +32,7 @@
         class="brand-chip"
         @click="$router.push(`/brands/${b.id}`)"
       >
-        <img :src="b.logoUrl || 'https://placehold.co/48?text=B'" alt="" />
+        <img v-if="b.logoUrl && !b.logoUrl.includes('placehold.co')" :src="b.logoUrl" alt="" />
         <span>{{ b.name }}</span>
       </div>
     </div>
@@ -147,7 +43,7 @@
     <el-row v-if="subjects.length" :gutter="16" class="subject-row">
       <el-col v-for="s in subjects" :key="s.id" :xs="24" :sm="12">
         <div class="subject-card" data-a11y-skip @click="$router.push(`/subjects/${s.id}`)">
-          <img :src="s.coverUrl" :alt="s.title" />
+          <img v-if="s.coverUrl && !s.coverUrl.includes('placehold.co')" :src="s.coverUrl" :alt="s.title" />
           <div class="subject-card__text" data-a11y-skip>
             <el-tag size="small" round>{{ s.categoryLabel }}</el-tag>
             <h3>{{ s.title }}</h3>
@@ -205,7 +101,7 @@
     </el-row>
 
     <div v-if="forYouItems.length" class="section-head">
-      <h2 class="page-title">猜你喜欢</h2>
+      <h2 class="page-title">为你推荐</h2>
       <p class="page-subtitle">{{ forYouExplanation || '基于浏览与购买兴趣的关联推荐' }}</p>
     </div>
     <div v-if="forYouTags.length || forYouRelatedTags.length" class="why-bar home-why">
@@ -306,6 +202,7 @@
 </template>
 
 <script setup>
+import StoreFront from '../components/StoreFront.vue'
 import { onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
@@ -316,10 +213,6 @@ const router = useRouter()
 const loading = ref(false)
 const products = ref([])
 const banners = ref([])
-const nav = ref([])
-const hotKeywords = ref([])
-const keyword = ref('')
-const searchHistory = ref([])
 const fullReductionRules = ref([])
 const recommendBrands = ref([])
 const hotProducts = ref([])
@@ -339,15 +232,12 @@ onMounted(async () => {
   await Promise.all([
     loadHomeContent(),
     loadProducts(),
-    loadNav(),
-    loadHot(),
     loadPromos(),
     loadSeckill(),
     loadPreferenceAreas(),
     loadForYou()
   ])
   if (localStorage.getItem('token')) {
-    loadSearchHistory()
     loadFootprints()
     loadHesitation()
     loadBirthdayUpcoming()
@@ -415,12 +305,6 @@ async function loadHomeContent() {
   }
 }
 
-async function loadSearchHistory() {
-  try {
-    searchHistory.value = await http.get('/products/search/history')
-  } catch { /* ignore */ }
-}
-
 async function loadPromos() {
   try {
     fullReductionRules.value = await http.get('/promotions/full-reduction/rules')
@@ -450,24 +334,12 @@ async function loadBanners() {
   } catch { /* ignore */ }
 }
 
-async function loadNav() {
-  try {
-    nav.value = await http.get('/home/nav')
-  } catch { /* ignore */ }
-}
-
-async function loadHot() {
-  try {
-    hotKeywords.value = await http.get('/home/hot-keywords')
-  } catch { /* ignore */ }
-}
-
 async function loadProducts() {
   loading.value = true
   try {
-    const ep = keyword.value ? '/search/products' : '/products'
+    const ep = '/products'
     const page = await http.get(ep, {
-      params: { page: 1, size: 12, keyword: keyword.value || undefined, sort: keyword.value ? 0 : undefined }
+      params: { page: 1, size: 24 }
     })
     products.value = (page.records || []).map(mapSearchRow)
   } catch (e) {
@@ -475,26 +347,6 @@ async function loadProducts() {
   } finally {
     loading.value = false
   }
-}
-
-function search() {
-  const q = (keyword.value || '').trim()
-  if (!q) {
-    ElMessage.warning('请输入搜索关键词')
-    return
-  }
-  router.push({ path: '/search', query: { q } })
-}
-
-function searchKw(kw) {
-  const q = (kw || '').trim()
-  if (!q) return
-  router.push({ path: '/search', query: { q } })
-}
-
-function goNav(path) {
-  if (!path || path === '/') router.push('/')
-  else router.push(path)
 }
 
 function mapSearchRow(row) {
@@ -719,50 +571,17 @@ function mapSearchRow(row) {
   font-size: 12px;
 }
 
-.home-hero {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 20px;
-  flex-wrap: wrap;
-  margin-bottom: 24px;
-  padding: 28px 32px;
-  border-radius: var(--hc-radius);
-  background: var(--hc-gradient-brand);
-  color: #fff;
-  box-shadow: 0 12px 40px rgba(37, 99, 235, 0.25);
-}
 
-.home-hero__eyebrow {
-  margin: 0 0 8px;
-  font-size: 13px;
-  opacity: 0.9;
-  letter-spacing: 0.04em;
-}
 
-.home-hero__title {
-  margin: 0 0 8px;
-  font-size: 28px;
-  font-weight: 800;
-  letter-spacing: -0.03em;
-}
 
-.home-hero__desc {
-  margin: 0;
-  opacity: 0.92;
-  font-size: 14px;
-}
 
-.home-hero__actions {
-  display: flex;
-  gap: 12px;
-  flex-shrink: 0;
-}
 
-.home-hero__actions .el-button--default {
-  background: rgba(255, 255, 255, 0.95);
-  border: none;
-}
+
+
+
+
+
+
 
 .banner {
   border-radius: var(--hc-radius);

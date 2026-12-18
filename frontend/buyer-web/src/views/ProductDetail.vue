@@ -279,10 +279,14 @@ async function loadSkuStats() {
 }
 
 async function load() {
+  const productId = route.params.id
+  if (!productId) return
   loading.value = true
   try {
     detail.value = await http.get(`/products/${route.params.id}`)
+    if (route.params.id !== productId) return
     await loadSkuStats()
+    if (route.params.id !== productId) return
     const hot = skuStats.value.find((s) => s.hotPick)
     const hotExists = hot && detail.value.skus?.some((s) => s.id === hot.skuId)
     pickedSkuId.value = hotExists ? hot.skuId : (detail.value.skus?.[0]?.id ?? null)

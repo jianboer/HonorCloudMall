@@ -330,7 +330,7 @@ function handleAuthError(e) {
   return false
 }
 
-const tab = ref('tradein')
+const tab = ref(router.currentRoute.value.query.tab === 'ai' ? 'ai' : 'tradein')
 const tradeIn = reactive({ deviceModel: '', conditionGrade: 'A', hasDamage: false })
 const lastQuote = ref(null)
 const devices = ref([])

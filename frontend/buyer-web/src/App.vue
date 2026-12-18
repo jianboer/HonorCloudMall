@@ -1,7 +1,8 @@
 <template>
   <router-view v-if="isLogin" />
-  <el-container v-else class="layout">
-    <el-header class="header" role="banner">
+  <el-container v-else class="layout" :class="{market: route.path==='/'}">
+    <StoreHeader v-if="route.path==='/'" :cart="cartCount" :unread="unreadCount" :token="token" :menus="[...accountNav,...activityNav]" @access="onToggleA11y" @logout="logout" />
+    <el-header v-else class="header" role="banner">
       <div class="header-inner">
         <div class="brand" @click="$router.push('/')">
           <span class="brand-mark" aria-hidden="true">H</span>
@@ -71,7 +72,7 @@
       </div>
     </el-main>
     <el-footer class="footer" height="auto" role="contentinfo">
-      <span>HonorCloudMall · 微服务商城课设演示</span>
+      <span>{{ route.path==='/' ? '荣耀云商城 · HonorCloudMall' : 'HonorCloudMall · 微服务商城课设演示' }}</span>
     </el-footer>
   </el-container>
   <div class="fab-stack" role="complementary" aria-label="快捷服务">
@@ -92,6 +93,8 @@
 </template>
 
 <script setup>
+import StoreHeader from './components/StoreHeader.vue'
+import './styles/store.css'
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
@@ -104,7 +107,7 @@ const headerKeyword = ref('')
 const cartCount = ref(0)
 const unreadCount = ref(0)
 let badgeTimer = null
-const token = computed(() => localStorage.getItem('token'))
+const token = computed(() => route.path && localStorage.getItem('token'))
 const isLogin = computed(() => route.path === '/login')
 const primaryNav = [
   { path: '/', label: '首页' },
