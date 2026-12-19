@@ -5,6 +5,7 @@
     </button></template
   >
   <div v-else class="store-layout" :class="{ 'is-home': route.path === '/' }">
+    <a class="skip-main" href="#main-content">跳到主要内容</a>
     <div class="market">
       <StoreHeader
         :cart="cartCount"
@@ -17,10 +18,13 @@
     </div>
     <main
       id="main-content"
+      tabindex="-1"
       class="store-main"
       :class="{ market: route.path === '/' }"
     >
-      <router-view :key="route.path.startsWith('/products/') ? route.path : undefined" />
+      <router-view
+        :key="route.path.startsWith('/products/') ? route.path : undefined"
+      />
     </main>
     <StoreFooter @access="onToggleA11y" />
   </div>
@@ -115,3 +119,31 @@ onUnmounted(() => {
 })
 watch(() => route.path, refreshBadges)
 </script>
+<style>
+.skip-main {
+  position: fixed;
+  left: 12px;
+  top: -120px;
+  z-index: 5000;
+  background: white;
+  color: #923400;
+  padding: 12px;
+}
+.skip-main:focus {
+  top: 12px;
+}
+body :is(button, a, input, textarea, select, [tabindex]):focus-visible {
+  outline: 3px solid #ad4600;
+  outline-offset: 3px;
+}
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+</style>

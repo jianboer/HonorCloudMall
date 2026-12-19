@@ -1,40 +1,40 @@
 import { createRouter, createWebHistory } from 'vue-router'
 import Home from './views/Home.vue'
-import Login from './views/Login.vue'
-import ProductDetail from './views/ProductDetail.vue'
-import Cart from './views/Cart.vue'
-import Orders from './views/Orders.vue'
-import Profile from './views/Profile.vue'
-import Addresses from './views/Addresses.vue'
-import Seckill from './views/Seckill.vue'
-import Categories from './views/Categories.vue'
-import Shops from './views/Shops.vue'
-import Notifications from './views/Notifications.vue'
-import Coupons from './views/Coupons.vue'
-import Wallet from './views/Wallet.vue'
-import Favorites from './views/Favorites.vue'
-import Footprints from './views/Footprints.vue'
-import AfterSales from './views/AfterSales.vue'
-import OrderDetail from './views/OrderDetail.vue'
-import Logistics from './views/Logistics.vue'
-import Invoices from './views/Invoices.vue'
-import Member from './views/Member.vue'
-import PointsMall from './views/PointsMall.vue'
-import BrandDetail from './views/BrandDetail.vue'
-import SubjectDetail from './views/SubjectDetail.vue'
-import BrandFollows from './views/BrandFollows.vue'
-import ShopFollows from './views/ShopFollows.vue'
-import SearchResults from './views/SearchResults.vue'
-import ShopHome from './views/ShopHome.vue'
-import Compare from './views/Compare.vue'
-import CustomerService from './views/CustomerService.vue'
-import GroupBuy from './views/GroupBuy.vue'
-import ProductAlerts from './views/ProductAlerts.vue'
-import InnovationHub from './views/InnovationHub.vue'
-import OrderConsults from './views/OrderConsults.vue'
-import OrderConsultChat from './views/OrderConsultChat.vue'
-import FlashSale from './views/FlashSale.vue'
-import BirthdayCalendar from './views/BirthdayCalendar.vue'
+const Login = () => import('./views/Login.vue')
+const ProductDetail = () => import('./views/ProductDetail.vue')
+const Cart = () => import('./views/Cart.vue')
+const Orders = () => import('./views/Orders.vue')
+const Profile = () => import('./views/Profile.vue')
+const Addresses = () => import('./views/Addresses.vue')
+const Seckill = () => import('./views/Seckill.vue')
+const Categories = () => import('./views/Categories.vue')
+const Shops = () => import('./views/Shops.vue')
+const Notifications = () => import('./views/Notifications.vue')
+const Coupons = () => import('./views/Coupons.vue')
+const Wallet = () => import('./views/Wallet.vue')
+const Favorites = () => import('./views/Favorites.vue')
+const Footprints = () => import('./views/Footprints.vue')
+const AfterSales = () => import('./views/AfterSales.vue')
+const OrderDetail = () => import('./views/OrderDetail.vue')
+const Logistics = () => import('./views/Logistics.vue')
+const Invoices = () => import('./views/Invoices.vue')
+const Member = () => import('./views/Member.vue')
+const PointsMall = () => import('./views/PointsMall.vue')
+const BrandDetail = () => import('./views/BrandDetail.vue')
+const SubjectDetail = () => import('./views/SubjectDetail.vue')
+const BrandFollows = () => import('./views/BrandFollows.vue')
+const ShopFollows = () => import('./views/ShopFollows.vue')
+const SearchResults = () => import('./views/SearchResults.vue')
+const ShopHome = () => import('./views/ShopHome.vue')
+const Compare = () => import('./views/Compare.vue')
+const CustomerService = () => import('./views/CustomerService.vue')
+const GroupBuy = () => import('./views/GroupBuy.vue')
+const ProductAlerts = () => import('./views/ProductAlerts.vue')
+const InnovationHub = () => import('./views/InnovationHub.vue')
+const OrderConsults = () => import('./views/OrderConsults.vue')
+const OrderConsultChat = () => import('./views/OrderConsultChat.vue')
+const FlashSale = () => import('./views/FlashSale.vue')
+const BirthdayCalendar = () => import('./views/BirthdayCalendar.vue')
 
 const router = createRouter({
   history: createWebHistory(),
@@ -43,7 +43,7 @@ const router = createRouter({
       path: '/account',
       component: () => import('./components/AccountLayout.vue'),
       redirect: '/profile',
-      beforeEnter: () => localStorage.getItem('token') ? true : '/login',
+      beforeEnter: () => (localStorage.getItem('token') ? true : '/login'),
       children: [
         { path: '/profile', component: Profile },
         { path: '/addresses', component: Addresses },
@@ -53,8 +53,8 @@ const router = createRouter({
         { path: '/footprints', component: Footprints },
         { path: '/invoices', component: Invoices },
         { path: '/brand-follows', component: BrandFollows },
-        { path: '/shop-follows', component: ShopFollows }
-      ]
+        { path: '/shop-follows', component: ShopFollows },
+      ],
     },
     { path: '/', component: Home },
     { path: '/categories', component: Categories },
@@ -84,7 +84,11 @@ const router = createRouter({
     { path: '/points-mall', component: PointsMall },
     { path: '/brands/:id', component: BrandDetail },
     { path: '/subjects/:id', component: SubjectDetail },
-  ]
+    {
+      path: '/:pathMatch(.*)*',
+      component: () => import('./views/NotFound.vue'),
+    },
+  ],
 })
 
 export default router
