@@ -158,7 +158,10 @@
         <h2>快捷入口</h2>
         <p v-if="!links.length">当前账号暂无快捷入口</p>
         <div class="links">
-          <router-link v-for="[url, icon, label] in links" :key="url" :to="url"
+          <router-link
+            v-for="[url, icon, label] in links"
+            :key="url"
+            :to="url === '/products' ? '/products?action=publish' : url"
             ><component :is="icon" />{{ label }}</router-link
           >
         </div>
