@@ -53,7 +53,7 @@ async function recharge() {
   border-radius: var(--hc-radius);
   background: var(--hc-gradient-brand);
   color: #fff;
-  box-shadow: 0 12px 36px rgba(37, 99, 235, 0.25);
+  box-shadow: 0 12px 36px rgba(194, 76, 0, 0.12);
 }
 
 .wallet-label {

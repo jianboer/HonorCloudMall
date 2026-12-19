@@ -152,7 +152,7 @@ function logout() {
   color: #fff;
   text-align: center;
   margin-bottom: 20px;
-  box-shadow: 0 12px 36px rgba(37, 99, 235, 0.28);
+  box-shadow: 0 12px 36px rgba(194, 76, 0, 0.12);
 }
 
 .profile-avatar {
@@ -215,7 +215,7 @@ function logout() {
 }
 
 .link-tile:hover {
-  background: #dbeafe;
+  background: var(--hc-primary-soft);
   transform: translateY(-2px);
 }
 

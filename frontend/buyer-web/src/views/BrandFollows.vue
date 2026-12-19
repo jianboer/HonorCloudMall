@@ -4,7 +4,7 @@
     <el-row :gutter="16">
       <el-col v-for="b in brands" :key="b.id" :xs="12" :sm="8" :md="6">
         <el-card shadow="hover" class="brand-tile" @click="$router.push(`/brands/${b.id}`)">
-          <img :src="b.logoUrl || 'https://placehold.co/64?text=B'" alt="" />
+          <img :src="b.logoUrl && !b.logoUrl.includes('placehold.co') ? b.logoUrl : '/store/cloud.svg'" @error.once="$event.target.src='/store/cloud.svg'" alt="" />
           <p>{{ b.name }}</p>
         </el-card>
       </el-col>

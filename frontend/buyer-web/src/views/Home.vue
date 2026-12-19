@@ -621,7 +621,7 @@ function mapSearchRow(row) {
 
 .nav-item:hover {
   transform: translateY(-2px);
-  box-shadow: 0 12px 32px rgba(37, 99, 235, 0.12);
+  box-shadow: 0 12px 32px rgba(194, 76, 0, 0.12);
 }
 
 .nav-ico {
@@ -629,7 +629,7 @@ function mapSearchRow(row) {
   width: 40px;
   height: 40px;
   border-radius: 12px;
-  background: linear-gradient(135deg, #eff6ff, #ede9fe);
+  background: var(--hc-primary-soft);
   color: var(--hc-primary);
   font-weight: 700;
   align-items: center;

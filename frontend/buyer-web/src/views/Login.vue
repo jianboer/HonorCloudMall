@@ -1,9 +1,9 @@
 <template>
   <div class="login-page">
     <div class="login-hero">
-      <p class="login-badge">HonorCloudMall</p>
-      <h1>欢迎来到云商城</h1>
-      <p class="login-desc">微服务架构下的 B2B2C 购物体验 · 演示账号 buyer1 / 123456</p>
+      <router-link class="login-badge" to="/"><img src="/store/cloud.svg" alt="" width="30"/> 荣耀云商城</router-link>
+      <h1>欢迎回来</h1>
+      <p class="login-desc">登录后管理订单、收藏好物，查看专属推荐。</p>
     </div>
     <el-card class="login-card" shadow="never">
       <h2>买家登录</h2>
@@ -80,10 +80,7 @@ async function register() {
   min-height: 100vh;
   padding: 48px 24px;
   box-sizing: border-box;
-  background:
-    radial-gradient(ellipse 80% 50% at 20% 20%, rgba(37, 99, 235, 0.15), transparent),
-    radial-gradient(ellipse 60% 40% at 90% 80%, rgba(124, 58, 237, 0.12), transparent),
-    var(--hc-bg);
+  background:var(--hc-bg);
   display: grid;
   grid-template-columns: 1fr 1fr;
   gap: 40px;
@@ -107,11 +104,14 @@ async function register() {
 }
 
 .login-badge {
-  display: inline-block;
+  display: inline-flex;
+  align-items:center;
+  gap:8px;
+  text-decoration:none;
   margin: 0;
   padding: 6px 12px;
   border-radius: 999px;
-  background: linear-gradient(135deg, #eff6ff, #ede9fe);
+  background: var(--hc-primary-soft);
   color: var(--hc-primary);
   font-size: 13px;
   font-weight: 600;

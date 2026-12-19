@@ -5,7 +5,7 @@
       <el-col v-for="s in shops" :key="s.id" :xs="24" :sm="12" :md="8">
         <el-card shadow="hover" class="shop-card">
           <div class="shop-body" @click="enter(s.id)">
-            <img :src="s.logoUrl || 'https://placehold.co/80'" class="logo" alt="" />
+            <img :src="s.logoUrl && !s.logoUrl.includes('placehold.co') ? s.logoUrl : '/store/cloud.svg'" @error.once="$event.target.src='/store/cloud.svg'" class="logo" alt="" />
             <div>
               <h3>{{ s.name }}</h3>
               <p class="intro">{{ s.intro || '暂无简介' }}</p>

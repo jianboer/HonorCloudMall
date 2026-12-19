@@ -11,7 +11,7 @@
         <el-col v-for="p in hesitation" :key="'hz' + p.id" :xs="24" :sm="12" :md="8">
           <el-card shadow="never" class="hz-card">
             <div class="hz-row" @click="router.push(`/products/${p.id}`)">
-              <img :src="p.coverUrl || 'https://placehold.co/72x72?text=P'" alt="" />
+              <StorePhoto class="" :url="p.coverUrl" :name="p.name" />
               <div>
                 <strong>{{ p.name }}</strong>
                 <p>{{ p.decisionHint }}</p>
@@ -49,6 +49,7 @@
 </template>
 
 <script setup>
+import StorePhoto from '../components/StorePhoto.vue'
 import { onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import http from '../api'
@@ -89,7 +90,7 @@ onMounted(async () => {
   gap: 12px;
   cursor: pointer;
 }
-.hz-row img {
+.hz-row .store-photo {
   width: 72px;
   height: 72px;
   object-fit: cover;

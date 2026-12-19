@@ -1,175 +1,314 @@
 <template>
-  <el-card v-loading="loading" class="detail" shadow="never">
-    <el-breadcrumb v-if="detail" separator="/" class="crumb">
-      <el-breadcrumb-item :to="{ path: '/' }">首页</el-breadcrumb-item>
-      <el-breadcrumb-item v-if="detail.categoryId" :to="{ path: '/categories', query: { categoryId: detail.categoryId } }">
-        分类
-      </el-breadcrumb-item>
-      <el-breadcrumb-item>{{ detail.name }}</el-breadcrumb-item>
-    </el-breadcrumb>
-    <div v-if="detail" class="detail-grid">
-      <div class="detail-media">
-        <img :src="detail.coverUrl" class="cover" alt="" />
-      </div>
-      <div class="detail-info">
-        <h1 class="title">{{ detail.name }}</h1>
-        <p class="sub">{{ detail.subtitle }}</p>
-        <p class="meta">售价 ¥{{ detail.minPrice }} · 销量 {{ detail.salesCount ?? 0 }}</p>
-        <p v-if="detail.shopId" class="meta shop-link">
-          店铺：
-          <el-link type="primary" @click="router.push(`/shops/${detail.shopId}`)">进店逛逛</el-link>
-        </p>
-        <div v-if="shopHealth" class="shop-health">
-          <div class="shop-health__head">
-            <strong>店铺健康分</strong>
-            <el-tag size="small" :type="shopHealth.overall >= 85 ? 'success' : 'warning'" effect="light" round>
-              综合 {{ shopHealth.overall }}
-            </el-tag>
+  <div class="product-page">
+    <el-skeleton v-if="loading" :rows="10" animated />
+    <el-empty v-else-if="!detail" description="商品暂时无法加载"
+      ><el-button @click="load">重试</el-button
+      ><el-button @click="router.push('/categories')"
+        >浏览其他商品</el-button
+      ></el-empty
+    >
+    <template v-else>
+      <el-breadcrumb separator="/" class="crumb">
+        <el-breadcrumb-item to="/">首页</el-breadcrumb-item>
+        <el-breadcrumb-item
+          :to="{
+            path: '/categories',
+            query: { categoryId: detail.categoryId },
+          }"
+          >商品分类</el-breadcrumb-item
+        >
+        <el-breadcrumb-item>{{ detail.name }}</el-breadcrumb-item>
+      </el-breadcrumb>
+      <section class="purchase panel">
+        <ProductGallery :product="detail">
+          <div class="tools">
+            <button
+              :aria-pressed="favorite"
+              :disabled="busy.favorite"
+              @click="toggleFavorite"
+            >
+              <Heart :size="17" :fill="favorite ? 'currentColor' : 'none'" />{{
+                favorite ? '已收藏' : '收藏商品'
+              }}
+            </button>
+            <button :aria-pressed="inCompare" @click="addCompare">
+              <Scale :size="17" />{{ inCompare ? '移出对比' : '加入对比' }}
+            </button>
+            <router-link v-if="inCompare" to="/compare">查看对比 →</router-link>
           </div>
-          <p class="shop-health__summary">{{ shopHealth.summary }}</p>
-          <div class="radar">
-            <div class="radar-item">
-              <span>口碑</span>
-              <el-progress :percentage="shopHealth.ratingScore" :stroke-width="10" :show-text="false" />
-              <em>{{ shopHealth.ratingScore }}</em>
+        </ProductGallery>
+        <div class="offer">
+          <h1>{{ detail.name }}</h1>
+          <p class="subtitle">{{ detail.subtitle }}</p>
+          <div class="pricing">
+            <div class="line">
+              <span>售价</span
+              ><strong
+                ><small>¥</small
+                >{{ money(picked?.price ?? detail.minPrice) }}</strong
+              ><span class="sold">已售 {{ detail.salesCount ?? 0 }} 件</span>
             </div>
-            <div class="radar-item">
-              <span>回复</span>
-              <el-progress :percentage="shopHealth.replyScore" :stroke-width="10" status="warning" :show-text="false" />
-              <em>{{ shopHealth.replyScore }}</em>
-            </div>
-            <div class="radar-item">
-              <span>服务</span>
-              <el-progress :percentage="shopHealth.serviceScore" :stroke-width="10" status="success" :show-text="false" />
-              <em>{{ shopHealth.serviceScore }}</em>
-            </div>
+            <router-link v-for="a in deals" :key="a.id" to="/group-buy"
+              ><Users :size="15" />{{ a.requiredMembers }} 人拼团 ¥{{
+                money(a.groupPrice)
+              }}
+              · {{ detail.skus.find((s) => s.id === a.skuId)?.skuName }}　去拼团
+              →</router-link
+            >
+          </div>
+          <div class="spec-head">
+            <h2>选择规格</h2>
+            <span v-if="skuStats.length">别人怎么选 · 近 30 天购买占比</span>
+          </div>
+          <div class="options">
+            <button
+              v-for="s in detail.skus"
+              :key="s.id"
+              class="option"
+              :aria-pressed="s.id === pickedSkuId"
+              :disabled="stocks[s.id] === 0"
+              @click="pickedSkuId = s.id"
+            >
+              <span
+                >{{ s.skuName }} <b>¥{{ money(s.price) }}</b></span
+              >
+              <small v-if="stocks[s.id] === 0">暂时缺货</small>
+              <small v-else-if="statOf(s.id)"
+                ><em v-if="statOf(s.id).hotPick">热选</em
+                >{{ statOf(s.id).orderSharePercent }}% 的买家选择</small
+              >
+              <Check v-if="s.id === pickedSkuId" :size="14" />
+            </button>
+          </div>
+          <div class="quantity">
+            <span>数量</span
+            ><el-input-number
+              v-model="qty"
+              :min="1"
+              :max="qtyMax"
+              :precision="0"
+              :disabled="!available"
+              aria-label="购买数量"
+              @change="onQtyChange"
+            />
+            <span aria-live="polite">{{
+              !picked
+                ? '暂无可选规格'
+                : pickedStock == null
+                  ? '库存以提交时为准'
+                  : pickedStock > 0
+                    ? '库存 ' + pickedStock + ' 件'
+                    : '暂时缺货'
+            }}</span>
+          </div>
+          <div class="actions">
+            <el-button
+              class="cart"
+              :loading="busy.cart"
+              :disabled="!available"
+              @click="addCartPicked"
+              ><ShoppingCart :size="19" />加入购物车</el-button
+            >
+            <el-button
+              type="primary"
+              :loading="busy.address"
+              :disabled="!available"
+              @click="openBuy"
+              >立即购买</el-button
+            >
+            <router-link v-if="!deals.length" to="/group-buy"
+              ><Users :size="16" />拼团专区</router-link
+            >
+          </div>
+          <div class="tools alerts">
+            <button
+              :aria-pressed="alertOn.ARRIVAL"
+              :disabled="busy.ARRIVAL"
+              @click="toggleAlert('ARRIVAL')"
+            >
+              <Bell :size="16" />{{
+                alertOn.ARRIVAL ? '已设到货提醒' : '到货提醒'
+              }}
+            </button>
+            <button
+              :aria-pressed="alertOn.PRICE_DROP"
+              :disabled="busy.PRICE_DROP"
+              @click="openPriceAlert"
+            >
+              <TrendingDown :size="16" />{{
+                alertOn.PRICE_DROP ? '已设降价提醒' : '降价提醒'
+              }}
+            </button>
+            <router-link to="/product-alerts">我的提醒 →</router-link>
           </div>
         </div>
-        <el-button round @click="toggleFavorite">♥ 收藏商品</el-button>
-        <el-button round :type="inCompare ? 'warning' : 'default'" @click="addCompare">⇄ {{ inCompare ? '已在对比' : '加入对比' }}</el-button>
-        <el-button round plain type="info" @click="router.push('/group-buy')">拼团特惠</el-button>
-        <div class="alert-row">
+      </section>
+      <div class="below">
+        <aside v-if="detail.shopId" class="panel merchant">
+          <h2>
+            <Store :size="20" />{{
+              shopHealth?.shopName || shopName || '商品店铺'
+            }}
+          </h2>
+          <template v-if="shopHealth">
+            <div class="health">
+              店铺健康分<b>{{ shopHealth.overall }}</b>
+            </div>
+            <div class="metric" v-for="(label, key) in metrics" :key="key">
+              {{ label
+              }}<el-progress
+                :percentage="shopHealth[key]"
+                :stroke-width="6"
+                :show-text="false"
+              /><span>{{ shopHealth[key] }}</span>
+            </div>
+            <p>{{ shopHealth.summary }}</p>
+          </template>
           <el-button
             round
-            size="small"
-            :type="alertOn.ARRIVAL ? 'success' : 'default'"
-            @click="toggleAlert('ARRIVAL')"
+            plain
+            type="primary"
+            @click="router.push('/shops/' + detail.shopId)"
+            >进店逛逛 →</el-button
           >
-            {{ alertOn.ARRIVAL ? '已设到货提醒' : '到货提醒' }}
-          </el-button>
-          <el-button
-            round
-            size="small"
-            :type="alertOn.PRICE_DROP ? 'success' : 'default'"
-            @click="openPriceAlert"
-          >
-            {{ alertOn.PRICE_DROP ? '已设降价提醒' : '降价提醒' }}
-          </el-button>
-          <el-link type="primary" class="alert-link" @click="router.push('/product-alerts')">我的提醒</el-link>
-        </div>
-        <el-divider />
-        <h3 class="section">选择规格</h3>
-        <p v-if="skuStats.length" class="sku-stats-hint">别人怎么选 · 近 30 天购买占比</p>
-        <div v-if="detail.skus?.length" class="sku-pick">
-          <el-radio-group v-model="pickedSkuId" size="large">
-            <el-radio-button v-for="s in detail.skus" :key="s.id" :value="s.id">
-              {{ s.skuName }} ¥{{ s.price }}
-              <span v-if="statOf(s.id)" class="sku-share" :class="{ hot: statOf(s.id).hotPick }">
-                {{ statOf(s.id).orderSharePercent }}%
-                <em v-if="statOf(s.id).hotPick">热选</em>
-              </span>
-              <span v-if="stocks[s.id] != null" class="stock">库存 {{ stocks[s.id] }}</span>
-            </el-radio-button>
-          </el-radio-group>
-          <div v-if="hotStat" class="hot-tip">{{ hotStat.hint }} · 已默认勾选热选规格</div>
-        </div>
-        <div class="buy-row">
-          <el-input-number
-            v-model="qty"
-            :min="1"
-            :max="qtyMax"
-            size="large"
-            @change="onQtyChange"
-          />
-          <span v-if="pickedStock != null" class="stock-hint">库存 {{ pickedStock }}</span>
-          <el-button type="primary" size="large" @click="addCartPicked">加入购物车</el-button>
-          <el-button type="warning" size="large" plain @click="openBuy">立即购买</el-button>
+        </aside>
+        <div class="content">
+          <section class="panel facts">
+            <h2>商品详情</h2>
+            <dl>
+              <div>
+                <dt>商品名称</dt>
+                <dd>{{ detail.name }}</dd>
+              </div>
+              <div>
+                <dt>商品编号</dt>
+                <dd>{{ detail.id }}</dd>
+              </div>
+              <div>
+                <dt>商品卖点</dt>
+                <dd>{{ detail.subtitle || '—' }}</dd>
+              </div>
+              <div>
+                <dt>已选规格</dt>
+                <dd>{{ picked?.skuName || '—' }}</dd>
+              </div>
+              <div v-for="(value, key) in attributes" :key="key">
+                <dt>{{ labels[key] || key }}</dt>
+                <dd>{{ value }}</dd>
+              </div>
+            </dl>
+          </section>
+          <ProductReviews :product-id="detail.id" />
         </div>
       </div>
-    </div>
-
-    <el-divider />
-    <h3 class="section">商品评价 <small class="hint">（须已购买）</small></h3>
-    <el-form v-if="detail" :model="review" class="review-form" @submit.prevent>
-      <el-rate v-model="review.rating" />
-      <el-input v-model="review.content" placeholder="写下评价" style="width:220px" />
-      <el-upload
-        v-model:file-list="reviewFiles"
-        list-type="picture-card"
-        :http-request="uploadReviewImage"
-        accept="image/*"
-        :limit="6"
-      >
-        <span class="upload-plus">+</span>
-      </el-upload>
-      <el-button type="primary" @click="submitReview">提交</el-button>
-    </el-form>
-    <el-timeline class="timeline">
-      <el-timeline-item v-for="r in reviews" :key="r.id">
-        <div><b>{{ r.username }}</b> · {{ r.rating }} 星 · {{ r.createdAt }}</div>
-        <div>{{ r.content }}</div>
-        <div v-if="r.imageUrls" class="pics">
-          <img v-for="(url, i) in splitUrls(r.imageUrls)" :key="i" :src="url.trim()" alt="" />
-        </div>
-        <div v-if="r.merchantReply" class="reply">商家回复：{{ r.merchantReply }}</div>
-      </el-timeline-item>
-    </el-timeline>
-
-    <el-dialog v-model="buyVisible" title="确认购买" width="440px" align-center>
-      <el-select v-model="addressId" placeholder="收货地址" style="width:100%;margin-bottom:12px">
-        <el-option v-for="a in addresses" :key="a.id" :label="`${a.receiverName} ${a.detail}`" :value="a.id" />
-      </el-select>
-      <div class="buy-dialog-qty">
-        <span>购买数量</span>
-        <el-input-number v-model="qty" :min="1" :max="qtyMax" @change="onQtyChange" />
-        <span v-if="pickedStock != null" class="stock-hint">库存 {{ pickedStock }}</span>
-      </div>
-      <p v-if="!addresses.length" class="hint">暂无地址，请先 <router-link to="/addresses">添加地址</router-link></p>
-      <template #footer>
-        <el-button @click="buyVisible = false">取消</el-button>
-        <el-button type="primary" :disabled="!addressId" @click="buyNow">提交订单</el-button>
-      </template>
-    </el-dialog>
-
-    <el-dialog v-model="priceAlertVisible" title="降价提醒" width="360px">
-      <p class="hint">当前售价 ¥{{ detail?.minPrice }}，降到目标价以下时通知您。</p>
-      <el-input-number v-model="priceTarget" :min="0.01" :max="999999" :precision="2" style="width:100%" />
-      <template #footer>
-        <el-button @click="priceAlertVisible = false">取消</el-button>
-        <el-button type="primary" @click="confirmPriceAlert">确定</el-button>
-      </template>
-    </el-dialog>
-
-    <el-divider v-if="alsoLike.length" />
-    <section v-if="alsoLike.length" class="also-like">
-      <h3 class="section">猜你喜欢</h3>
-      <el-row :gutter="12">
-        <el-col v-for="p in alsoLike" :key="p.id" :xs="12" :sm="8" :md="6">
+      <section v-if="alsoLike.length" class="recommend">
+        <h2>猜你喜欢</h2>
+        <div class="related">
           <ProductCard
-            :cover-url="p.coverUrl"
+            v-for="p in alsoLike"
+            :key="p.id"
             :name="p.name"
+            :cover-url="p.coverUrl"
             :subtitle="p.subtitle"
             :price="p.minPrice"
             :sales="p.salesCount"
-            @click="router.push(`/products/${p.id}`)"
+            @click="router.push('/products/' + p.id)"
           />
-        </el-col>
-      </el-row>
-    </section>
-  </el-card>
-</template>
+        </div>
+      </section>
+      <el-dialog
+        v-model="buyVisible"
+        title="确认购买"
+        width="440px"
+        align-center
+      >
+        <div class="order-summary">
+          <StorePhoto :name="detail.name" :url="detail.coverUrl" />
+          <div>
+            {{ detail.name }}
+            <p>{{ picked?.skuName }}</p>
+          </div>
+          <strong>小计 ¥{{ money((picked?.price ?? 0) * qty) }}</strong>
+        </div>
+        <el-select
+          v-model="addressId"
+          placeholder="收货地址"
+          style="width: 100%; margin-bottom: 12px"
+        >
+          <el-option
+            v-for="a in addresses"
+            :key="a.id"
+            :label="`${a.receiverName} ${a.detail}`"
+            :value="a.id"
+          />
+        </el-select>
+        <div class="buy-dialog-qty">
+          <span>购买数量</span>
+          <el-input-number
+            v-model="qty"
+            :min="1"
+            :precision="0"
+            :max="qtyMax"
+            @change="onQtyChange"
+          />
+          <span v-if="pickedStock != null" class="stock-hint"
+            >库存 {{ pickedStock }}</span
+          >
+        </div>
+        <p v-if="!addresses.length" class="hint">
+          暂无地址，请先 <router-link to="/addresses">添加地址</router-link>
+        </p>
+        <template #footer>
+          <el-button @click="buyVisible = false">取消</el-button>
+          <el-button
+            type="primary"
+            :loading="busy.buy"
+            :disabled="!addressId || !available"
+            @click="buyNow"
+            >提交订单</el-button
+          >
+        </template>
+      </el-dialog>
 
+      <el-dialog v-model="priceAlertVisible" title="降价提醒" width="360px">
+        <p class="hint">
+          商品最低价 ¥{{ detail?.minPrice }}，降到目标价以下时通知您。
+        </p>
+        <el-input-number
+          v-model="priceTarget"
+          :min="0.01"
+          :max="999999"
+          :precision="2"
+          style="width: 100%"
+        />
+        <template #footer>
+          <el-button @click="priceAlertVisible = false">取消</el-button>
+          <el-button
+            type="primary"
+            :loading="busy.PRICE_DROP"
+            :disabled="!priceTarget"
+            @click="confirmPriceAlert"
+            >确定</el-button
+          >
+        </template>
+      </el-dialog>
+    </template>
+  </div>
+</template>
 <script setup>
+import {
+  Heart,
+  Scale,
+  Users,
+  ShoppingCart,
+  Check,
+  Bell,
+  TrendingDown,
+  Store,
+} from '@lucide/vue'
+import ProductGallery from '../components/ProductGallery.vue'
+import ProductReviews from '../components/ProductReviews.vue'
+import StorePhoto from '../components/StorePhoto.vue'
 import { computed, onMounted, reactive, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
@@ -179,13 +318,9 @@ import { isInCompare, toggleCompare } from '../utils/compare'
 
 const route = useRoute()
 const router = useRouter()
-const loading = ref(false)
+const loading = ref(true)
 const detail = ref(null)
-const reviews = ref([])
 const stocks = ref({})
-const review = reactive({ rating: 5, content: '', imageUrls: '' })
-const reviewFiles = ref([])
-const reviewUploadedUrls = ref([])
 const alertOn = reactive({ ARRIVAL: false, PRICE_DROP: false })
 const priceAlertVisible = ref(false)
 const priceTarget = ref(0)
@@ -199,8 +334,50 @@ const shopHealth = ref(null)
 const compareTick = ref(0)
 const skuStats = ref([])
 
-const hotStat = computed(() => skuStats.value.find((s) => s.hotPick) || null)
-
+const productId = route.params.id
+const favorite = ref(false)
+const shopName = ref('')
+const deals = ref([])
+const busy = reactive({})
+const metrics = {
+  ratingScore: '口碑',
+  replyScore: '回复',
+  serviceScore: '服务',
+}
+const labels = {
+  color: '颜色',
+  storage: '存储容量',
+  size: '尺寸',
+  capacity: '容量',
+  material: '材质',
+  version: '版本',
+  model: '型号',
+}
+const picked = computed(() =>
+  detail.value?.skus?.find((s) => s.id === pickedSkuId.value),
+)
+const attributes = computed(() => {
+  try {
+    return JSON.parse(picked.value?.attrsJson || '{}') || {}
+  } catch {
+    return {}
+  }
+})
+const money = (value) => Number(value).toFixed(2)
+const available = computed(
+  () => !!picked.value && (pickedStock.value === null || pickedStock.value > 0),
+)
+async function run(key, action) {
+  if (busy[key]) return
+  busy[key] = true
+  try {
+    await action()
+  } catch (e) {
+    ElMessage.error(e.message || '操作失败，请重试')
+  } finally {
+    busy[key] = false
+  }
+}
 function statOf(skuId) {
   return skuStats.value.find((s) => s.skuId === skuId) || null
 }
@@ -221,193 +398,198 @@ const qtyMax = computed(() => {
   return Math.max(1, Math.min(99, pickedStock.value))
 })
 
-watch(pickedSkuId, () => {
-  if (pickedStock.value != null && qty.value > pickedStock.value) {
-    qty.value = Math.max(1, pickedStock.value)
-  }
-})
-
+watch(qtyMax, () => onQtyChange(qty.value))
 function onQtyChange(val) {
-  const n = Number(val)
-  if (pickedStock.value == null) return
-  if (Number.isFinite(n) && n > pickedStock.value) {
-    qty.value = Math.max(1, pickedStock.value)
-    ElMessage.warning(`购买数量不能超过库存（当前库存 ${pickedStock.value}）`)
-  }
+  qty.value = Math.min(qtyMax.value, Math.max(1, Math.round(Number(val) || 1)))
 }
-
 function assertStockOk() {
-  if (pickedStock.value == null) return true
-  if (pickedStock.value <= 0) {
-    ElMessage.warning('该规格暂无库存')
+  if (!available.value) {
+    ElMessage.warning('请先选择有库存的规格')
     return false
   }
-  if (qty.value > pickedStock.value) {
-    ElMessage.warning(`购买数量不能超过库存（当前库存 ${pickedStock.value}）`)
-    qty.value = pickedStock.value
+  if (
+    !Number.isInteger(qty.value) ||
+    qty.value < 1 ||
+    qty.value > qtyMax.value
+  ) {
+    onQtyChange(qty.value)
+    ElMessage.warning('请确认购买数量')
     return false
   }
   return true
 }
-
-onMounted(load)
-
-function splitUrls(s) {
-  return s.split(',').filter(Boolean)
-}
-
+onMounted(() => {
+  window.scrollTo(0, 0)
+  load()
+})
 async function loadStocks(skus) {
   const map = {}
-  await Promise.all((skus || []).map(async (s) => {
-    try {
-      const st = await http.get(`/inventory/${s.id}`)
-      map[s.id] = st?.available ?? 0
-    } catch {
-      map[s.id] = null
-    }
-  }))
+  await Promise.all(
+    (skus || []).map(async (s) => {
+      try {
+        const st = await http.get(`/inventory/${s.id}`)
+        map[s.id] =
+          st?.available == null ? null : Math.max(0, Number(st.available))
+      } catch {
+        map[s.id] = null
+      }
+    }),
+  )
   stocks.value = map
 }
 
 async function loadSkuStats() {
   skuStats.value = []
   try {
-    skuStats.value = await http.get(`/products/${route.params.id}/sku-choice-stats`) || []
+    skuStats.value =
+      (await http.get(`/products/${productId}/sku-choice-stats`)) || []
   } catch {
     skuStats.value = []
   }
 }
 
 async function load() {
-  const productId = route.params.id
-  if (!productId) return
   loading.value = true
   try {
-    detail.value = await http.get(`/products/${route.params.id}`)
-    if (route.params.id !== productId) return
-    await loadSkuStats()
-    if (route.params.id !== productId) return
-    const hot = skuStats.value.find((s) => s.hotPick)
-    const hotExists = hot && detail.value.skus?.some((s) => s.id === hot.skuId)
-    pickedSkuId.value = hotExists ? hot.skuId : (detail.value.skus?.[0]?.id ?? null)
-    reviews.value = await http.get(`/products/${route.params.id}/reviews`)
-    await loadStocks(detail.value.skus)
-    await Promise.all([loadAlsoLike(), loadShopHealth()])
+    const data = await http.get('/products/' + productId)
+    if (!data) return
+    detail.value = data
+    const skus = data.skus || []
+    loadShopHealth()
+    loadAlsoLike()
+    http
+      .get('/promotions/group-buy/ongoing')
+      .then((list) => {
+        deals.value = list.filter(
+          (a) => a.productId === data.id && skus.some((s) => s.id === a.skuId),
+        )
+      })
+      .catch(() => {})
     if (localStorage.getItem('token')) {
-      await refreshAlerts()
+      refreshAlerts()
+      http
+        .get('/users/favorites')
+        .then(
+          (list) =>
+            (favorite.value = list.some((f) => f.productId === data.id)),
+        )
+        .catch(() => {})
       http.post('/users/growth/tasks/BROWSE/complete').catch(() => {})
     }
+    await Promise.all([loadSkuStats(), loadStocks(skus)])
+    const choices = skus.filter((s) => stocks.value[s.id] !== 0)
+    const best = choices.find(
+      (s) => statOf(s.id)?.hotPick && stocks.value[s.id] > 0,
+    )
+    pickedSkuId.value =
+      (best || choices.find((s) => stocks.value[s.id] > 0) || choices[0])?.id ??
+      null
   } catch (e) {
-    ElMessage.error(e.message)
+    ElMessage.error(e.message || '加载失败')
   } finally {
     loading.value = false
   }
 }
-
-async function openBuy() {
-  if (!localStorage.getItem('token')) { router.push('/login'); return }
-  if (!pickedSkuId.value) { ElMessage.warning('请选择规格'); return }
+function openBuy() {
+  if (!localStorage.getItem('token')) return router.push('/login')
   if (!assertStockOk()) return
-  addresses.value = await http.get('/users/addresses')
-  const def = addresses.value.find((a) => a.isDefault === 1)
-  addressId.value = def?.id ?? addresses.value[0]?.id ?? null
-  buyVisible.value = true
+  return run('address', async () => {
+    addresses.value = await http.get('/users/addresses')
+    addressId.value =
+      (addresses.value.find((a) => a.isDefault === 1) || addresses.value[0])
+        ?.id ?? null
+    buyVisible.value = true
+  })
 }
-
-async function buyNow() {
-  if (!assertStockOk()) return
-  try {
-    const body = { skuId: pickedSkuId.value, quantity: qty.value, addressId: addressId.value }
-    const order = await http.post('/trade/orders/direct', body, { headers: { 'X-Idempotent-Key': newIdempotentKey() } })
+function buyNow() {
+  if (!addressId.value || !assertStockOk()) return
+  return run('buy', async () => {
+    const body = {
+      skuId: pickedSkuId.value,
+      quantity: qty.value,
+      addressId: addressId.value,
+    }
+    const order = await http.post('/trade/orders/direct', body, {
+      headers: { 'X-Idempotent-Key': newIdempotentKey() },
+    })
     buyVisible.value = false
-    router.push(`/orders/${order.order.id}`)
-  } catch (e) {
-    ElMessage.error(e.message || '下单失败，请检查库存后重试')
-  }
+    router.push('/orders/' + order.order.id)
+  })
 }
-
 function pushOfflineCart(skuId, quantity) {
-  const capped = pickedStock.value != null ? Math.min(quantity, Math.max(1, pickedStock.value)) : quantity
+  const capped =
+    pickedStock.value != null
+      ? Math.min(quantity, Math.max(1, pickedStock.value))
+      : quantity
   const raw = JSON.parse(localStorage.getItem('offline_cart') || '[]')
   const existing = raw.find((l) => l.skuId === skuId)
-  if (existing) existing.quantity = Math.min(99, existing.quantity + capped)
+  if (existing)
+    existing.quantity = Math.min(qtyMax.value, existing.quantity + capped)
   else raw.push({ skuId, quantity: capped })
   localStorage.setItem('offline_cart', JSON.stringify(raw))
 }
 
-async function addCartPicked() {
-  if (!pickedSkuId.value) { ElMessage.warning('请选择规格'); return }
+function addCartPicked() {
   if (!assertStockOk()) return
-  try {
+  return run('cart', async () => {
     if (!localStorage.getItem('token')) {
       pushOfflineCart(pickedSkuId.value, qty.value)
       ElMessage.success('已暂存购物车，登录后自动合并')
       return
     }
-    await http.post('/trade/cart', { skuId: pickedSkuId.value, quantity: qty.value })
+    await http.post('/trade/cart', {
+      skuId: pickedSkuId.value,
+      quantity: qty.value,
+    })
+    window.dispatchEvent(new Event('mall-cart-updated'))
     ElMessage.success('已加入购物车')
-  } catch (e) {
-    ElMessage.error(e.message || '加购失败，请检查库存')
-  }
-}
-
-async function toggleFavorite() {
-  if (!localStorage.getItem('token')) { router.push('/login'); return }
-  await http.post(`/users/favorites/${detail.value.id}`)
-  ElMessage.success('已收藏')
-}
-
-async function uploadReviewImage({ file }) {
-  const fd = new FormData()
-  fd.append('file', file)
-  const path = await http.post('/products/upload', fd, {
-    headers: { 'Content-Type': 'multipart/form-data' }
   })
-  const url = path.startsWith('http') ? path : `${window.location.origin}${path}`
-  reviewUploadedUrls.value.push(url)
 }
-
-async function submitReview() {
-  if (!localStorage.getItem('token')) { router.push('/login'); return }
-  const payload = {
-    rating: review.rating,
-    content: review.content,
-    imageUrls: reviewUploadedUrls.value.join(',')
-  }
-  await http.post(`/products/${route.params.id}/reviews`, payload)
-  ElMessage.success('评价已提交')
-  reviews.value = await http.get(`/products/${route.params.id}/reviews`)
-  review.content = ''
-  review.imageUrls = ''
-  reviewFiles.value = []
-  reviewUploadedUrls.value = []
+function toggleFavorite() {
+  if (!localStorage.getItem('token')) return router.push('/login')
+  return run('favorite', async () => {
+    const path = '/users/favorites/' + productId
+    if (favorite.value) await http.delete(path)
+    else await http.post(path)
+    favorite.value = !favorite.value
+    ElMessage.success(favorite.value ? '已收藏' : '已取消收藏')
+  })
 }
-
 async function refreshAlerts() {
   try {
     const mine = await http.get('/products/alerts/mine')
-    const pid = Number(route.params.id)
-    alertOn.ARRIVAL = mine.some((a) => a.productId === pid && a.alertType === 'ARRIVAL')
-    alertOn.PRICE_DROP = mine.some((a) => a.productId === pid && a.alertType === 'PRICE_DROP')
-  } catch { /* ignore */ }
+    const pid = Number(productId)
+    alertOn.ARRIVAL = mine.some(
+      (a) => a.productId === pid && a.alertType === 'ARRIVAL',
+    )
+    alertOn.PRICE_DROP = mine.some(
+      (a) => a.productId === pid && a.alertType === 'PRICE_DROP',
+    )
+  } catch {
+    /* ignore */
+  }
 }
 
-async function toggleAlert(type) {
-  if (!localStorage.getItem('token')) { router.push('/login'); return }
-  const pid = route.params.id
-  if (alertOn[type]) {
-    await http.delete(`/products/alerts/${pid}/${type}`)
-    alertOn[type] = false
-    ElMessage.success('已取消提醒')
+function toggleAlert(type) {
+  if (!localStorage.getItem('token')) return router.push('/login')
+  return run(type, async () => {
+    const path = '/products/alerts/' + productId
+    if (alertOn[type]) await http.delete(path + '/' + type)
+    else
+      await http.post(path, {
+        alertType: type,
+        targetPrice: type === 'PRICE_DROP' ? priceTarget.value : null,
+      })
+    alertOn[type] = !alertOn[type]
+    priceAlertVisible.value = false
+    ElMessage.success(alertOn[type] ? '已设置提醒' : '已取消提醒')
+  })
+}
+function openPriceAlert() {
+  if (!localStorage.getItem('token')) {
+    router.push('/login')
     return
   }
-  await http.post(`/products/alerts/${pid}`, { alertType: type, targetPrice: null })
-  alertOn[type] = true
-  ElMessage.success('订阅成功')
-}
-
-function openPriceAlert() {
-  if (!localStorage.getItem('token')) { router.push('/login'); return }
   if (alertOn.PRICE_DROP) {
     toggleAlert('PRICE_DROP')
     return
@@ -417,32 +599,32 @@ function openPriceAlert() {
   priceAlertVisible.value = true
 }
 
-async function confirmPriceAlert() {
-  const pid = route.params.id
-  await http.post(`/products/alerts/${pid}`, {
-    alertType: 'PRICE_DROP',
-    targetPrice: priceTarget.value
-  })
-  alertOn.PRICE_DROP = true
-  priceAlertVisible.value = false
-  ElMessage.success('降价提醒已设置')
+function confirmPriceAlert() {
+  if (priceTarget.value > 0) toggleAlert('PRICE_DROP')
 }
-
 async function loadAlsoLike() {
   alsoLike.value = []
   const cat = detail.value?.categoryId
   try {
     if (cat) {
       const page = await http.get('/products', {
-        params: { page: 1, size: 8, categoryId: cat, sort: 'sales' }
+        params: { page: 1, size: 8, categoryId: cat, sort: 'sales' },
       })
-      alsoLike.value = (page.records || []).filter((p) => p.id !== detail.value.id).slice(0, 4)
+      alsoLike.value = (page.records || [])
+        .filter((p) => p.id !== detail.value.id)
+        .slice(0, 4)
     }
     if (!alsoLike.value.length) {
-      const rec = await http.get('/home/recommend-products', { params: { size: 4 } })
-      alsoLike.value = (rec || []).filter((p) => p.id !== detail.value.id).slice(0, 4)
+      const rec = await http.get('/home/recommend-products', {
+        params: { size: 4 },
+      })
+      alsoLike.value = (rec || [])
+        .filter((p) => p.id !== detail.value.id)
+        .slice(0, 4)
     }
-  } catch { /* ignore */ }
+  } catch {
+    /* ignore */
+  }
 }
 
 async function loadShopHealth() {
@@ -452,7 +634,10 @@ async function loadShopHealth() {
   try {
     shopHealth.value = await http.get(`/products/shops/${shopId}/health`)
   } catch {
-    shopHealth.value = null
+    shopName.value = await http
+      .get('/products/shops/' + shopId)
+      .then((s) => s.name)
+      .catch(() => '')
   }
 }
 
@@ -468,214 +653,4 @@ function addCompare() {
 }
 </script>
 
-<style scoped>
-.detail {
-  max-width: 1000px;
-  margin: 0 auto;
-}
-
-.crumb {
-  margin-bottom: 16px;
-}
-
-.detail-grid {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 32px;
-}
-
-@media (max-width: 768px) {
-  .detail-grid {
-    grid-template-columns: 1fr;
-  }
-}
-
-.cover {
-  width: 100%;
-  max-height: 400px;
-  object-fit: cover;
-  border-radius: var(--hc-radius);
-  background: #f1f5f9;
-}
-
-.title {
-  margin: 0 0 8px;
-  font-size: 26px;
-  font-weight: 800;
-  letter-spacing: -0.02em;
-}
-
-.sub {
-  margin: 0 0 8px;
-  color: var(--hc-muted);
-}
-
-.meta {
-  margin: 0 0 16px;
-  font-size: 13px;
-  color: var(--hc-muted);
-}
-
-.section {
-  margin: 0 0 12px;
-  font-size: 16px;
-}
-
-.sku-pick {
-  margin-bottom: 16px;
-}
-
-.sku-stats-hint {
-  margin: -4px 0 8px;
-  font-size: 12px;
-  color: var(--hc-muted);
-}
-
-.sku-share {
-  margin-left: 6px;
-  font-size: 11px;
-  color: #64748b;
-}
-.sku-share.hot {
-  color: #dc2626;
-  font-weight: 700;
-}
-.sku-share em {
-  font-style: normal;
-  margin-left: 2px;
-  padding: 0 4px;
-  border-radius: 4px;
-  background: #fee2e2;
-  font-size: 10px;
-}
-
-.hot-tip {
-  margin-top: 8px;
-  font-size: 12px;
-  color: #b45309;
-}
-
-.stock {
-  font-size: 11px;
-  color: #10b981;
-  margin-left: 4px;
-}
-
-.stock-hint {
-  font-size: 13px;
-  color: var(--hc-muted);
-}
-
-.buy-dialog-qty {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  flex-wrap: wrap;
-  margin-bottom: 8px;
-}
-
-.buy-row {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 12px;
-  align-items: center;
-}
-
-.review-form {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 12px;
-  align-items: center;
-  margin-bottom: 16px;
-}
-
-.timeline {
-  margin-top: 8px;
-}
-
-.pics {
-  display: flex;
-  gap: 8px;
-  margin-top: 6px;
-  flex-wrap: wrap;
-}
-
-.pics img {
-  width: 72px;
-  height: 72px;
-  object-fit: cover;
-  border-radius: 8px;
-}
-
-.reply {
-  color: var(--hc-muted);
-  font-size: 13px;
-  margin-top: 4px;
-  padding: 8px 12px;
-  background: #f8fafc;
-  border-radius: 8px;
-}
-
-.hint {
-  color: var(--hc-muted);
-  font-size: 13px;
-}
-
-.shop-link {
-  margin-top: -8px;
-}
-
-.shop-health {
-  margin: 0 0 14px;
-  padding: 12px;
-  border-radius: 10px;
-  background: #f8fafc;
-  border: 1px solid var(--el-border-color-lighter);
-}
-.shop-health__head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-}
-.shop-health__summary {
-  margin: 6px 0 10px;
-  font-size: 12px;
-  color: var(--hc-muted);
-}
-.radar-item {
-  display: grid;
-  grid-template-columns: 36px 1fr 36px;
-  gap: 8px;
-  align-items: center;
-  margin-bottom: 6px;
-  font-size: 12px;
-}
-.radar-item em {
-  font-style: normal;
-  text-align: right;
-  color: var(--hc-muted);
-}
-
-.also-like {
-  margin-top: 8px;
-}
-
-.alert-row {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-  align-items: center;
-  margin-top: 12px;
-}
-
-.alert-link {
-  font-size: 13px;
-  margin-left: 4px;
-}
-
-.upload-plus {
-  font-size: 24px;
-  color: var(--hc-muted);
-}
-</style>
+<style scoped src="../styles/product-detail.css"></style>

@@ -49,6 +49,7 @@ const router = createRouter({
     { path: '/login', component: Login },
     { path: '/products/:id', component: ProductDetail },
     { path: '/cart', component: Cart },
+    { path: '/checkout', component: () => import('./views/Checkout.vue') },
     { path: '/orders', component: Orders },
     { path: '/profile', component: Profile },
     { path: '/addresses', component: Addresses },

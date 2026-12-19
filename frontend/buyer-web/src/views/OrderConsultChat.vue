@@ -166,7 +166,7 @@ async function send() {
   word-break: break-word;
 }
 .bubble-row.mine .bubble {
-  background: #dbeafe;
+  background: var(--hc-primary-soft);
   border-color: #bfdbfe;
 }
 .time {

@@ -1,29 +1,88 @@
 <template>
-  <el-card v-loading="loading">
-    <template #header>我的发票</template>
-    <el-button type="primary" style="margin-bottom:12px" @click="showApply = true">申请开票</el-button>
-    <el-table :data="rows" size="small">
-      <el-table-column prop="orderNo" label="订单号" width="160" />
-      <el-table-column prop="title" label="抬头" />
-      <el-table-column prop="amount" label="金额" width="90" />
-      <el-table-column prop="status" label="状态" width="100" />
-      <el-table-column prop="issuedAt" label="开具时间" width="160" />
-    </el-table>
-    <el-dialog v-model="showApply" title="申请电子发票" width="420px">
-      <el-form label-width="90px">
-        <el-form-item label="订单ID"><el-input-number v-model="form.orderId" :min="1" /></el-form-item>
-        <el-form-item label="抬头"><el-input v-model="form.title" /></el-form-item>
-        <el-form-item label="税号"><el-input v-model="form.taxNo" /></el-form-item>
+  <section class="order-space">
+    <header class="order-heading">
+      <h1>我的发票</h1>
+      <router-link to="/orders">← 我的订单</router-link>
+    </header>
+    <div class="order-panel" v-loading="loading">
+      <header class="order-heading">
+        <h2>电子发票 · {{ rows.length }} 张</h2>
+        <el-button round type="primary" @click="open">申请开票</el-button>
+      </header>
+      <el-empty
+        v-if="!rows.length && !loading"
+        description="暂无发票，可为已支付的订单申请开票"
+      />
+      <article v-for="r in rows" :key="r.id" class="invoice-row">
+        <ReceiptText />
+        <div>
+          <b>{{ r.title }}</b>
+          <p>
+            <router-link :to="'/orders/' + r.orderId"
+              >订单号　{{ r.orderNo }}</router-link
+            >
+          </p>
+        </div>
+        <strong>{{ money(r.amount) }}</strong><span>{{
+          r.status === 'ISSUED'
+            ? '已开具'
+            : r.status === 'PENDING'
+              ? '待开具'
+              : r.status
+        }}</span
+        ><time>{{ dateText(r.issuedAt) }}</time>
+      </article>
+    </div>
+    <el-dialog
+      v-model="showApply"
+      title="申请电子发票"
+      width="480px"
+      align-center
+    >
+      <el-form label-width="80px">
+        <el-form-item label="订单号"
+          ><el-select
+            v-model="form.orderId"
+            filterable
+            remote
+            :remote-method="lookup"
+            :loading="searching"
+            placeholder="输入订单号搜索已支付订单"
+            no-data-text="没有符合条件的订单"
+          >
+            <el-option
+              v-for="o in options"
+              :key="o.id"
+              :label="o.orderNo + ' · ' + money(o.payAmount)"
+              :value="o.id"
+            /> </el-select
+        ></el-form-item>
+        <el-form-item label="发票抬头"
+          ><el-input v-model="form.title" placeholder="个人或单位名称"
+        /></el-form-item>
+        <el-form-item label="税号"
+          ><el-input v-model="form.taxNo" placeholder="选填"
+        /></el-form-item>
       </el-form>
-      <template #footer>
-        <el-button @click="showApply = false">取消</el-button>
-        <el-button type="primary" @click="apply">提交</el-button>
-      </template>
+      <template #footer
+        ><el-button @click="showApply = false">取消</el-button
+        ><el-button
+          type="primary"
+          :disabled="!form.orderId || !form.title.trim()"
+          :loading="saving"
+          @click="apply"
+          >提交申请</el-button
+        ></template
+      >
     </el-dialog>
-  </el-card>
+  </section>
 </template>
-
 <script setup>
+import { ReceiptText } from '@lucide/vue'
+import { money } from '../utils/cartLines'
+import { dateText } from '../utils/orders'
+import '../styles/orders.css'
+
 import { onMounted, reactive, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
@@ -36,7 +95,10 @@ const showApply = ref(false)
 const form = reactive({ orderId: null, title: '', taxNo: '' })
 
 onMounted(async () => {
-  if (!localStorage.getItem('token')) { router.push('/login'); return }
+  if (!localStorage.getItem('token')) {
+    router.push('/login')
+    return
+  }
   await load()
 })
 
@@ -46,13 +108,51 @@ async function load() {
     rows.value = await http.get('/trade/invoices')
   } catch (e) {
     ElMessage.error(e.message)
-  } finally { loading.value = false }
+  } finally {
+    loading.value = false
+  }
 }
 
+const searching = ref(false),
+  saving = ref(false),
+  options = ref([])
+let seq = 0
+function open() {
+  Object.assign(form, { orderId: null, title: '', taxNo: '' })
+  showApply.value = true
+  lookup('')
+}
+async function lookup(keyword) {
+  const current = ++seq
+  searching.value = true
+  try {
+    const data = await http.get('/trade/orders', {
+      params: { page: 1, size: 50, keyword: keyword.trim() || undefined },
+    })
+    if (current === seq)
+      options.value = data.records.filter(
+        (o) =>
+          ['PAID', 'SHIPPED', 'COMPLETED'].includes(o.status) &&
+          !rows.value.some((r) => r.orderNo === o.orderNo),
+      )
+  } catch (e) {
+    ElMessage.error(e.message)
+  } finally {
+    if (current === seq) searching.value = false
+  }
+}
 async function apply() {
-  await http.post('/trade/invoices', form)
-  ElMessage.success('已提交')
-  showApply.value = false
-  load()
+  if (saving.value) return
+  saving.value = true
+  try {
+    await http.post('/trade/invoices', form)
+    ElMessage.success('发票申请已提交')
+    showApply.value = false
+    await load()
+  } catch (e) {
+    ElMessage.error(e.message)
+  } finally {
+    saving.value = false
+  }
 }
 </script>

@@ -1,5 +1,5 @@
 <script setup>
-import { ref } from 'vue'
+import { ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import {
   ShoppingCart,
@@ -21,6 +21,13 @@ defineProps(['cart', 'unread', 'token', 'menus'])
 defineEmits(['logout', 'access'])
 const router = useRouter()
 const term = ref('')
+watch(
+  () => router.currentRoute.value.query.q,
+  (q) => {
+    term.value = typeof q === 'string' ? q : ''
+  },
+  { immediate: true },
+)
 const hot = ref([])
 const history = ref([])
 http
@@ -48,10 +55,10 @@ function search(q) {
         >
         <router-link to="/service"><Headset />客服</router-link>
         <button @click="$emit('access')"><Accessibility />无障碍</button>
-        <el-dropdown @command="(p) => router.push(p)"
+        <el-dropdown trigger="click" placement="bottom-end" @command="(p) => router.push(p)"
           ><button>我的商城<ChevronDown /></button
           ><template #dropdown
-            ><el-dropdown-menu>
+            ><el-dropdown-menu class="store-menu">
               <el-dropdown-item
                 v-for="m in menus"
                 :key="m.path"
@@ -115,8 +122,9 @@ function search(q) {
         ><ShoppingCart />购物车<b v-if="cart">{{ cart }}</b></router-link
       >
     </div>
-    <nav class="bound">
+    <nav class="bound" aria-label="主导航">
       <router-link to="/">首页</router-link
+      ><router-link to="/categories">商品分类</router-link
       ><router-link to="/seckill"><Zap />限时秒杀</router-link
       ><router-link to="/coupons"><Ticket />领券中心</router-link
       ><router-link to="/birthday-calendar"><Gift />生日送礼</router-link

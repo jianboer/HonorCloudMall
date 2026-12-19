@@ -1,8 +1,7 @@
 <template>
-  <el-card shadow="hover" class="hc-product-card" @click="$emit('click')">
+  <el-card shadow="hover" tabindex="0" role="link" @keydown.enter="$emit('click')" class="hc-product-card" @click="$emit('click')">
     <div class="hc-product-card__cover">
-      <StorePhoto v-if="$route.path==='/'" :name="name" :url="coverUrl" />
-      <img v-else :src="coverUrl" alt="" loading="lazy" />
+      <StorePhoto :name="name" :url="coverUrl" />
     </div>
     <h3 class="hc-product-card__name">{{ name }}</h3>
     <p v-if="subtitle" class="hc-product-card__sub">{{ subtitle }}</p>

@@ -749,11 +749,11 @@ async function claim(code) {
   padding: 12px;
   border: 1px solid var(--el-border-color-lighter);
   border-radius: 12px;
-  background: linear-gradient(180deg, rgba(248, 250, 252, 0.9), rgba(255, 255, 255, 0.95));
+  background: #fff;
 }
 .chat-turn { margin-bottom: 14px; }
 .chat-bubble { padding: 10px 12px; border-radius: 12px; margin-bottom: 8px; }
-.chat-bubble.user { background: #eff6ff; margin-left: 12%; }
+.chat-bubble.user { background: var(--hc-primary-soft); margin-left: 12%; }
 .chat-bubble.agent { background: #f8fafc; margin-right: 8%; border: 1px solid var(--el-border-color-extra-light); }
 .chat-meta { font-size: 12px; color: var(--hc-muted); margin-bottom: 6px; }
 .chat-text { font-size: 14px; line-height: 1.55; white-space: pre-wrap; word-break: break-word; }
