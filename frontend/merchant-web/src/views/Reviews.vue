@@ -1,7 +1,11 @@
 <template>
   <el-card v-loading="loading">
     <template #header>商品评价</template>
-    <el-table :data="rows">
+    <el-radio-group style="margin-bottom:16px" :model-value="pending?'pending':'all'" @change="key=>$router.replace({query:key==='pending'?{reply:'pending'}:{}})">
+<el-radio-button value="all">全部评价</el-radio-button>
+<el-radio-button value="pending">待回复</el-radio-button>
+</el-radio-group>
+<el-table :data="visibleRows" :empty-text="pending?'暂无待回复评价':'暂无商品评价'">
       <el-table-column prop="productId" label="商品ID" width="90" />
       <el-table-column prop="username" label="用户" width="100" />
       <el-table-column prop="rating" label="评分" width="70" />
@@ -18,10 +22,14 @@
 </template>
 
 <script setup>
-import { onMounted, onUnmounted, ref } from 'vue'
+import { useRoute } from 'vue-router'
+import { computed,onMounted, onUnmounted, ref } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import http, { merchantShopParams } from '../api'
 
+const route=useRoute()
+const pending=computed(()=>route.query.reply==='pending')
+const visibleRows=computed(()=>pending.value?rows.value.filter(r=>!r.merchantReply):rows.value)
 const loading = ref(false)
 const rows = ref([])
 

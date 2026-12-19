@@ -5,11 +5,15 @@
       <span v-if="shop" :title="shop.intro"
         >{{ shop.name }} · {{ shop.status === 1 ? '营业中' : '休息中' }}</span
       >
-      <button @click="load" :disabled="loading">
+      <small class="updated" v-if="updated" role="status"
+        >更新于 {{ updated }}</small
+      ><button @click="load" :disabled="loading">
         <RefreshCw :size="15" />刷新数据
       </button>
     </div>
-    <small v-if="failed" role="alert">部分数据加载失败，请刷新重试</small>
+    <small v-if="failed.length" role="alert"
+      >{{ failed.join('、') }}加载失败，请刷新重试</small
+    >
     <div class="kpis">
       <section v-for="[icon, label, value, sub] in metrics" :key="label">
         <i><component :is="icon" /></i>
@@ -22,7 +26,7 @@
     <div class="split">
       <section class="trend">
         <h2>
-          订单金额 <span>按下单先后 · 元</span
+          订单金额 <span>按下单先后 · 共 {{ points.length }} 笔</span
           ><select v-model.number="limit" aria-label="订单样本数量">
             <option v-for="n in [5, 10, 20]" :key="n" :value="n">
               最近 {{ n }} 笔
@@ -66,8 +70,12 @@
           >
             <button
               class="dot"
+              @click="selected = o"
+              aria-haspopup="dialog"
               :style="{ left: o.x + '%', top: o.y + '%' }"
-              :aria-label="date(o) + money(o.payAmount)"
+              :aria-label="
+                '查看订单 ' + o.orderNo + ' ' + date(o) + money(o.payAmount)
+              "
             >
               <span
                 v-if="
@@ -96,7 +104,7 @@
         <router-link
           v-for="[url, icon, label, count] in tasks"
           :key="url"
-          :to="url"
+          :to="url === '/reviews' ? '/reviews?reply=pending' : url"
           class="task"
           ><i><component :is="icon" /></i>{{ label }}<b>{{ count ?? '—' }}</b
           ><ChevronRight :size="16"
@@ -125,7 +133,15 @@
           </thead>
           <tbody>
             <tr v-for="o in orders.slice(0, 3)" :key="o.id">
-              <td>{{ o.orderNo }}</td>
+              <td>
+                <button
+                  class="order-link"
+                  @click="selected = o"
+                  aria-haspopup="dialog"
+                >
+                  {{ o.orderNo }}
+                </button>
+              </td>
               <td>{{ money(o.payAmount) }}</td>
               <td>{{ date(o).slice(5, 16) }}</td>
               <td>
@@ -140,6 +156,7 @@
       </section>
       <section>
         <h2>快捷入口</h2>
+        <p v-if="!links.length">当前账号暂无快捷入口</p>
         <div class="links">
           <router-link v-for="[url, icon, label] in links" :key="url" :to="url"
             ><component :is="icon" />{{ label }}</router-link
@@ -148,19 +165,80 @@
       </section>
     </div>
     <el-dialog
-      v-model="inventory"
-      title="低库存预警 · 可用库存少于 10 件"
-      width="min(540px,90vw)"
+      :model-value="!!selected"
+      title="订单摘要"
+      width="min(460px,90vw)"
+      @close="selected = null"
     >
+      <el-descriptions v-if="selected" :column="1" border>
+        <el-descriptions-item label="订单编号">{{
+          selected.orderNo
+        }}</el-descriptions-item>
+        <el-descriptions-item label="订单状态">{{
+          statuses[selected.status] || selected.status
+        }}</el-descriptions-item>
+        <el-descriptions-item label="下单时间">{{
+          date(selected)
+        }}</el-descriptions-item>
+        <el-descriptions-item label="订单金额">{{
+          money(selected.payAmount)
+        }}</el-descriptions-item>
+        <el-descriptions-item label="运费">{{
+          money(selected.shippingFee)
+        }}</el-descriptions-item>
+        <el-descriptions-item label="抵扣积分">{{
+          selected.pointsUsed ?? '—'
+        }}</el-descriptions-item>
+      </el-descriptions>
+      <template #footer
+        ><el-button @click="selected = null">关闭</el-button
+        ><el-button
+          v-if="selected?.status === 'PAID'"
+          type="primary"
+          @click="$router.push('/orders')"
+          >前往待发货列表</el-button
+        ></template
+      >
+    </el-dialog>
+    <el-dialog
+      v-model="inventory"
+      title="低库存预警"
+      width="min(560px,90vw)"
+      @closed="resetStock"
+    >
+      <p>可用库存少于 10 件 · {{ stock?.length ?? '—' }} 个规格</p>
+      <div v-if="stock?.length" class="stock-filter">
+        <el-input
+          v-model.trim="keyword"
+          clearable
+          placeholder="搜索规格编号"
+          aria-label="搜索规格编号"
+        /><el-checkbox v-model="onlyOut"
+          >只看缺货（{{ outCount }}）</el-checkbox
+        >
+      </div>
       <el-table
-        :data="stock || []"
-        :empty-text="stock ? '暂无低库存商品' : '库存数据暂不可用'"
-        ><el-table-column prop="skuId" label="规格编号" /><el-table-column
-          prop="available"
-          label="可用" /><el-table-column
-          prop="locked"
-          label="锁定" /></el-table
-    ></el-dialog>
+        :data="filteredStock"
+        max-height="350"
+        :empty-text="
+          !stock
+            ? '库存数据暂不可用'
+            : stock.length
+              ? '没有符合条件的规格'
+              : '暂无低库存商品'
+        "
+      >
+        <el-table-column prop="skuId" label="规格编号" min-width="170" />
+        <el-table-column prop="available" label="可用" sortable
+          ><template #default="{ row }"
+            ><el-tag :type="row.available <= 0 ? 'danger' : 'warning'">{{
+              row.available <= 0 ? '缺货' : row.available + ' 件'
+            }}</el-tag></template
+          ></el-table-column
+        >
+        <el-table-column prop="locked" label="锁定" sortable />
+      </el-table>
+    </el-dialog>
   </div>
   <RoleAgentPanel api-prefix="/search/agent/merchant" title="店铺 Agent" />
 </template>
@@ -189,8 +267,28 @@ const shop = ref(),
   reviews = ref(),
   inventory = ref(false),
   loading = ref(false),
-  failed = ref(false),
+  failed = ref([]),
+  updated = ref(''),
+  selected = ref(null),
+  keyword = ref(''),
+  onlyOut = ref(false),
   limit = ref(10)
+const outCount = computed(
+  () => stock.value?.filter((s) => s.available <= 0).length ?? 0,
+)
+const filteredStock = computed(() =>
+  (stock.value || [])
+    .filter(
+      (s) =>
+        (!onlyOut.value || s.available <= 0) &&
+        String(s.skuId).includes(keyword.value),
+    )
+    .sort((a, b) => a.available - b.available),
+)
+function resetStock() {
+  keyword.value = ''
+  onlyOut.value = false
+}
 const statuses = {
   PAID: '待发货',
   CREATED: '待付款',
@@ -265,14 +363,22 @@ const points = computed(() =>
 const line = computed(() => points.value.map((o) => o.x + ',' + o.y).join(' '))
 async function load() {
   loading.value = true
-  failed.value = false
+  failed.value = []
+  updated.value = ''
+  const labels = new Map([
+    [shop, '店铺信息'],
+    [stats, '经营统计'],
+    [stock, '库存'],
+    [orders, '订单'],
+    [reviews, '评价'],
+  ])
   async function read(target, url, extra) {
     try {
       const data = await http.get(url, { params: merchantShopParams(extra) })
       target.value = data?.records ?? data
     } catch {
       target.value = null
-      failed.value = true
+      failed.value.push(labels.get(target))
     }
   }
   await Promise.all([
@@ -282,6 +388,8 @@ async function load() {
     can('/orders') && read(orders, '/merchant/orders', { page: 1, size: 20 }),
     can('/reviews') && read(reviews, '/merchant/reviews'),
   ])
+  if (!failed.value.length)
+    updated.value = new Date().toLocaleTimeString('zh-CN', { hour12: false })
   loading.value = false
 }
 onMounted(load)
@@ -559,6 +667,33 @@ em {
   }
   .heading {
     flex-wrap: wrap;
+  }
+}
+.order-link {
+  color: var(--hc-strong);
+  font-variant-numeric: tabular-nums;
+}
+.order-link:hover {
+  text-decoration: underline;
+}
+.stock-filter {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  margin-bottom: 14px;
+}
+.updated {
+  margin-left: auto;
+}
+.heading .updated + button {
+  margin-left: 0;
+}
+@media (max-width: 1100px) {
+  .updated {
+    display: none;
+  }
+  .heading .updated + button {
+    margin-left: auto;
   }
 }
 </style>
