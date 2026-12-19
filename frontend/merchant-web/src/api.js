@@ -4,8 +4,8 @@ const http = axios.create({
   baseURL: '/api',
   headers: {
     Accept: 'application/json;charset=utf-8',
-    'Content-Type': 'application/json;charset=utf-8'
-  }
+    'Content-Type': 'application/json;charset=utf-8',
+  },
 })
 
 export function newIdempotentKey() {
@@ -44,50 +44,70 @@ async function refreshAccessToken() {
   if (!body || body.code !== 0 || !body.data?.token) {
     throw new Error(body?.message || '刷新登录失败')
   }
+  if (localStorage.getItem(REFRESH_KEY) !== refreshToken)
+    throw new Error('登录状态已更改')
   localStorage.setItem(TOKEN_KEY, body.data.token)
-  if (body.data.refreshToken) localStorage.setItem(REFRESH_KEY, body.data.refreshToken)
+  if (body.data.refreshToken)
+    localStorage.setItem(REFRESH_KEY, body.data.refreshToken)
   return body.data.token
 }
 
 function doRefresh() {
   if (!refreshPromise) {
-    refreshPromise = refreshAccessToken().finally(() => { refreshPromise = null })
+    refreshPromise = refreshAccessToken().finally(() => {
+      refreshPromise = null
+    })
   }
   return refreshPromise
 }
 
 http.interceptors.request.use((config) => {
   const token = localStorage.getItem(TOKEN_KEY)
-  if (token) config.headers.Authorization = `Bearer ${token}`
+  if (token && config.url !== '/auth/login')
+    config.headers.Authorization = `Bearer ${token}`
   return config
 })
 
-http.interceptors.response.use(
-  (res) => {
-    const body = res.data
-    if (body && typeof body.code === 'number' && body.code !== 0) {
-      return Promise.reject(new Error(body.message || '请求失败'))
-    }
-    return body?.data
-  },
-  async (err) => {
-    const original = err.config
-    const status = err.response?.status
-    const body = err.response?.data
-    const expired = status === 401 || (body && body.code === 401)
-    if (expired && original && !original._retried && localStorage.getItem(REFRESH_KEY)) {
+async function handleFailure(original, status, body, message) {
+  const expired = status === 401 || body?.code === 401
+  const sent = original?.headers?.Authorization
+  const current = localStorage.getItem(TOKEN_KEY)
+  if (
+    expired &&
+    original &&
+    original.url !== '/auth/login' &&
+    current &&
+    sent === 'Bearer ' + current
+  ) {
+    if (!original._retried && localStorage.getItem(REFRESH_KEY)) {
       original._retried = true
       try {
         const token = await doRefresh()
-        original.headers.Authorization = `Bearer ${token}`
+        original.headers.Authorization = 'Bearer ' + token
         return http.request(original)
-      } catch {
-        localStorage.removeItem(TOKEN_KEY)
-        localStorage.removeItem(REFRESH_KEY)
-      }
+      } catch {}
     }
-    return Promise.reject(new Error(body?.message || err.message || '请求失败'))
+    if (localStorage.getItem(TOKEN_KEY) === current) {
+      localStorage.removeItem(TOKEN_KEY)
+      localStorage.removeItem(REFRESH_KEY)
+      window.dispatchEvent(new Event('merchant-session-expired'))
+    }
   }
+  throw new Error(body?.message || message || '请求失败')
+}
+http.interceptors.response.use(
+  (res) => {
+    const body = res.data
+    if (body && typeof body.code === 'number' && body.code !== 0)
+      return handleFailure(res.config, res.status, body)
+    return body?.data
+  },
+  (err) =>
+    handleFailure(
+      err.config,
+      err.response?.status,
+      err.response?.data,
+      err.message,
+    ),
 )
-
 export default http

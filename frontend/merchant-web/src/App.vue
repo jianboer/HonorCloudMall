@@ -1,7 +1,9 @@
 <template>
   <template v-if="route.path === '/login'">
     <router-view />
-    <button class="tool login-access" @click="access">无障碍</button>
+    <button class="tool login-access" aria-label="无障碍服务" @click="access">
+      <View :size="18" />无障碍
+    </button>
   </template>
   <div v-else class="shell" :class="{ compact }">
     <a class="skip" href="#workspace">跳到主要内容</a>
@@ -54,7 +56,7 @@
         >
           <el-icon><Expand v-if="compact" /><Fold v-else /></el-icon>
         </button>
-        <div class="crumb">
+        <div class="crumb" aria-live="polite">
           <span>商家中心　/　</span><strong>{{ title }}</strong>
         </div>
         <div class="shops">
@@ -97,7 +99,12 @@
           <el-icon><SwitchButton /></el-icon><span>退出</span>
         </button>
       </header>
-      <main id="workspace" tabindex="-1">
+      <main
+        id="workspace"
+        tabindex="-1"
+        :aria-label="title"
+        :aria-busy="loading"
+      >
         <el-skeleton v-if="loading && !ready" animated :rows="6" />
         <el-empty
           v-else-if="!ready"
@@ -112,7 +119,7 @@
   </div>
 </template>
 <script setup>
-import { computed, ref, watch } from 'vue'
+import { computed, ref, watch, nextTick, onMounted, onUnmounted } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import {
@@ -150,7 +157,26 @@ const menus = ref([]),
   error = ref('')
 const active = computed(() => menus.value.find((m) => m.path === route.path))
 const ready = computed(() => !!active.value && !!shopId.value)
-const title = computed(() => active.value?.title || '工作台')
+const title = computed(() =>
+  route.path === '/login' ? '商家登录' : active.value?.title || '工作台',
+)
+watch(
+  () => route.path,
+  async (path, prev) => {
+    if (!prev || path === '/login') return
+    await nextTick()
+    document.getElementById('workspace')?.focus({ preventScroll: true })
+    window.scrollTo(0, 0)
+  },
+)
+function expired() {
+  if (route.path !== '/login')
+    router.replace({ path: '/login', query: { next: route.fullPath } })
+}
+onMounted(() => window.addEventListener('merchant-session-expired', expired))
+onUnmounted(() =>
+  window.removeEventListener('merchant-session-expired', expired),
+)
 const compact = ref(localStorage.getItem('merchant_compact') === '1')
 function toggle() {
   compact.value = !compact.value
@@ -216,7 +242,7 @@ async function refresh() {
   } catch (e) {
     if (request !== sequence) return
     error.value = e.message || '店铺加载失败'
-    if (!localStorage.getItem('merchant_token')) router.replace('/login')
+    if (!localStorage.getItem('merchant_token')) expired()
     else if (ready.value) ElMessage.error(error.value)
   } finally {
     if (sequence === request) loading.value = false

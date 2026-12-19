@@ -1,11 +1,11 @@
 import { createRouter, createWebHistory } from 'vue-router'
-import Login from './views/Login.vue'
-import Dashboard from './views/Dashboard.vue'
-import Products from './views/Products.vue'
-import HotKeywords from './views/HotKeywords.vue'
-import Orders from './views/Orders.vue'
-import Banners from './views/Banners.vue'
-import Reviews from './views/Reviews.vue'
+const Login = () => import('./views/Login.vue')
+const Dashboard = () => import('./views/Dashboard.vue')
+const Products = () => import('./views/Products.vue')
+const HotKeywords = () => import('./views/HotKeywords.vue')
+const Orders = () => import('./views/Orders.vue')
+const Banners = () => import('./views/Banners.vue')
+const Reviews = () => import('./views/Reviews.vue')
 
 const router = createRouter({
   history: createWebHistory(import.meta.env.BASE_URL),
@@ -16,29 +16,30 @@ const router = createRouter({
     { path: '/hot', component: HotKeywords },
     { path: '/orders', component: Orders },
     { path: '/banners', component: Banners },
-    { path: '/reviews', component: Reviews }
-  ]
+    { path: '/reviews', component: Reviews },
+    { path: '/:pathMatch(.*)*', redirect: '/' },
+  ],
 })
 
-router.beforeEach((to, from, next) => {
-  if (to.path !== '/login' && !localStorage.getItem('merchant_token')) {
-    next('/login')
-    return
-  }
-  if (to.path === '/login') {
-    next()
-    return
-  }
+router.beforeEach((to) => {
+  if (to.path === '/login') return true
+  if (!localStorage.getItem('merchant_token'))
+    return { path: '/login', query: { next: to.fullPath }, replace: true }
   try {
-    const allowed = JSON.parse(localStorage.getItem('merchant_menu_paths') || '[]')
-    if (allowed.length && !allowed.includes(to.path)) {
-      next(allowed[0] || '/')
-      return
-    }
+    const paths = JSON.parse(
+      localStorage.getItem('merchant_menu_paths') || '[]',
+    )
+    const allowed = Array.isArray(paths)
+      ? paths.filter(
+          (p) =>
+            p !== '/login' &&
+            router.getRoutes().some((r) => r.path === p && !r.redirect),
+        )
+      : []
+    if (allowed.length && !allowed.includes(to.path)) return allowed[0]
   } catch {
-    /* ignore */
+    localStorage.removeItem('merchant_menu_paths')
   }
-  next()
+  return true
 })
-
 export default router
