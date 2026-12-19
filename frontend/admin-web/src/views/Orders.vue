@@ -37,13 +37,15 @@
 </template>
 
 <script setup>
+import { useRoute } from 'vue-router'
 import { onMounted, reactive, ref } from 'vue'
 import { ElMessage } from 'element-plus'
 import http, { newIdempotentKey } from '../api'
 
 const loading = ref(false)
 const orders = ref([])
-const status = ref('PAID')
+const initial = useRoute().query.status
+const status = ref(initial === 'all' ? '' : initial === 'CREATED' ? 'CREATED' : 'PAID')
 const page = ref(1)
 const size = ref(10)
 const total = ref(0)

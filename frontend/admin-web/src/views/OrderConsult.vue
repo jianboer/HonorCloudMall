@@ -25,7 +25,7 @@
           </el-table>
           <el-pagination
             v-model:current-page="page"
-            small
+            size="small"
             layout="prev, pager, next"
             :total="total"
             :page-size="15"

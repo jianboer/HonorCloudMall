@@ -61,12 +61,13 @@
 </template>
 
 <script setup>
+import { useRoute } from 'vue-router'
 import { onMounted, ref } from 'vue'
 import { ElMessage } from 'element-plus'
 import http from '../api'
 
 const loading = ref(false)
-const tab = ref('outbox')
+const tab = ref(useRoute().query.tab === 'paypost' ? 'paypost' : 'outbox')
 const outboxRows = ref([])
 const payPostRows = ref([])
 const stats = ref(null)

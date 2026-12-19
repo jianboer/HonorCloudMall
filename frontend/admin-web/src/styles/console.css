@@ -1,0 +1,189 @@
+.console {
+  display: grid;
+  grid-template-columns: var(--hc-sidebar-w) minmax(0, 1fr);
+  min-height: 100vh;
+}
+.console.compact {
+  --hc-sidebar-w: 76px;
+}
+.console > aside {
+  display: flex;
+  flex-direction: column;
+  position: sticky;
+  top: 0;
+  height: 100vh;
+  border-right: 1px solid var(--hc-line);
+  background: var(--hc-sidebar);
+}
+.console .brand,
+.console nav :is(a, button),
+.topline,
+.control {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.console .brand {
+  padding: 21px 0 24px;
+  justify-content: center;
+  letter-spacing: 0.5px;
+  font-weight: 800;
+  font-size: 20px;
+}
+.console .brand small {
+  display: block;
+  font-size: 13px;
+  font-weight: 500;
+  margin-top: 4px;
+  letter-spacing: 1px;
+}
+.console nav {
+  padding: 4px 12px 22px;
+  overflow-y: auto;
+}
+.control,
+.console nav :is(a, button) {
+  background: transparent;
+  color: var(--hc-text);
+  font: inherit;
+  border: none;
+  cursor: pointer;
+  border-radius: 10px;
+  text-decoration: none;
+  box-sizing: border-box;
+}
+.console nav :is(a, button) {
+  width: 100%;
+  min-height: 46px;
+  padding: 0 14px;
+  font-size: 16px;
+  font-weight: 600;
+  margin: 3px 0;
+}
+.console nav svg,
+.control > svg {
+  width: 21px;
+  height: 21px;
+  flex-shrink: 0;
+}
+.console nav .arrow {
+  width: 16px;
+  margin-left: auto;
+}
+.console nav button[aria-expanded='true'] .arrow {
+  transform: rotate(180deg);
+}
+.console nav .children a {
+  font-size: 14px;
+  font-weight: 500;
+  min-height: 38px;
+  margin: 1px 0;
+}
+.console:not(.compact) .children a:before {
+  content: '';
+  width: 5px;
+  height: 5px;
+  margin: 0 4px 0 14px;
+  background: currentColor;
+  border-radius: 50%;
+}
+.console nav :is(a, button):hover,
+.control:hover,
+.console nav .parent {
+  background: var(--hc-soft);
+  color: var(--hc-strong);
+}
+.console nav a.router-link-exact-active {
+  color: white;
+  background: linear-gradient(100deg, var(--hc-primary), var(--hc-accent));
+  font-weight: 700;
+}
+.compact .brand div,
+.compact nav span {
+  display: none;
+}
+.compact nav a {
+  padding: 0;
+  justify-content: center;
+}
+.topline {
+  position: sticky;
+  top: 0;
+  background: var(--hc-surface);
+  border-bottom: 1px solid var(--hc-line);
+  height: 64px;
+  z-index: 50;
+  padding: 0 22px;
+}
+.control {
+  font-size: 15px;
+  padding: 9px;
+  gap: 8px;
+}
+.crumb span {
+  color: var(--hc-muted);
+}
+.topline .access {
+  margin-left: auto;
+}
+.account i {
+  color: var(--hc-primary);
+  background: var(--hc-soft);
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  width: 34px;
+  height: 34px;
+}
+.account i svg {
+  width: 19px;
+}
+.console main {
+  margin: auto;
+  max-width: 1720px;
+  padding: 22px;
+  overflow: auto;
+  scroll-margin-top: 70px;
+}
+.login-access,
+.console .skip {
+  position: fixed;
+  z-index: 100;
+  background: var(--hc-surface);
+  padding: 12px;
+}
+.login-access {
+  right: 18px;
+  bottom: 20px;
+}
+.console .skip {
+  top: -100px;
+}
+.console .skip:focus {
+  top: 0;
+}
+@media (max-width: 1150px) {
+  .console:not(.compact) {
+    --hc-sidebar-w: 190px;
+  }
+  .console main {
+    padding: 16px;
+  }
+  .console .brand {
+    font-size: 17px;
+  }
+  .console nav :is(a, button) {
+    font-size: 14px;
+    padding-inline: 10px;
+  }
+}
+@media (max-width: 850px) {
+  .crumb span,
+  .control span {
+    display: none;
+  }
+  .topline {
+    padding: 0 6px;
+    gap: 4px;
+  }
+}

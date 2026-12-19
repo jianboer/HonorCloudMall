@@ -1,6 +1,6 @@
 <template>
   <el-card v-loading="loading">
-    <el-table :data="list">
+    <el-checkbox v-model="pending" @change="() => { page = 1; load() }">只看待审核</el-checkbox><el-table :data="list">
       <el-table-column prop="id" label="ID" width="80" />
       <el-table-column prop="orderNo" label="订单号" />
       <el-table-column prop="reason" label="原因" show-overflow-tooltip />
@@ -25,10 +25,12 @@
 </template>
 
 <script setup>
+import { useRoute } from 'vue-router'
 import { onMounted, ref } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import http from '../api'
 
+const pending = ref(useRoute().query.status === 'PENDING')
 const loading = ref(false)
 const list = ref([])
 const page = ref(1)
@@ -40,7 +42,7 @@ onMounted(load)
 async function load() {
   loading.value = true
   try {
-    const res = await http.get('/aftersale/admin/requests', { params: { page: page.value, size: size.value } })
+    const res = await http.get('/aftersale/admin/requests', { params: { status: pending.value ? 'PENDING' : undefined, page: page.value, size: size.value } })
     list.value = res.records || []
     total.value = res.total || 0
   } finally { loading.value = false }

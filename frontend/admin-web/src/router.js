@@ -19,6 +19,7 @@ import OrderConsult from './views/OrderConsult.vue'
 const router = createRouter({
   history: createWebHistory(import.meta.env.BASE_URL),
   routes: [
+    { path: '/:pathMatch(.*)*', redirect: '/' },
     { path: '/login', component: Login },
     { path: '/', component: Dashboard },
     { path: '/products', component: Products },
@@ -49,7 +50,7 @@ router.beforeEach((to, from, next) => {
   }
   try {
     const allowed = JSON.parse(localStorage.getItem('admin_menu_paths') || '[]')
-    if (allowed.length && !allowed.includes(to.path)) {
+    if (Array.isArray(allowed) && allowed.length && !allowed.includes(to.path) && router.getRoutes().some(r => r.path === allowed[0] && !r.redirect)) {
       next(allowed[0] || '/')
       return
     }
