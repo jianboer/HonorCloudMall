@@ -31,6 +31,10 @@ import { ElMessage, ElMessageBox } from 'element-plus'
 import http, { saveAuthSession } from '../api'
 
 const router = useRouter()
+function afterLogin() {
+  const code = router.currentRoute.value.query.groupCode
+  return router.push(typeof code === 'string' && code ? {path:'/group-buy',query:{code}} : '/')
+}
 const loading = ref(false)
 const form = reactive({ username: 'buyer1', password: '123456' })
 
@@ -45,7 +49,7 @@ async function login() {
       localStorage.removeItem('offline_cart')
     }
     ElMessage.success('登录成功')
-    router.push('/')
+    afterLogin()
   } catch (e) {
     ElMessage.error(e.message)
   } finally {
@@ -66,7 +70,7 @@ async function register() {
     const data = await http.post('/auth/register', { ...form, nickname: form.username })
     saveAuthSession(data)
     ElMessage.success('注册并登录成功')
-    router.push('/')
+    afterLogin()
   } catch (e) {
     ElMessage.error(e.message)
   } finally {

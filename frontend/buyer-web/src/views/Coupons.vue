@@ -1,62 +1,112 @@
 <template>
-  <div>
-    <PageHeader title="优惠券中心" subtitle="领券下单更省，满减可叠加活动" />
-    <el-card v-loading="loading" class="coupon-center">
-      <el-tabs v-model="tab">
-        <el-tab-pane label="领券大厅" name="claim">
-          <el-radio-group v-model="catFilter" class="cat-filter">
-            <el-radio-button value="">全部</el-radio-button>
-            <el-radio-button v-for="c in categories" :key="c" :value="c">{{ c }}</el-radio-button>
-          </el-radio-group>
-          <el-row :gutter="16">
-            <el-col v-for="row in filteredAvailable" :key="row.code" :xs="24" :sm="12" :md="8">
-              <div class="coupon-ticket">
-                <div class="coupon-ticket__left">
-                  <span class="amt">¥{{ row.discountAmount }}</span>
-                  <span class="cond">满 {{ row.minAmount }} 可用</span>
-                </div>
-                <div class="coupon-ticket__right">
-                  <p class="coupon-title">{{ row.title }}</p>
-                  <p class="coupon-cat">{{ row.category || '通用券' }}</p>
-                  <el-button type="primary" size="small" round @click="claim(row.code)">立即领取</el-button>
-                </div>
-              </div>
-            </el-col>
-          </el-row>
-          <el-empty v-if="!filteredAvailable.length" description="暂无可用优惠券" />
-        </el-tab-pane>
-        <el-tab-pane label="我的券包" name="mine">
-          <el-segmented v-model="mineFilter" :options="['全部', '未使用', '已使用']" style="margin-bottom:12px" />
-          <el-table :data="filteredMine" size="small" stripe>
-            <el-table-column prop="code" label="券码" width="120" />
-            <el-table-column prop="title" label="标题" />
-            <el-table-column prop="category" label="分类" width="90" />
-            <el-table-column prop="discountAmount" label="面额" width="80" />
-            <el-table-column prop="claimStatus" label="状态" width="90">
-              <template #default="{ row }">
-                <el-tag :type="row.claimStatus === 'USED' ? 'info' : 'success'" round effect="light">
-                  {{ row.claimStatus === 'USED' ? '已使用' : '未使用' }}
-                </el-tag>
-              </template>
-            </el-table-column>
-            <el-table-column prop="usedOrderNo" label="使用订单" width="140" />
-          </el-table>
-        </el-tab-pane>
-      </el-tabs>
-    </el-card>
-  </div>
+  <section class="reward-page">
+    <RewardHeader title="优惠券中心" />
+    <div class="reward-panel">
+      <header class="reward-row">
+        <div class="reward-switch">
+          <button :aria-pressed="tab === 'claim'" @click="switchTab('claim')">
+            领券大厅</button
+          ><button :aria-pressed="tab === 'mine'" @click="switchTab('mine')">
+            我的券包（{{ mine.length }}）
+          </button>
+        </div>
+        <el-segmented
+          v-if="tab === 'mine'"
+          v-model="mineFilter"
+          :options="['全部', '未使用', '已使用']"
+        />
+        <div v-else class="category-switch">
+          <button
+            v-for="c in ['', ...categories]"
+            :key="c"
+            :aria-pressed="catFilter === c"
+            @click="catFilter = c"
+          >
+            {{ c || '全部' }}
+          </button>
+        </div>
+      </header>
+      <el-skeleton v-if="loading" animated />
+      <el-empty v-else-if="failed" description="优惠券加载失败"
+        ><el-button @click="reload">重试</el-button></el-empty
+      >
+      <div v-else-if="tickets.length" class="ticket-grid">
+        <article
+          class="ticket"
+          v-for="row in tickets"
+          :key="row.code"
+          :class="{ spent: row.claimStatus === 'USED' }"
+        >
+          <div>
+            <strong>¥{{ row.discountAmount }}</strong
+            >满 {{ row.minAmount }} 元可用
+          </div>
+          <section>
+            <h3>{{ row.title }}</h3>
+            <p>{{ row.category || '通用' }} · {{ row.code }}</p>
+            <template v-if="tab === 'claim'"
+              ><el-button
+                v-if="owned(row)"
+                round
+                plain
+                @click="switchTab('mine')"
+                >已领取 · 查看</el-button
+              ><el-button
+                v-else
+                round
+                type="primary"
+                :loading="busy === row.code"
+                :disabled="!!busy"
+                @click="claim(row.code)"
+                >立即领取</el-button
+              ></template
+            >
+            <template v-else-if="row.claimStatus === 'USED'"
+              ><b>已使用</b>
+              <p v-if="row.usedOrderNo">订单 {{ row.usedOrderNo }}</p></template
+            >
+            <el-button
+              v-else
+              type="primary"
+              round
+              plain
+              @click="router.push('/cart')"
+              >去购物车使用</el-button
+            >
+          </section>
+        </article>
+      </div>
+      <el-empty v-else description="暂无符合条件的优惠券" />
+    </div>
+  </section>
 </template>
-
 <script setup>
+import RewardHeader from '../components/RewardHeader.vue'
+
 import { computed, onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
-import http from '../api'
-import PageHeader from '../components/PageHeader.vue'
+import http, { newIdempotentKey } from '../api'
+import { useRoute } from 'vue-router'
 
 const router = useRouter()
 const loading = ref(false)
-const tab = ref('claim')
+const route = useRoute()
+const tab = computed(() => (route.query.tab === 'mine' ? 'mine' : 'claim'))
+const busy = ref(''),
+  failed = ref(false)
+function switchTab(name) {
+  router.replace({
+    path: '/coupons',
+    query: name === 'mine' ? { tab: 'mine' } : {},
+  })
+}
+function owned(row) {
+  return mine.value.some((c) => c.code === row.code)
+}
+const tickets = computed(() =>
+  tab.value === 'mine' ? filteredMine.value : filteredAvailable.value,
+)
 const available = ref([])
 const mine = ref([])
 const catFilter = ref('')
@@ -69,26 +119,35 @@ const categories = computed(() => {
 
 const filteredAvailable = computed(() => {
   if (!catFilter.value) return available.value
-  return available.value.filter((c) => (c.category || '通用') === catFilter.value)
+  return available.value.filter(
+    (c) => (c.category || '通用') === catFilter.value,
+  )
 })
 
 const filteredMine = computed(() => {
-  if (mineFilter.value === '未使用') return mine.value.filter((m) => m.claimStatus === 'UNUSED')
-  if (mineFilter.value === '已使用') return mine.value.filter((m) => m.claimStatus === 'USED')
+  if (mineFilter.value === '未使用')
+    return mine.value.filter((m) => m.claimStatus === 'UNUSED')
+  if (mineFilter.value === '已使用')
+    return mine.value.filter((m) => m.claimStatus === 'USED')
   return mine.value
 })
 
 onMounted(async () => {
-  if (!localStorage.getItem('token')) { router.push('/login'); return }
+  if (!localStorage.getItem('token')) {
+    router.push('/login')
+    return
+  }
   await reload()
 })
 
 async function reload() {
   loading.value = true
+  failed.value = false
   try {
     available.value = await http.get('/promotions/coupons')
     mine.value = await http.get('/promotions/coupons/mine/detail')
   } catch (e) {
+    failed.value = true
     ElMessage.error(e.message)
   } finally {
     loading.value = false
@@ -96,69 +155,20 @@ async function reload() {
 }
 
 async function claim(code) {
-  await http.post(`/promotions/coupons/${code}/claim`)
-  ElMessage.success('领取成功')
-  reload()
+  if (busy.value) return
+  busy.value = code
+  try {
+    await http.post(
+      '/promotions/coupons/' + encodeURIComponent(code) + '/claim',
+      null,
+      { headers: { 'X-Idempotent-Key': newIdempotentKey() } },
+    )
+    ElMessage.success('领取成功')
+    await reload()
+  } catch (e) {
+    ElMessage.error(e.message)
+  } finally {
+    busy.value = ''
+  }
 }
 </script>
-
-<style scoped>
-.cat-filter {
-  margin-bottom: 20px;
-}
-
-.coupon-ticket {
-  display: flex;
-  margin-bottom: 16px;
-  border-radius: var(--hc-radius);
-  overflow: hidden;
-  box-shadow: var(--hc-shadow);
-  min-height: 120px;
-  background: #fff;
-}
-
-.coupon-ticket__left {
-  flex: 0 0 100px;
-  background: var(--hc-gradient-warm);
-  color: #fff;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  padding: 12px;
-}
-
-.coupon-ticket__left .amt {
-  font-size: 26px;
-  font-weight: 800;
-  line-height: 1;
-}
-
-.coupon-ticket__left .cond {
-  font-size: 11px;
-  margin-top: 8px;
-  opacity: 0.95;
-  text-align: center;
-}
-
-.coupon-ticket__right {
-  flex: 1;
-  padding: 16px 18px;
-  display: flex;
-  flex-direction: column;
-  justify-content: center;
-  gap: 8px;
-}
-
-.coupon-title {
-  margin: 0;
-  font-weight: 600;
-  font-size: 15px;
-}
-
-.coupon-cat {
-  margin: 0;
-  font-size: 12px;
-  color: var(--hc-muted);
-}
-</style>

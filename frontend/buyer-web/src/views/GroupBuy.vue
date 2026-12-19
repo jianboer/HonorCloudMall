@@ -1,278 +1,278 @@
 <template>
-  <div>
-    <PageHeader title="拼团特惠" subtitle="开团或参团，成团后按拼团价下单" />
-    <el-alert
-      v-if="sharedTeam"
-      type="success"
-      :closable="false"
-      show-icon
-      class="share-banner"
-      :title="`好友分享的拼团 · 口令 ${sharedTeam.shareCode} · ${sharedTeam.memberCount}/${sharedTeam.requiredMembers} 人`"
+  <section class="reward-page">
+    <RewardHeader title="拼团特惠" events />
+    <form class="reward-panel team-search" @submit.prevent="find">
+      <Users :size="20" /><b>好友邀约</b>
+      <el-input
+        v-model.trim="code"
+        clearable
+        placeholder="输入好友分享的拼团口令"
+        aria-label="拼团口令"
+      />
+      <el-button
+        round
+        native-type="submit"
+        type="primary"
+        :disabled="!code || busy"
+        >查看拼团</el-button
+      >
+    </form>
+    <section v-if="team" class="reward-panel team-info">
+      <header class="reward-row">
+        <h2>{{ team.activity?.title || '好友拼团' }} · {{ status }}</h2>
+        <el-button link type="primary" :disabled="busy" @click="refresh"
+          >刷新状态</el-button
+        >
+      </header>
+      <p v-if="team.activity">
+        拼团价 {{ money(team.activity.groupPrice) }}　{{ team.memberCount }} /
+        {{ team.requiredMembers }} 人
+        <span v-if="team.status === 'OPEN'"
+          >· 有效至 {{ dateText(team.expireAt) }}</span
+        >
+      </p>
+      <el-progress
+        :percentage="
+          Math.min(
+            100,
+            Math.round((100 * team.memberCount) / team.requiredMembers),
+          )
+        "
+        :show-text="false"
+      />
+      <div class="team-actions">
+        <span
+          >分享口令　<b>{{ team.shareCode }}</b></span
+        >
+        <el-button v-if="team.status === 'OPEN'" round plain @click="share"
+          >复制分享链接</el-button
+        >
+        <el-button
+          v-if="team.status === 'OPEN' && !amMember"
+          round
+          type="primary"
+          :loading="busy"
+          @click="join"
+          >加入此团</el-button
+        >
+        <el-button
+          v-if="team.status === 'SUCCESS' && amMember"
+          round
+          type="primary"
+          :loading="busy"
+          @click="openCheckout"
+          >拼团价下单</el-button
+        >
+        <el-button
+          v-else-if="team.status === 'SUCCESS' && !userId"
+          round
+          @click="login"
+          >登录查看参团资格</el-button
+        >
+        <span v-else-if="team.status === 'SUCCESS' && !amMember">此团已满</span>
+      </div>
+    </section>
+    <el-skeleton v-if="loading" animated />
+    <el-empty v-else-if="failed" description="活动加载失败"
+      ><el-button @click="load">重试</el-button></el-empty
     >
-      <template #default>
-        <span v-if="sharedTeam.status === 'SUCCESS'">已凑满，参团成员可下单。</span>
-        <span v-else-if="sharedTeam.status === 'OPEN'">还差 {{ sharedTeam.requiredMembers - sharedTeam.memberCount }} 人，快来参团吧。</span>
-        <span v-else>该团已结束。</span>
-        <el-button
-          v-if="sharedTeam.status === 'OPEN' && !amMember(sharedTeam)"
-          type="primary"
-          size="small"
-          style="margin-left:12px"
-          @click="joinShared"
-        >
-          加入此团
-        </el-button>
-        <el-button
-          v-if="sharedTeam.status === 'SUCCESS' && amMember(sharedTeam)"
-          type="warning"
-          size="small"
-          style="margin-left:12px"
-          @click="openCheckout(sharedTeam.teamId)"
-        >
-          拼团价下单
-        </el-button>
-      </template>
-    </el-alert>
-
-    <div v-loading="loading" class="grid">
-      <el-card v-for="act in activities" :key="act.id" shadow="hover" class="card">
-        <h3>{{ act.title }}</h3>
-        <p class="meta">商品 #{{ act.productId }} · SKU #{{ act.skuId }}</p>
-        <p class="price">
-          <span class="group">¥{{ act.groupPrice }}</span>
-          <span class="orig">¥{{ act.originalPrice }}</span>
-        </p>
-        <p class="meta">{{ act.requiredMembers }} 人成团 · {{ act.hoursToExpire || 24 }} 小时内有效</p>
-        <a class="view-link" @click.prevent="router.push(`/products/${act.productId}`)">查看商品</a>
-        <div class="actions">
-          <el-button type="primary" round @click="openTeam(act.id)">我要开团</el-button>
-        </div>
-      </el-card>
-      <el-empty v-if="!loading && !activities.length" description="暂无进行中的拼团活动" />
-    </div>
-
-    <el-dialog v-model="teamDialog" title="拼团详情" width="460px">
-      <template v-if="currentTeam">
-        <p><b>{{ currentTeam.activity?.title }}</b></p>
-        <p>状态：{{ teamStatusLabel(currentTeam.status) }} · {{ currentTeam.memberCount }}/{{ currentTeam.requiredMembers }}</p>
-        <p>分享口令：<code>{{ currentTeam.shareCode }}</code></p>
-        <el-button size="small" @click="copyShare(currentTeam)">复制分享链接</el-button>
-        <el-divider />
-        <el-button
-          v-if="currentTeam.status === 'OPEN' && !amMember(currentTeam)"
-          type="primary"
-          @click="joinTeam(currentTeam.teamId)"
-        >
-          加入拼团
-        </el-button>
-        <el-button
-          v-if="currentTeam.status === 'SUCCESS' && amMember(currentTeam)"
-          type="warning"
-          @click="openCheckout(currentTeam.teamId)"
-        >
-          拼团价下单
-        </el-button>
-      </template>
-    </el-dialog>
-
-    <el-dialog v-model="checkoutVisible" title="拼团下单" width="420px">
-      <el-select v-model="addressId" placeholder="收货地址" style="width:100%">
-        <el-option v-for="a in addresses" :key="a.id" :label="`${a.receiverName} ${a.detail}`" :value="a.id" />
+    <DealGrid
+      v-else-if="items.length"
+      :items="items"
+      label="我要开团"
+      :busy="busy"
+      @action="openTeam"
+    />
+    <el-empty v-else class="reward-panel" description="暂无进行中的拼团活动" />
+    <el-dialog
+      v-model="checkout"
+      title="确认拼团订单"
+      width="460px"
+      :close-on-click-modal="false"
+      :show-close="!busy"
+      :close-on-press-escape="!busy"
+    >
+      <p class="offer-summary">
+        <b>{{ team?.activity?.title }}</b
+        ><strong>{{ money(team?.activity?.groupPrice) }}</strong>
+      </p>
+      <el-select
+        v-model="addressId"
+        placeholder="收货地址"
+        aria-label="收货地址"
+      >
+        <el-option
+          v-for="a in addresses"
+          :key="a.id"
+          :label="
+            [
+              a.receiverName,
+              a.receiverPhone,
+              a.province,
+              a.city,
+              a.district,
+              a.detail,
+            ]
+              .filter(Boolean)
+              .join(' ')
+          "
+          :value="a.id"
+        />
       </el-select>
-      <template #footer>
-        <el-button @click="checkoutVisible = false">取消</el-button>
-        <el-button type="primary" :loading="submitting" @click="submitGroupOrder">提交订单</el-button>
-      </template>
+      <template #footer
+        ><el-button :disabled="busy" @click="checkout = false">取消</el-button
+        ><el-button
+          type="primary"
+          :loading="busy"
+          :disabled="!addressId"
+          @click="submit"
+          >提交订单</el-button
+        ></template
+      >
     </el-dialog>
-  </div>
+  </section>
 </template>
-
 <script setup>
-import { onMounted, ref } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { ElMessage } from 'element-plus'
+import { ElMessage, ElMessageBox } from 'element-plus'
+import { Users } from '@lucide/vue'
+import { money } from '../utils/cartLines'
+import { dateText } from '../utils/orders'
+import { useAccountList } from '../utils/accountList'
+import { loadOffers } from '../utils/offers'
 import http, { newIdempotentKey } from '../api'
-import PageHeader from '../components/PageHeader.vue'
-
-const router = useRouter()
-const route = useRoute()
-const loading = ref(false)
-const activities = ref([])
-const sharedTeam = ref(null)
-const teamDialog = ref(false)
-const currentTeam = ref(null)
-const checkoutVisible = ref(false)
-const addresses = ref([])
-const addressId = ref(null)
-const pendingTeamId = ref(null)
-const submitting = ref(false)
-const myUserId = ref(null)
-
-function teamStatusLabel(s) {
-  if (s === 'OPEN') return '拼团中'
-  if (s === 'SUCCESS') return '已成团'
-  if (s === 'FAILED') return '已失败'
-  return s
+import RewardHeader from '../components/RewardHeader.vue'
+import DealGrid from '../components/DealGrid.vue'
+const router = useRouter(),
+  route = useRoute()
+const {
+  rows: items,
+  loading,
+  failed,
+  load,
+} = useAccountList(() => loadOffers('group-buy'))
+const code = ref(''),
+  team = ref(null),
+  busy = ref(false),
+  checkout = ref(false),
+  addresses = ref([]),
+  addressId = ref(null)
+const userId = ref(Number(localStorage.getItem('userId')))
+const amMember = computed(
+  () => !!userId.value && team.value?.memberUserIds?.includes(userId.value),
+)
+const status = computed(
+  () =>
+    ({ OPEN: '拼团中', SUCCESS: '已成团', FAILED: '未成团' })[
+      team.value?.status
+    ] || '已结束',
+)
+const base = '/promotions/group-buy/'
+function login() {
+  return router.push({
+    path: '/login',
+    query: { groupCode: team.value?.shareCode || route.query.code },
+  })
 }
-
-function amMember(team) {
-  if (!team?.memberUserIds?.length || !myUserId.value) return false
-  return team.memberUserIds.includes(myUserId.value)
-}
-
-onMounted(async () => {
-  loading.value = true
+async function run(action) {
+  if (busy.value) return
+  busy.value = true
   try {
-    activities.value = await http.get('/promotions/group-buy/ongoing')
-    const code = route.query.code
-    if (code) {
-      sharedTeam.value = await http.get(`/promotions/group-buy/teams/code/${encodeURIComponent(code)}`)
-    }
-    if (localStorage.getItem('token')) {
-      try {
-        const me = await http.get('/users/me')
-        myUserId.value = me.id
-      } catch { /* ignore */ }
-    }
+    await action()
   } catch (e) {
-    ElMessage.error(e.message)
+    ElMessage.error(e.message || '操作失败')
   } finally {
-    loading.value = false
+    busy.value = false
   }
-})
-
-function requireLogin() {
-  if (!localStorage.getItem('token')) {
-    ElMessage.warning('请先登录')
-    router.push('/login')
-    return false
-  }
-  return true
 }
-
-async function openTeam(activityId) {
-  if (!requireLogin()) return
-  try {
-    const team = await http.post(`/promotions/group-buy/activities/${activityId}/open`)
-    currentTeam.value = team
-    sharedTeam.value = team
-    teamDialog.value = true
-    const me = await http.get('/users/me')
-    myUserId.value = me.id
+async function refresh() {
+  const id = team.value?.shareCode || route.query.code
+  if (!id) return
+  await run(async () => {
+    const result = await http.get(base + 'teams/code/' + encodeURIComponent(id))
+    if (route.query.code === id) team.value = result
+  })
+}
+watch(
+  () => route.query.code,
+  async (value) => {
+    code.value = String(value || '')
+    checkout.value = false
+    if (team.value?.shareCode === value) return
+    team.value = null
+    if (value) await refresh()
+  },
+  { immediate: true },
+)
+if (!userId.value && localStorage.getItem('token'))
+  http
+    .get('/users/me')
+    .then((me) => (userId.value = me.id))
+    .catch(() => {})
+function find() {
+  if (!code.value) return
+  if (code.value === route.query.code) return refresh()
+  router.push({ path: '/group-buy', query: { code: code.value } })
+}
+function openTeam(item) {
+  if (!localStorage.getItem('token')) return login()
+  run(async () => {
+    team.value = await http.post(base + 'activities/' + item.id + '/open')
+    await router.replace({
+      path: '/group-buy',
+      query: { code: team.value.shareCode },
+    })
+    window.scrollTo(0, 0)
     ElMessage.success('开团成功，分享给好友一起拼')
-  } catch (e) {
-    ElMessage.error(e.message)
+  })
+}
+function join() {
+  if (!localStorage.getItem('token')) return login()
+  run(async () => {
+    team.value = await http.post(base + 'teams/' + team.value.teamId + '/join')
+    ElMessage.success(
+      team.value.status === 'SUCCESS' ? '拼团成功，可以下单了' : '已加入拼团',
+    )
+  })
+}
+async function share() {
+  const url =
+    location.origin +
+    '/group-buy?code=' +
+    encodeURIComponent(team.value.shareCode)
+  try {
+    await navigator.clipboard.writeText(url)
+    ElMessage.success('分享链接已复制')
+  } catch {
+    await ElMessageBox.alert(url, '请复制分享链接').catch(() => {})
   }
 }
-
-async function joinTeam(teamId) {
-  if (!requireLogin()) return
-  try {
-    const team = await http.post(`/promotions/group-buy/teams/${teamId}/join`)
-    currentTeam.value = team
-    sharedTeam.value = team
-    const me = await http.get('/users/me')
-    myUserId.value = me.id
-    if (team.status === 'SUCCESS') {
-      ElMessage.success('拼团成功，可以下单啦')
-    } else {
-      ElMessage.success('参团成功')
+function openCheckout() {
+  if (!localStorage.getItem('token')) return login()
+  run(async () => {
+    addresses.value = await http.get('/users/addresses')
+    if (!addresses.value.length) {
+      ElMessage.warning('请先添加收货地址')
+      return router.push('/addresses')
     }
-  } catch (e) {
-    ElMessage.error(e.message)
-  }
+    addressId.value = (
+      addresses.value.find((a) => a.isDefault) || addresses.value[0]
+    ).id
+    checkout.value = true
+  })
 }
-
-async function joinShared() {
-  if (!sharedTeam.value) return
-  await joinTeam(sharedTeam.value.teamId)
-}
-
-function copyShare(team) {
-  const url = `${window.location.origin}/group-buy?code=${team.shareCode}`
-  navigator.clipboard.writeText(url).then(
-    () => ElMessage.success('分享链接已复制'),
-    () => ElMessage.info(`请手动复制：${url}`)
-  )
-}
-
-async function openCheckout(teamId) {
-  if (!requireLogin()) return
-  pendingTeamId.value = teamId
-  addresses.value = await http.get('/users/addresses')
-  if (!addresses.value.length) {
-    ElMessage.warning('请先添加收货地址')
-    router.push('/addresses')
+function submit() {
+  if (!addressId.value || team.value?.status !== 'SUCCESS' || !amMember.value)
     return
-  }
-  addressId.value = addresses.value.find((a) => a.isDefault === 1)?.id ?? addresses.value[0].id
-  checkoutVisible.value = true
-}
-
-async function submitGroupOrder() {
-  if (!pendingTeamId.value || !addressId.value) return
-  submitting.value = true
-  try {
+  run(async () => {
     const detail = await http.post(
       '/trade/orders/group-buy',
-      { teamId: pendingTeamId.value, addressId: addressId.value },
-      { headers: { 'X-Idempotent-Key': newIdempotentKey() } }
+      { teamId: team.value.teamId, addressId: addressId.value },
+      { headers: { 'X-Idempotent-Key': newIdempotentKey() } },
     )
-    checkoutVisible.value = false
-    ElMessage.success('拼团订单已创建')
-    router.push(`/orders/${detail.order.id}`)
-  } catch (e) {
-    ElMessage.error(e.message)
-  } finally {
-    submitting.value = false
-  }
+    checkout.value = false
+    router.push('/orders/' + detail.order.id)
+  })
 }
 </script>
-
-<style scoped>
-.grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
-  gap: 20px;
-}
-.card h3 {
-  margin: 0 0 8px;
-}
-.meta {
-  font-size: 13px;
-  color: var(--hc-muted);
-  margin: 0 0 8px;
-}
-.price {
-  margin: 0 0 8px;
-}
-.price .group {
-  font-size: 22px;
-  font-weight: 700;
-  color: #dc2626;
-  margin-right: 8px;
-}
-.price .orig {
-  text-decoration: line-through;
-  color: var(--hc-muted);
-  font-size: 14px;
-}
-.view-link {
-  font-size: 13px;
-  color: var(--el-color-primary);
-  cursor: pointer;
-  display: inline-block;
-  margin-bottom: 12px;
-}
-.actions {
-  margin-top: 8px;
-}
-.share-banner {
-  margin-bottom: 16px;
-}
-code {
-  background: #f1f5f9;
-  padding: 2px 6px;
-  border-radius: 4px;
-}
-</style>

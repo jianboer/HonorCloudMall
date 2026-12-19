@@ -1,85 +1,99 @@
 <template>
-  <div v-loading="loading">
-    <PageHeader title="我的钱包" subtitle="模拟充值，下单时可选余额支付" />
-    <div class="wallet-balance">
-      <p class="wallet-label">可用余额</p>
-      <p class="wallet-amount">¥{{ wallet?.balance ?? '0.00' }}</p>
-    </div>
-    <el-card style="max-width:480px">
-      <template #header>模拟充值</template>
-      <div class="recharge-row">
-        <el-input-number v-model="amount" :min="1" :step="100" size="large" controls-position="right" />
-        <el-button type="primary" size="large" @click="recharge">充值</el-button>
+  <section class="reward-page">
+    <RewardHeader title="我的钱包" />
+    <div class="reward-hero" v-loading="loading">
+      <Wallet />
+      <div>
+        <small>可用余额（元）</small
+        ><strong>{{ wallet ? money(wallet.balance) : '—' }}</strong>
       </div>
-      <p class="tip">支付订单时选择「余额支付」即可扣减钱包余额。</p>
-    </el-card>
-  </div>
+      <router-link to="/orders">查看我的订单 →</router-link>
+    </div>
+    <section class="reward-panel">
+      <h2>模拟充值</h2>
+      <p>充值后可在收银台选择余额支付，不涉及真实资金。</p>
+      <div class="presets">
+        <button
+          v-for="v in [50, 100, 200, 500, 1000]"
+          :key="v"
+          :aria-pressed="amount === v"
+          @click="amount = v"
+        >
+          ¥{{ v }}
+        </button>
+      </div>
+      <div class="recharge">
+        <span>充值金额</span
+        ><el-input-number
+          v-model="amount"
+          :min="1"
+          :precision="2"
+          :controls="false"
+          aria-label="充值金额"
+        />
+        <el-button
+          round
+          type="primary"
+          :loading="saving"
+          :disabled="!wallet || !amount"
+          @click="recharge"
+          >模拟充值</el-button
+        >
+        <el-button v-if="!wallet && !loading" @click="load"
+          >重新加载余额</el-button
+        >
+      </div>
+    </section>
+  </section>
 </template>
-
 <script setup>
-import { onMounted, ref } from 'vue'
+import { ref, onMounted } from 'vue'
+import { Wallet } from '@lucide/vue'
 import { useRouter } from 'vue-router'
-import { ElMessage } from 'element-plus'
-import http from '../api'
-import PageHeader from '../components/PageHeader.vue'
-
+import { ElMessage, ElMessageBox } from 'element-plus'
+import RewardHeader from '../components/RewardHeader.vue'
+import { money } from '../utils/cartLines'
+import http, { newIdempotentKey } from '../api'
 const router = useRouter()
-const loading = ref(false)
-const wallet = ref(null)
-const amount = ref(500)
-
-onMounted(async () => {
-  if (!localStorage.getItem('token')) { router.push('/login'); return }
+const amount = ref(500),
+  wallet = ref(null),
+  loading = ref(false),
+  saving = ref(false)
+onMounted(load)
+async function load() {
+  if (!localStorage.getItem('token')) return router.replace('/login')
   loading.value = true
   try {
     wallet.value = await http.get('/users/wallet')
+  } catch (e) {
+    wallet.value = null
+    ElMessage.error(e.message)
   } finally {
     loading.value = false
   }
-})
-
+}
 async function recharge() {
-  await http.post('/users/wallet/recharge', { amount: amount.value })
-  ElMessage.success('充值成功')
-  wallet.value = await http.get('/users/wallet')
+  if (saving.value || !amount.value) return
+  saving.value = true
+  const value = amount.value
+  try {
+    await ElMessageBox.confirm(
+      '将向商城钱包模拟充值 ' + money(value),
+      '确认金额',
+      { confirmButtonText: '确认充值', cancelButtonText: '取消' },
+    )
+    await http.post(
+      '/users/wallet/recharge',
+      { amount: value },
+      { headers: { 'X-Idempotent-Key': newIdempotentKey() } },
+    )
+    ElMessage.success('充值成功')
+    await load()
+  } catch (e) {
+    if (e !== 'cancel' && e !== 'close')
+      ElMessage.error(e.message || '充值失败')
+  } finally {
+    saving.value = false
+  }
 }
 </script>
-
-<style scoped>
-.wallet-balance {
-  max-width: 480px;
-  margin-bottom: 20px;
-  padding: 28px 32px;
-  border-radius: var(--hc-radius);
-  background: var(--hc-gradient-brand);
-  color: #fff;
-  box-shadow: 0 12px 36px rgba(194, 76, 0, 0.12);
-}
-
-.wallet-label {
-  margin: 0 0 8px;
-  font-size: 14px;
-  opacity: 0.9;
-}
-
-.wallet-amount {
-  margin: 0;
-  font-size: 40px;
-  font-weight: 800;
-  letter-spacing: -0.03em;
-}
-
-.recharge-row {
-  display: flex;
-  gap: 12px;
-  flex-wrap: wrap;
-  align-items: center;
-}
-
-.tip {
-  color: var(--hc-muted);
-  font-size: 13px;
-  margin-top: 16px;
-  line-height: 1.6;
-}
-</style>
