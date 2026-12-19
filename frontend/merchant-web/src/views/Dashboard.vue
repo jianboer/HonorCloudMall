@@ -1,128 +1,564 @@
 <template>
-  <div v-loading="loading">
-    <h2 class="page-title" style="margin-bottom:16px">店铺概览</h2>
-
-    <el-card class="shop-card" style="margin-bottom:20px">
-      <template #header>店铺信息</template>
-      <div v-if="shop" class="shop-head">
+  <div class="dash" v-loading="loading">
+    <div class="heading">
+      <h1>经营概览</h1>
+      <span v-if="shop" :title="shop.intro"
+        >{{ shop.name }} · {{ shop.status === 1 ? '营业中' : '休息中' }}</span
+      >
+      <button @click="load" :disabled="loading">
+        <RefreshCw :size="15" />刷新数据
+      </button>
+    </div>
+    <small v-if="failed" role="alert">部分数据加载失败，请刷新重试</small>
+    <div class="kpis">
+      <section v-for="[icon, label, value, sub] in metrics" :key="label">
+        <i><component :is="icon" /></i>
         <div>
-          <p class="shop-name">{{ shop.name }}</p>
-          <p class="shop-intro">{{ shop.intro || '暂无简介' }}</p>
-          <el-tag :type="shop.status === 1 ? 'success' : 'info'" round>
-            {{ shop.status === 1 ? '营业中' : '休息' }}
-          </el-tag>
+          {{ label }}<strong>{{ value ?? '—' }}</strong
+          ><small>{{ sub }}</small>
         </div>
-      </div>
-      <el-empty v-else description="未绑定店铺" />
-    </el-card>
-
-    <el-row v-if="stats" :gutter="16">
-      <el-col :xs="12" :sm="6">
-        <div class="stat-card">
-          <div class="stat-card__label">相关订单</div>
-          <div class="stat-card__value">{{ stats.orderCount }}</div>
+      </section>
+    </div>
+    <div class="split">
+      <section class="trend">
+        <h2>
+          订单金额 <span>按下单先后 · 元</span
+          ><select v-model.number="limit" aria-label="订单样本数量">
+            <option v-for="n in [5, 10, 20]" :key="n" :value="n">
+              最近 {{ n }} 笔
+            </option>
+          </select>
+        </h2>
+        <div class="plot" v-if="points.length">
+          <div class="tick" v-for="n in 5" :key="n">
+            <span>{{ (5 - n) * step }}</span>
+          </div>
+          <svg
+            viewBox="0 0 100 100"
+            preserveAspectRatio="none"
+            aria-hidden="true"
+          >
+            <defs>
+              <linearGradient id="wash" x2="0" y2="1">
+                <stop stop-color="currentColor" stop-opacity=".46" />
+                <stop offset="1" stop-color="currentColor" stop-opacity=".04" />
+              </linearGradient>
+            </defs>
+            <path
+              v-if="points.length > 1"
+              :d="'M' + line + ' L100,100 L0,100Z'"
+              fill="url(#wash)"
+            />
+            <polyline
+              :points="line"
+              stroke="currentColor"
+              stroke-width="3"
+              stroke-linejoin="round"
+              vector-effect="non-scaling-stroke"
+              fill="none"
+            />
+          </svg>
+          <el-tooltip
+            v-for="(o, j) in points"
+            :key="o.id"
+            :content="date(o) + ' · ' + money(o.payAmount)"
+            placement="top"
+          >
+            <button
+              class="dot"
+              :style="{ left: o.x + '%', top: o.y + '%' }"
+              :aria-label="date(o) + money(o.payAmount)"
+            >
+              <span
+                v-if="
+                  (j % Math.ceil(points.length / 5) === 0 &&
+                    points.length - 1 - j >= Math.ceil(points.length / 6)) ||
+                  j === points.length - 1
+                "
+                :style="{ top: (100 - o.y) * 1.42 + 15 + 'px' }"
+                >第 {{ j + 1 }} 笔</span
+              >
+            </button></el-tooltip
+          >
         </div>
-      </el-col>
-      <el-col :xs="12" :sm="6">
-        <div class="stat-card">
-          <div class="stat-card__label">待发货</div>
-          <div class="stat-card__value">{{ stats.waitShipCount }}</div>
+        <p v-else>
+          {{
+            !can('/orders')
+              ? '当前账号未开放订单查看权限'
+              : orders
+                ? '暂无订单'
+                : '暂无订单数据'
+          }}
+        </p>
+      </section>
+      <section>
+        <h2>待办事项</h2>
+        <router-link
+          v-for="[url, icon, label, count] in tasks"
+          :key="url"
+          :to="url"
+          class="task"
+          ><i><component :is="icon" /></i>{{ label }}<b>{{ count ?? '—' }}</b
+          ><ChevronRight :size="16"
+        /></router-link>
+        <button class="task" @click="inventory = true">
+          <i><Boxes /></i>低库存规格<b>{{ stock?.length ?? '—' }}</b
+          ><ChevronRight :size="16" />
+        </button>
+      </section>
+    </div>
+    <div class="split">
+      <section>
+        <h2>
+          最近订单<router-link v-if="can('/orders')" to="/orders"
+            >订单管理 →</router-link
+          >
+        </h2>
+        <table v-if="orders?.length">
+          <thead>
+            <tr>
+              <th>订单编号</th>
+              <th>订单金额</th>
+              <th>下单时间</th>
+              <th>状态</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr v-for="o in orders.slice(0, 3)" :key="o.id">
+              <td>{{ o.orderNo }}</td>
+              <td>{{ money(o.payAmount) }}</td>
+              <td>{{ date(o).slice(5, 16) }}</td>
+              <td>
+                <em :class="{ pending: o.status === 'PAID' }">{{
+                  statuses[o.status] || o.status
+                }}</em>
+              </td>
+            </tr>
+          </tbody>
+        </table>
+        <p v-else>{{ orders ? '暂无订单' : '暂无可显示的订单数据' }}</p>
+      </section>
+      <section>
+        <h2>快捷入口</h2>
+        <div class="links">
+          <router-link v-for="[url, icon, label] in links" :key="url" :to="url"
+            ><component :is="icon" />{{ label }}</router-link
+          >
         </div>
-      </el-col>
-      <el-col :xs="12" :sm="6">
-        <div class="stat-card">
-          <div class="stat-card__label">成交件数</div>
-          <div class="stat-card__value">{{ stats.productSkuSold }}</div>
-        </div>
-      </el-col>
-      <el-col :xs="12" :sm="6">
-        <div class="stat-card">
-          <div class="stat-card__label">本店成交额</div>
-          <div class="stat-card__value">¥{{ stats.revenue }}</div>
-        </div>
-      </el-col>
-    </el-row>
-
-    <el-card style="margin-top:20px">
-      <template #header>本店低库存 SKU（&lt;10）</template>
-      <el-table :data="lowStock" size="small" stripe>
-        <el-table-column prop="skuId" label="sku_id" width="100" />
-        <el-table-column prop="available" label="可用" />
-        <el-table-column prop="locked" label="锁定" />
-      </el-table>
-    </el-card>
-
-    <el-card v-if="stats" style="margin-top:20px">
-      <template #header>数据中心</template>
-      <el-descriptions :column="2" border>
-        <el-descriptions-item label="已支付及后续">{{ stats.paidCount }}</el-descriptions-item>
-        <el-descriptions-item label="已完成">{{ stats.completedCount }}</el-descriptions-item>
-      </el-descriptions>
-      <p class="foot-hint">数据按本店商品参与的订单实时汇总。</p>
-    </el-card>
-
-    <RoleAgentPanel api-prefix="/search/agent/merchant" title="店铺 Agent" />
+      </section>
+    </div>
+    <el-dialog
+      v-model="inventory"
+      title="低库存预警 · 可用库存少于 10 件"
+      width="min(540px,90vw)"
+    >
+      <el-table
+        :data="stock || []"
+        :empty-text="stock ? '暂无低库存商品' : '库存数据暂不可用'"
+        ><el-table-column prop="skuId" label="规格编号" /><el-table-column
+          prop="available"
+          label="可用" /><el-table-column
+          prop="locked"
+          label="锁定" /></el-table
+    ></el-dialog>
   </div>
+  <RoleAgentPanel api-prefix="/search/agent/merchant" title="店铺 Agent" />
 </template>
-
 <script setup>
-import { onMounted, onUnmounted, ref } from 'vue'
-import { ElMessage } from 'element-plus'
+import { ref, computed, onMounted } from 'vue'
+import {
+  Wallet,
+  ClipboardList,
+  Truck,
+  Boxes,
+  MessageCircle,
+  ChevronRight,
+  SquarePlus,
+  Images,
+  RefreshCw,
+  Package,
+} from '@lucide/vue'
 import http, { merchantShopParams } from '../api'
 import RoleAgentPanel from '../components/RoleAgentPanel.vue'
-
-const loading = ref(false)
-const shop = ref(null)
-const stats = ref(null)
-const lowStock = ref([])
-
-onMounted(() => {
-  load()
-  window.addEventListener('merchant-shop-changed', load)
+const allowed = JSON.parse(localStorage.getItem('merchant_menu_paths') || '[]')
+const can = (url) => allowed.includes(url)
+const shop = ref(),
+  stats = ref(),
+  stock = ref(),
+  orders = ref(),
+  reviews = ref(),
+  inventory = ref(false),
+  loading = ref(false),
+  failed = ref(false),
+  limit = ref(10)
+const statuses = {
+  PAID: '待发货',
+  CREATED: '待付款',
+  SHIPPED: '已发货',
+  COMPLETED: '已完成',
+  CANCELLED: '已取消',
+  CANCELED: '已取消',
+  REFUNDED: '已退款',
+  REFUNDING: '退款中',
+  CLOSED: '已关闭',
+}
+const date = (o) => o.createdAt?.replace('T', ' ').slice(0, 16) || '—'
+const money = (n) =>
+  n == null
+    ? '—'
+    : '¥' +
+      Number(n).toLocaleString('zh-CN', {
+        minimumFractionDigits: 2,
+        maximumFractionDigits: 2,
+      })
+const metrics = computed(() => {
+  const s = stats.value || {}
+  return [
+    [Wallet, '本店成交额', money(s.revenue), '累计成交'],
+    [
+      ClipboardList,
+      '相关订单',
+      s.orderCount,
+      '已完成 ' + (s.completedCount ?? '—') + ' 单',
+    ],
+    [
+      Truck,
+      '待发货',
+      s.waitShipCount,
+      '已支付及后续 ' + (s.paidCount ?? '—') + ' 单',
+    ],
+    [Package, '成交件数', s.productSkuSold, '累计销量'],
+  ]
 })
-onUnmounted(() => window.removeEventListener('merchant-shop-changed', load))
-
+const tasks = computed(() =>
+  [
+    ['/orders', Truck, '待发货订单', stats.value?.waitShipCount],
+    [
+      '/reviews',
+      MessageCircle,
+      '待回复评价',
+      reviews.value?.filter((r) => !r.merchantReply).length,
+    ],
+  ].filter(([url]) => can(url)),
+)
+const links = [
+  ['/products', SquarePlus, '发布商品'],
+  ['/orders', Truck, '订单发货'],
+  ['/banners', Images, '店铺轮播'],
+  ['/reviews', MessageCircle, '评价回复'],
+].filter(([url]) => can(url))
+const sample = computed(() =>
+  (orders.value || []).slice(0, limit.value).reverse(),
+)
+const step = computed(() => {
+  const v = Math.max(1, ...sample.value.map((o) => o.payAmount)) / 4
+  const unit = 10 ** Math.max(0, Math.floor(Math.log10(v)) - 1)
+  return Math.ceil(v / unit) * unit
+})
+const points = computed(() =>
+  sample.value.map((o, j, a) => ({
+    ...o,
+    x: a.length === 1 ? 50 : (j * 100) / (a.length - 1),
+    y: 100 - (o.payAmount * 25) / step.value,
+  })),
+)
+const line = computed(() => points.value.map((o) => o.x + ',' + o.y).join(' '))
 async function load() {
   loading.value = true
-  try {
-    const [s, st, low] = await Promise.all([
-      http.get('/merchant/shop', { params: merchantShopParams() }),
-      http.get('/merchant/orders/stats', { params: merchantShopParams() }),
-      http.get('/inventory/merchant/low-stock', { params: merchantShopParams({ threshold: 10 }) })
-    ])
-    shop.value = s
-    stats.value = st
-    lowStock.value = low || []
-  } catch (e) {
-    ElMessage.error(e.message)
-  } finally {
-    loading.value = false
+  failed.value = false
+  async function read(target, url, extra) {
+    try {
+      const data = await http.get(url, { params: merchantShopParams(extra) })
+      target.value = data?.records ?? data
+    } catch {
+      target.value = null
+      failed.value = true
+    }
+  }
+  await Promise.all([
+    read(shop, '/merchant/shop'),
+    read(stats, '/merchant/orders/stats'),
+    read(stock, '/inventory/merchant/low-stock', { threshold: 10 }),
+    can('/orders') && read(orders, '/merchant/orders', { page: 1, size: 20 }),
+    can('/reviews') && read(reviews, '/merchant/reviews'),
+  ])
+  loading.value = false
+}
+onMounted(load)
+</script>
+<style scoped>
+.dash {
+  --accent: var(--hc-accent);
+  --tint: var(--hc-soft);
+  font-size: 15px;
+}
+.heading,
+h2,
+.task,
+.kpis section,
+.heading button {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+h1,
+h2 {
+  margin: 0;
+}
+h1 {
+  font-size: 27px;
+}
+h2 {
+  font-size: 19px;
+  margin-bottom: 14px;
+}
+.heading span,
+h2 span,
+small,
+p {
+  font-size: 13px;
+  color: var(--hc-muted);
+  font-weight: 400;
+}
+button,
+select {
+  font: inherit;
+  cursor: pointer;
+  border: 0;
+  background: none;
+  color: inherit;
+  padding: 0;
+}
+.heading button,
+select,
+h2 a {
+  margin-left: auto;
+  font-size: 14px;
+}
+.heading button,
+select {
+  border: 1px solid var(--hc-line);
+  border-radius: 8px;
+  background: white;
+  padding: 7px 12px;
+}
+.kpis,
+.split,
+.links {
+  display: grid;
+  gap: 16px;
+  margin: 16px 0;
+}
+.kpis {
+  grid-template-columns: repeat(4, 1fr);
+}
+.split {
+  grid-template-columns: minmax(0, 2.15fr) minmax(255px, 1fr);
+}
+section {
+  padding: 19px;
+  background: white;
+  border: 1px solid var(--hc-line);
+  border-radius: 14px;
+  box-shadow: var(--hc-shadow);
+  min-width: 0;
+}
+.kpis section {
+  align-items: flex-start;
+  background: linear-gradient(125deg, var(--tint), white 85%);
+  padding: 18px 14px;
+  gap: 10px;
+  font-weight: 600;
+}
+.kpis section:first-child {
+  background: linear-gradient(115deg, var(--hc-accent), var(--hc-primary));
+  color: white;
+}
+.kpis section:first-child small,
+.kpis section:first-child i {
+  color: white;
+}
+.kpis section:first-child i {
+  background: #ffffff36;
+}
+i {
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 12px;
+  background: var(--tint);
+  color: var(--accent);
+}
+.kpis i {
+  background: white;
+}
+strong {
+  display: block;
+  font-size: clamp(22px, 2vw, 32px);
+  margin: 6px 0;
+  letter-spacing: -0.5px;
+}
+a {
+  text-decoration: none;
+  color: var(--hc-strong);
+}
+.task {
+  height: 63px;
+  width: 100%;
+  font-weight: 500;
+  color: inherit;
+  border-top: 1px solid var(--hc-line);
+}
+.task:hover,
+.links a:hover,
+.heading button:hover {
+  background: var(--tint);
+  color: var(--hc-strong);
+}
+.task b {
+  margin-left: auto;
+  font-size: 19px;
+}
+.task:last-child i {
+  color: #c48800;
+  background: #fff5dc;
+}
+.links {
+  grid-template-columns: repeat(2, 1fr);
+  gap: 10px;
+  margin: 0;
+}
+.links a {
+  display: grid;
+  justify-items: center;
+  gap: 6px;
+  background: color-mix(in srgb, var(--accent) 6%, white);
+  padding: 12px 0;
+  color: inherit;
+  font-size: 14px;
+  border-radius: 10px;
+}
+.links svg {
+  color: var(--accent);
+}
+table {
+  border-collapse: collapse;
+  width: 100%;
+  font-size: 14px;
+  text-align: left;
+}
+th,
+td {
+  padding: 0 8px;
+  height: 44px;
+  white-space: nowrap;
+}
+th {
+  background: var(--tint);
+  height: 36px;
+  font-weight: 500;
+}
+td {
+  border-bottom: 1px solid var(--hc-line);
+}
+em {
+  font: normal 13px var(--hc-font);
+  background: var(--hc-bg);
+  padding: 4px 8px;
+  border-radius: 20px;
+}
+.pending {
+  background: var(--tint);
+  color: var(--hc-strong);
+}
+.plot {
+  position: relative;
+  margin: 24px 19px 28px 48px;
+  height: 142px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  color: var(--accent);
+}
+.plot svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+.tick {
+  border-top: 1px dashed var(--hc-line);
+  position: relative;
+}
+.tick span,
+.dot span {
+  position: absolute;
+  font-size: 12px;
+  color: var(--hc-muted);
+}
+.tick span {
+  right: calc(100% + 10px);
+  transform: translateY(-50%);
+}
+.dot {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  width: 9px;
+  height: 9px;
+  border: 2px solid;
+  border-radius: 50%;
+  background: white;
+}
+.dot:hover {
+  background: var(--accent);
+}
+.dot span {
+  left: 50%;
+  white-space: nowrap;
+  transform: translateX(-50%);
+}
+@media (max-width: 1190px) {
+  .kpis,
+  .split {
+    gap: 10px;
+  }
+  .kpis i {
+    width: 29px;
+    height: 29px;
+  }
+  .kpis svg {
+    width: 19px;
+  }
+  .kpis section {
+    padding: 14px 8px;
+    gap: 6px;
+  }
+  section {
+    padding: 14px;
+  }
+  table {
+    font-size: 12px;
+  }
+  td,
+  th {
+    padding: 0 3px;
   }
 }
-</script>
-
-<style scoped>
-.shop-head {
-  display: flex;
-  gap: 16px;
-  align-items: flex-start;
-}
-
-.shop-name {
-  margin: 0 0 8px;
-  font-size: 20px;
-  font-weight: 700;
-}
-
-.shop-intro {
-  margin: 0 0 12px;
-  color: var(--hc-muted);
-  line-height: 1.5;
-}
-
-.foot-hint {
-  margin: 12px 0 0;
-  color: var(--hc-muted);
-  font-size: 13px;
+@media (max-width: 990px) {
+  .split,
+  .kpis {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .split {
+    grid-template-columns: 100%;
+  }
+  section {
+    overflow: auto;
+  }
+  .heading {
+    flex-wrap: wrap;
+  }
 }
 </style>

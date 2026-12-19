@@ -54,16 +54,17 @@ async function login() {
 <style scoped>
 .login-shell {
   min-height: 100vh;
+  box-sizing: border-box;
   display: flex;
   align-items: center;
   justify-content: center;
   gap: 48px;
   padding: 24px;
-  background: linear-gradient(135deg, #042f2e 0%, #0d9488 40%, #134e4a 100%);
+  background: linear-gradient(135deg, var(--hc-soft), var(--hc-bg));
 }
 
 .login-panel {
-  color: #fff;
+  color: var(--hc-text);
   max-width: 360px;
 }
 
@@ -78,12 +79,12 @@ async function login() {
   margin: 0;
   padding: 6px 14px;
   border-radius: 999px;
-  background: rgba(45, 212, 191, 0.25);
+  background: var(--hc-soft);
   font-size: 13px;
 }
 
 .hint {
-  color: #ccfbf1;
+  color: var(--hc-muted);
   opacity: 0.85;
   line-height: 1.6;
 }

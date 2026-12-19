@@ -1,0 +1,185 @@
+.shell {
+  display: grid;
+  grid-template-columns: var(--hc-sidebar-w) minmax(0, 1fr);
+  min-height: 100vh;
+}
+.shell.compact {
+  --hc-sidebar-w: 76px;
+}
+.shell aside {
+  position: sticky;
+  top: 0;
+  height: 100vh;
+  display: flex;
+  flex-direction: column;
+  background: var(--hc-sidebar);
+  border-right: 1px solid var(--hc-line);
+  box-sizing: border-box;
+}
+.shell .brand,
+.shell nav a,
+.shell header,
+.shell .shops,
+.tool {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.shell .brand {
+  padding: 24px 0;
+  justify-content: center;
+  font-size: 19px;
+  font-weight: 700;
+  letter-spacing: 0.5px;
+}
+.shell .brand svg,
+.shell .shops .el-select__prefix {
+  color: var(--hc-primary);
+}
+.shell .brand small {
+  display: block;
+  font-size: 12px;
+  color: var(--hc-muted);
+  font-weight: 500;
+  letter-spacing: 3px;
+  margin-top: 3px;
+}
+.shell nav {
+  overflow: auto;
+  padding: 12px;
+}
+.shell nav a {
+  padding: 0 16px;
+  min-height: 46px;
+  margin-bottom: 7px;
+  border-radius: 9px;
+  color: var(--hc-text);
+  font-size: 16px;
+  text-decoration: none;
+}
+.shell .el-icon {
+  font-size: 19px;
+}
+.shell nav a:hover,
+.tool:hover {
+  color: var(--hc-strong);
+  background: var(--hc-soft);
+}
+.shell nav a.router-link-exact-active {
+  color: white;
+  background: linear-gradient(105deg, var(--hc-primary), var(--hc-accent));
+  font-weight: 600;
+}
+.tool {
+  background: none;
+  color: var(--hc-text);
+  border: 0;
+  cursor: pointer;
+  gap: 7px;
+  font: inherit;
+  font-size: 14px;
+  border-radius: 8px;
+  padding: 10px;
+  white-space: nowrap;
+}
+.shell .access {
+  margin: auto 12px 18px;
+  justify-content: center;
+  color: var(--hc-muted);
+}
+.compact .caption {
+  display: none;
+}
+.compact nav a {
+  justify-content: center;
+  padding: 0;
+}
+.shell header {
+  position: sticky;
+  top: 0;
+  z-index: 20;
+  background: var(--hc-surface);
+  padding: 0 24px;
+  height: 70px;
+  border-bottom: 1px solid var(--hc-line);
+}
+.shell .crumb {
+  font-size: 16px;
+  white-space: nowrap;
+}
+.shell .crumb span {
+  color: var(--hc-muted);
+  font-size: 13px;
+}
+.shell .shops {
+  margin-left: auto;
+  min-width: 0;
+  gap: 6px;
+}
+.shell .el-select {
+  min-width: 0;
+}
+.shell .shops .el-select {
+  width: clamp(200px, 23vw, 320px);
+}
+.shell .shops .el-select__wrapper {
+  min-height: 38px;
+}
+.shell .exit {
+  color: var(--hc-muted);
+}
+.shell main {
+  padding: 24px;
+  overflow-x: auto;
+  max-width: 1680px;
+  margin: auto;
+}
+.login-access,
+.shell .skip {
+  position: fixed;
+  z-index: 200;
+  background: var(--hc-surface);
+  box-shadow: var(--hc-shadow);
+  padding: 12px;
+}
+.login-access {
+  right: 18px;
+  bottom: 20px;
+}
+.shell .skip {
+  top: -100px;
+}
+.shell .skip:focus {
+  top: 0;
+}
+@media (max-width: 1100px) {
+  .shell:not(.compact) {
+    --hc-sidebar-w: 188px;
+  }
+  .shell header,
+  .shell main {
+    padding-inline: 16px;
+  }
+  .shell .crumb span {
+    display: none;
+  }
+}
+@media (max-width: 760px) {
+  .shell header {
+    gap: 2px;
+    padding-inline: 4px;
+  }
+  .shell .crumb,
+  .shell .exit span {
+    display: none;
+  }
+  .shell .shops {
+    flex: 1;
+  }
+  .shell .shops .el-select {
+    width: 100%;
+  }
+  .shell main {
+    padding: 12px;
+  }
+}
