@@ -18,7 +18,7 @@
 }
 .shell .brand,
 .shell nav a,
-.shell header,
+.shell .work > header,
 .shell .shops,
 .tool {
   display: flex;
@@ -94,7 +94,7 @@
   justify-content: center;
   padding: 0;
 }
-.shell header {
+.shell .work > header {
   position: sticky;
   top: 0;
   z-index: 20;
@@ -156,7 +156,7 @@
   .shell:not(.compact) {
     --hc-sidebar-w: 188px;
   }
-  .shell header,
+  .shell .work > header,
   .shell main {
     padding-inline: 16px;
   }
@@ -165,7 +165,7 @@
   }
 }
 @media (max-width: 760px) {
-  .shell header {
+  .shell .work > header {
     gap: 2px;
     padding-inline: 4px;
   }

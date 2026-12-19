@@ -155,58 +155,19 @@
         ></template
       >
     </el-drawer>
-    <el-drawer v-model="editor" title="发布商品" size="min(560px,94vw)">
-      <el-form :model="form" label-width="90px" style="max-width: 560px">
-        <el-form-item label="名称"
-          ><el-input v-model="form.name"
-        /></el-form-item>
-        <el-form-item label="副标题"
-          ><el-input v-model="form.subtitle"
-        /></el-form-item>
-        <el-form-item label="分类ID"
-          ><el-input v-model.number="form.categoryId"
-        /></el-form-item>
-        <el-form-item label="品牌">
-          <el-select
-            v-model="form.brandId"
-            placeholder="本店品牌"
-            clearable
-            style="width: 100%"
-          >
-            <el-option
-              v-for="b in brands"
-              :key="b.id"
-              :label="b.name"
-              :value="b.id"
-            />
-          </el-select>
-        </el-form-item>
-        <el-form-item label="封面">
-          <el-input v-model="form.coverUrl" placeholder="URL 或本地上传" />
-          <el-upload
-            :show-file-list="false"
-            :http-request="uploadCover"
-            accept="image/*"
-            style="margin-top: 8px"
-          >
-            <el-button size="small">上传图片</el-button>
-          </el-upload>
-        </el-form-item>
-        <el-form-item label="SKU名"
-          ><el-input v-model="skuName"
-        /></el-form-item>
-        <el-form-item label="价格"
-          ><el-input v-model="skuPrice"
-        /></el-form-item>
-        <el-button type="primary" :loading="publishing" @click="publish"
-          >发布</el-button
-        >
-      </el-form>
-    </el-drawer>
+    <ProductPublisher
+      v-model="editor"
+      :categories="categories"
+      :brands="brands"
+      :loading="loading"
+      :warning="warning"
+      @reload="load"
+      @published="onPublished"
+    />
   </div>
 </template>
 <script setup>
-import { computed, onMounted, onUnmounted, reactive, ref, watch } from 'vue'
+import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import {
   Search,
@@ -219,26 +180,16 @@ import {
   ChevronRight,
 } from '@lucide/vue'
 import ProductCover from '../components/ProductCover.vue'
-import { ElMessage } from 'element-plus'
+import ProductPublisher from '../components/ProductPublisher.vue'
 import http, { merchantShopParams } from '../api'
 
 const loading = ref(false)
 const products = ref([])
 const brands = ref([])
-const skuName = ref('默认规格')
-const skuPrice = ref('99')
-const form = reactive({
-  name: '',
-  subtitle: '',
-  categoryId: 1,
-  brandId: null,
-  coverUrl: 'https://placehold.co/400',
-})
-
+const categories = ref([])
 const route = useRoute(),
   router = useRouter()
-const editor = ref(false),
-  publishing = ref(false)
+const editor = ref(false)
 watch(
   () => route.query.action,
   (v) => {
@@ -368,7 +319,8 @@ async function load() {
         visit(n.children)
       }
     }
-    visit(c.value)
+    categories.value = c.value || []
+    visit(categories.value)
     categoryMap.value = map
     if (b.status === 'rejected' || c.status === 'rejected')
       warning.value = '部分品牌或分类名称加载失败，暂时显示编号'
@@ -384,44 +336,9 @@ async function load() {
     loading.value = false
   }
 }
-async function uploadCover({ file }) {
-  const fd = new FormData()
-  fd.append('file', file)
-  const path = await http.post('/products/upload', fd, {
-    headers: { 'Content-Type': 'multipart/form-data' },
-  })
-  form.coverUrl = path.startsWith('http') ? path : path
-  ElMessage.success('上传成功')
-}
-
-async function publish() {
-  if (publishing.value) return
-  publishing.value = true
-  try {
-    await http.post(
-      '/merchant/products',
-      {
-        ...form,
-        brandId: form.brandId || null,
-        skus: [
-          {
-            skuName: skuName.value,
-            price: Number(skuPrice.value),
-            attrsJson: '{}',
-          },
-        ],
-      },
-      { params: merchantShopParams() },
-    )
-    ElMessage.success('已发布，待平台审核通过后将在商城展示')
-    editor.value = false
-    reset()
-    await load()
-  } catch (e) {
-    ElMessage.error(e.message)
-  } finally {
-    publishing.value = false
-  }
+function onPublished() {
+  reset()
+  load()
 }
 </script>
 <style scoped>
