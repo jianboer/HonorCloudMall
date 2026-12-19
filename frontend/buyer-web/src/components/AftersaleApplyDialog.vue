@@ -1,9 +1,32 @@
 <template>
-  <el-dialog v-model="visible" title="申请售后" width="480px" destroy-on-close @closed="onClosed">
-    <el-form label-position="top">
+  <el-dialog
+    v-model="visible"
+    title="申请售后"
+    width="min(520px,94vw)"
+    :show-close="!submitting"
+    :close-on-click-modal="!submitting"
+    :close-on-press-escape="!submitting"
+    destroy-on-close
+    @closed="onClosed"
+  >
+    <p
+      style="
+        padding: 14px;
+        background: var(--hc-primary-soft);
+        border-radius: 8px;
+      "
+    >
+      订单号 {{ orderNo }}
+      <strong v-if="orderPayAmount != null">
+        · 实付 ¥{{ orderPayAmount }}</strong
+      >
+    </p>
+    <el-form :disabled="submitting" label-position="top">
       <el-form-item label="请选择售后原因（可多选）" required>
         <el-checkbox-group v-model="selectedReasons" class="reason-group">
-          <el-checkbox v-for="r in reasonOptions" :key="r" :label="r">{{ r }}</el-checkbox>
+          <el-checkbox v-for="r in reasonOptions" :key="r" :value="r">{{
+            r
+          }}</el-checkbox>
         </el-checkbox-group>
         <el-input
           v-if="selectedReasons.includes('其他')"
@@ -32,7 +55,9 @@
           style="width: 100%"
         />
         <p class="amount-hint">
-          <span v-if="orderPayAmount != null">订单实付 ¥{{ Number(orderPayAmount).toFixed(2) }} · </span>
+          <span v-if="orderPayAmount != null"
+            >订单实付 ¥{{ Number(orderPayAmount).toFixed(2) }} ·
+          </span>
           部分退款金额可超过商品原价/实付（如运费、补偿），上限 ¥999999
         </p>
         <el-alert
@@ -46,8 +71,12 @@
       </el-form-item>
     </el-form>
     <template #footer>
-      <el-button @click="visible = false">取消</el-button>
-      <el-button type="primary" :loading="submitting" @click="submit">提交申请</el-button>
+      <el-button :disabled="submitting" @click="visible = false"
+        >取消</el-button
+      >
+      <el-button type="primary" :loading="submitting" @click="submit"
+        >提交申请</el-button
+      >
     </template>
   </el-dialog>
 </template>
@@ -72,7 +101,11 @@ let pendingReject = null
 let submittedOk = false
 
 const exceedsPay = computed(() => {
-  if (refundType.value !== 'PARTIAL' || orderPayAmount.value == null || refundAmount.value == null) {
+  if (
+    refundType.value !== 'PARTIAL' ||
+    orderPayAmount.value == null ||
+    refundAmount.value == null
+  ) {
     return false
   }
   return Number(refundAmount.value) > Number(orderPayAmount.value)
@@ -116,11 +149,15 @@ function onClosed() {
 }
 
 async function submit() {
+  if (submitting.value) return
   if (!selectedReasons.value.length) {
     ElMessage.warning('请至少勾选一项售后原因')
     return
   }
-  if (refundType.value === 'PARTIAL' && (!refundAmount.value || refundAmount.value <= 0)) {
+  if (
+    refundType.value === 'PARTIAL' &&
+    (!refundAmount.value || refundAmount.value <= 0)
+  ) {
     ElMessage.warning('请填写部分退款金额')
     return
   }
@@ -129,13 +166,13 @@ async function submit() {
     const payload = {
       orderNo: orderNo.value,
       reason: buildReason(),
-      refundType: refundType.value
+      refundType: refundType.value,
     }
     if (refundType.value === 'PARTIAL') {
       payload.refundAmount = refundAmount.value
     }
     await http.post('/aftersale/requests', payload, {
-      headers: { 'X-Idempotent-Key': newIdempotentKey() }
+      headers: { 'X-Idempotent-Key': newIdempotentKey() },
     })
     submittedOk = true
     visible.value = false

@@ -1,0 +1,120 @@
+.service-head,
+.service-tools,
+.thread-link,
+.service-head nav,
+.service-head a {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.service-head,
+.service-tools,
+.thread-link {
+  justify-content: space-between;
+}
+.service-head,
+.service-tools {
+  margin-bottom: 18px;
+}
+.service-head {
+  padding: 24px;
+  background: linear-gradient(112deg, #fff0df, white 60%);
+  border: 1px solid #f4e4d5;
+  border-radius: 12px;
+}
+.service-head h1 {
+  font-size: 24px;
+  margin: 0;
+}
+.service-head p,
+.thread-link small {
+  color: var(--hc-muted);
+  font-size: 13px;
+  line-height: 1.7;
+  margin: 6px 0 0;
+}
+.service-head nav {
+  gap: 4px;
+}
+.service-head a {
+  padding: 10px;
+  gap: 6px;
+  color: var(--ink);
+  font-size: 14px;
+  border-radius: 8px;
+  text-decoration: none;
+}
+.service-head a.selected,
+.service-head a:hover,
+.service-summary {
+  background: var(--hc-primary-soft);
+  color: var(--hc-primary-dark);
+}
+.service-area .el-card,
+.service-panel,
+.thread-link {
+  background: white;
+  border: 1px solid #eee6de;
+  box-shadow: none;
+  border-radius: 12px;
+}
+.service-panel,
+.thread-link,
+.service-summary {
+  padding: 20px;
+}
+.service-summary {
+  border-radius: 10px;
+  margin: 0 0 18px;
+  line-height: 1.6;
+}
+.service-area .el-card__header {
+  font-size: 17px;
+  font-weight: 600;
+}
+.service-area .el-table {
+  --el-table-header-bg-color: #faf7f4;
+  --el-table-row-hover-bg-color: #fff9f4;
+}
+.thread-link {
+  width: 100%;
+  cursor: pointer;
+  margin-bottom: 12px;
+  text-align: left;
+  font: inherit;
+  color: inherit;
+}
+.thread-link:hover {
+  border-color: var(--orange);
+}
+.thread-link div {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.thread-link small {
+  display: block;
+}
+.service-area .hint {
+  color: var(--hc-muted);
+  font-size: 14px;
+  line-height: 1.7;
+}
+.service-area .el-tabs__item {
+  font-size: 16px;
+  height: 50px;
+}
+.service-area .el-tabs__header {
+  margin-bottom: 20px;
+}
+.service-area .el-collapse-item__title {
+  font-size: 15px;
+  min-height: 56px;
+}
+.service-area .el-descriptions__content {
+  overflow-wrap: anywhere;
+}
+.service-area .el-button + .el-button {
+  margin-left: 4px;
+}
