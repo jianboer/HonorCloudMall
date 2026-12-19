@@ -1,109 +1,144 @@
 <template>
-  <el-card>
-    <template #header>发布商品</template>
-    <el-form :model="form" label-width="100px" style="max-width: 640px">
-      <el-form-item label="店铺" required>
-        <el-select v-model="form.shopId" placeholder="选择店铺" style="width:100%">
-          <el-option v-for="s in shops" :key="s.id" :label="`${s.name} (#${s.id})`" :value="s.id" />
-        </el-select>
-      </el-form-item>
-      <el-form-item label="品牌">
-        <el-select v-model="form.brandId" placeholder="选择品牌（可选）" clearable style="width:100%">
-          <el-option v-for="b in brands" :key="b.id" :label="b.name" :value="b.id" />
-        </el-select>
-      </el-form-item>
-      <el-form-item label="类目ID"><el-input-number v-model="form.categoryId" :min="1" /></el-form-item>
-      <el-form-item label="名称"><el-input v-model="form.name" /></el-form-item>
-      <el-form-item label="副标题"><el-input v-model="form.subtitle" /></el-form-item>
-      <el-form-item label="封面URL"><el-input v-model="form.coverUrl" /></el-form-item>
-      <el-form-item label="SKU名称"><el-input v-model="form.skuName" /></el-form-item>
-      <el-form-item label="价格"><el-input-number v-model="form.price" :min="0" :step="0.01" /></el-form-item>
-      <el-button type="primary" @click="save">保存</el-button>
+  <ProductList ref="list"
+    ><template #action>
+      <el-button type="primary" :icon="Plus" @click="open = true"
+        >发布商品</el-button
+      >
+    </template></ProductList
+  >
+  <el-drawer
+    v-model="open"
+    title="发布商品"
+    size="min(480px,100vw)"
+    :close-on-click-modal="false"
+    :before-close="close"
+  >
+    <el-form
+      v-if="list"
+      :model="form"
+      label-position="top"
+      :disabled="saving"
+      @submit.prevent="save"
+    >
+      <h3>商品归属</h3>
+      <el-form-item label="店铺" required
+        ><el-select v-model="form.shopId" filterable placeholder="选择店铺"
+          ><el-option
+            v-for="s in list.options.shopId"
+            :key="s.id"
+            :value="s.id"
+            :label="s.name + ' (#' + s.id + ')'" /></el-select
+      ></el-form-item>
+      <el-form-item label="类目" required
+        ><el-select v-model="form.categoryId" filterable placeholder="选择类目"
+          ><el-option
+            v-for="c in list.options.categoryId"
+            :key="c.id"
+            :value="c.id"
+            :label="c.name + ' (#' + c.id + ')'" /></el-select
+      ></el-form-item>
+      <el-form-item label="品牌"
+        ><el-select
+          v-model="form.brandId"
+          filterable
+          clearable
+          placeholder="选择品牌（可选）"
+          ><el-option
+            v-for="b in list.options.brandId"
+            :key="b.id"
+            :value="b.id"
+            :label="b.name" /></el-select
+      ></el-form-item>
+      <h3>商品信息</h3>
+      <el-form-item label="商品名称" required
+        ><el-input v-model="form.name" placeholder="输入商品名称"
+      /></el-form-item>
+      <el-form-item label="副标题"
+        ><el-input v-model="form.subtitle" placeholder="简述商品卖点"
+      /></el-form-item>
+      <el-form-item label="封面地址"
+        ><el-input v-model="form.coverUrl" placeholder="输入图片 URL"
+      /></el-form-item>
+      <h3>规格与定价</h3>
+      <el-form-item label="SKU 名称" required
+        ><el-input v-model="form.skuName"
+      /></el-form-item>
+      <el-form-item label="价格（元）" required
+        ><el-input-number
+          v-model="form.price"
+          :min="0"
+          :precision="2"
+          :step="0.01"
+      /></el-form-item>
     </el-form>
-    <el-divider />
-    <el-table :data="list" v-loading="loading">
-      <el-table-column prop="id" label="ID" width="80" />
-      <el-table-column prop="name" label="名称" />
-      <el-table-column prop="shopId" label="店铺" width="80" />
-      <el-table-column prop="brandId" label="品牌" width="80" />
-      <el-table-column prop="subtitle" label="副标题" />
-    </el-table>
-  </el-card>
+    <template #footer
+      ><el-button :disabled="saving" @click="open = false">暂时收起</el-button
+      ><el-button type="primary" :loading="saving" @click="save"
+        >保存商品</el-button
+      ></template
+    >
+  </el-drawer>
 </template>
-
 <script setup>
-import { onMounted, reactive, ref } from 'vue'
+import { ref, reactive } from 'vue'
+import { Plus } from '@lucide/vue'
 import { ElMessage } from 'element-plus'
+import ProductList from './ProductList.vue'
 import http from '../api'
-
-const loading = ref(false)
-const list = ref([])
-const shops = ref([])
-const brands = ref([])
-const form = reactive({
-  shopId: 1,
+const list = ref(),
+  open = ref(false),
+  saving = ref(false)
+const initial = {
+  shopId: null,
+  categoryId: null,
   brandId: null,
-  categoryId: 1,
   name: '',
   subtitle: '',
-  coverUrl: 'https://placehold.co/400x400?text=New',
+  coverUrl: '',
   skuName: '默认规格',
-  price: 99
-})
-
-onMounted(async () => {
-  await Promise.all([loadMeta(), load()])
-})
-
-async function loadMeta() {
-  try {
-    brands.value = await http.get('/products/admin/platform/brands')
-    const page = await http.get('/products/shops', { params: { page: 1, size: 100 } })
-    shops.value = page.records || []
-    if (shops.value.length && !shops.value.some((s) => s.id === form.shopId)) {
-      form.shopId = shops.value[0].id
-    }
-  } catch (e) {
-    ElMessage.error(e.message)
-  }
+  price: null,
 }
-
-async function load() {
-  loading.value = true
-  try {
-    const page = await http.get('/products', { params: { page: 1, size: 50 } })
-    list.value = page.records || []
-  } catch (e) {
-    ElMessage.error(e.message)
-  } finally {
-    loading.value = false
-  }
+const form = reactive({ ...initial })
+function close(done) {
+  if (!saving.value) done()
 }
-
 async function save() {
-  if (!form.shopId) {
-    ElMessage.warning('请选择店铺')
-    return
-  }
-  if (!form.name?.trim()) {
-    ElMessage.warning('请填写商品名称')
-    return
-  }
+  if (saving.value) return
+  if (!form.shopId) return ElMessage.warning('请选择店铺')
+  if (!form.categoryId) return ElMessage.warning('请选择类目')
+  if (!form.name.trim()) return ElMessage.warning('请填写商品名称')
+  if (!form.skuName.trim()) return ElMessage.warning('请填写 SKU 名称')
+  if (!Number.isFinite(form.price) || form.price < 0)
+    return ElMessage.warning('请填写有效价格')
+  saving.value = true
   try {
     await http.post('/products/admin/save', {
       categoryId: form.categoryId,
-      name: form.name,
-      subtitle: form.subtitle,
-      coverUrl: form.coverUrl,
+      name: form.name.trim(),
+      subtitle: form.subtitle.trim(),
+      coverUrl: form.coverUrl.trim(),
       shopId: form.shopId,
       brandId: form.brandId || null,
-      skus: [{ skuName: form.skuName, price: form.price, attrsJson: '{}' }]
+      skus: [
+        { skuName: form.skuName.trim(), price: form.price, attrsJson: '{}' },
+      ],
     })
     ElMessage.success('商品已保存')
-    form.name = ''
-    load()
+    open.value = false
+    Object.assign(form, initial)
+    list.value?.reset()
   } catch (e) {
     ElMessage.error(e.message)
+  } finally {
+    saving.value = false
   }
 }
 </script>
+<style scoped>
+h3 {
+  margin: 0 0 16px;
+  border-left: 3px solid var(--hc-primary);
+  padding-left: 9px;
+  font-size: 15px;
+}
+</style>
