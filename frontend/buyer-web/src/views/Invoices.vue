@@ -1,6 +1,6 @@
 <template>
   <section class="order-space">
-    <header class="order-heading">
+    <header class="account-heading">
       <h1>我的发票</h1>
       <router-link to="/orders">← 我的订单</router-link>
     </header>
@@ -13,7 +13,25 @@
         v-if="!rows.length && !loading"
         description="暂无发票，可为已支付的订单申请开票"
       />
-      <article v-for="r in rows" :key="r.id" class="invoice-row">
+      <div v-if="rows.length" class="account-tabs">
+        <button
+          v-for="(label, key) in {
+            '': '全部',
+            PENDING: '待开具',
+            ISSUED: '已开具',
+          }"
+          :key="key"
+          :aria-pressed="filter === key"
+          @click="filter = key"
+        >
+          {{ label }}
+        </button>
+      </div>
+      <el-empty
+        v-if="rows.length && !filtered.length"
+        description="暂无这类发票"
+      />
+      <article v-for="r in filtered" :key="r.id" class="invoice-row">
         <ReceiptText />
         <div>
           <b>{{ r.title }}</b>
@@ -83,7 +101,7 @@ import { money } from '../utils/cartLines'
 import { dateText } from '../utils/orders'
 import '../styles/orders.css'
 
-import { onMounted, reactive, ref } from 'vue'
+import { computed, onMounted, reactive, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import http from '../api'
@@ -91,6 +109,10 @@ import http from '../api'
 const router = useRouter()
 const loading = ref(false)
 const rows = ref([])
+const filter = ref('')
+const filtered = computed(() =>
+  rows.value.filter((r) => !filter.value || r.status === filter.value),
+)
 const showApply = ref(false)
 const form = reactive({ orderId: null, title: '', taxNo: '' })
 
@@ -147,6 +169,7 @@ async function apply() {
   try {
     await http.post('/trade/invoices', form)
     ElMessage.success('发票申请已提交')
+    filter.value = ''
     showApply.value = false
     await load()
   } catch (e) {

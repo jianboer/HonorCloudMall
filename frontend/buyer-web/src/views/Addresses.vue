@@ -1,50 +1,112 @@
 <template>
-  <el-card>
-    <template #header>收货地址</template>
-    <el-form :model="form" label-width="100px" style="max-width:520px" :rules="rules" ref="formRef">
-      <el-form-item label="收货人" prop="receiverName">
-        <el-input v-model="form.receiverName" />
-      </el-form-item>
-      <el-form-item label="电话" prop="receiverPhone">
-        <el-input v-model="form.receiverPhone" maxlength="11" placeholder="11 位手机号" />
-      </el-form-item>
-      <el-form-item label="详细地址" prop="detail">
-        <el-input v-model="form.detail" type="textarea" />
-      </el-form-item>
-      <el-form-item>
-        <el-checkbox v-model="form.asDefault">设为默认</el-checkbox>
-      </el-form-item>
-      <el-button type="primary" :loading="saving" @click="save">保存地址</el-button>
-    </el-form>
-    <el-table :data="list" style="margin-top:24px">
-      <el-table-column prop="receiverName" label="收货人" />
-      <el-table-column prop="receiverPhone" label="电话" />
-      <el-table-column label="地址">
-        <template #default="{ row }">{{ row.province }}{{ row.city }}{{ row.district }}{{ row.detail }}</template>
-      </el-table-column>
-      <el-table-column label="默认" width="80">
-        <template #default="{ row }">
-          <el-tag v-if="row.isDefault === 1" type="success" size="small">默认</el-tag>
-        </template>
-      </el-table-column>
-      <el-table-column label="操作" width="200">
-        <template #default="{ row }">
-          <el-button v-if="row.isDefault !== 1" size="small" link type="primary" @click="setDefault(row.id)">
-            设为默认
-          </el-button>
-          <el-button size="small" link type="danger" @click="remove(row.id)">删除</el-button>
-        </template>
-      </el-table-column>
-    </el-table>
-  </el-card>
+  <section>
+    <header class="account-heading">
+      <h1>
+        收货地址 <small>共 {{ list.length }} 个</small>
+      </h1>
+      <el-button type="primary" round @click="open"
+        ><Plus :size="16" />新增地址</el-button
+      >
+    </header>
+    <div v-loading="loading" class="account-grid">
+      <article
+        v-for="a in list"
+        :key="a.id"
+        class="account-box address-entry"
+        :class="{ primary: a.isDefault }"
+      >
+        <header>
+          <MapPin :size="18" /><strong>{{ a.receiverName }}</strong
+          ><span>{{ a.receiverPhone }}</span
+          ><small v-if="a.isDefault">默认地址</small>
+        </header>
+        <p>
+          {{
+            [a.province, a.city, a.district, a.detail].filter(Boolean).join(' ')
+          }}
+        </p>
+        <footer>
+          <el-button
+            v-if="!a.isDefault"
+            link
+            type="primary"
+            @click="setDefault(a.id)"
+            >设为默认</el-button
+          >
+          <el-button link @click="remove(a.id)"
+            ><Trash2 :size="15" />删除</el-button
+          >
+        </footer>
+      </article>
+    </div>
+    <el-empty
+      v-if="!loading && !list.length"
+      class="account-box"
+      :description="failed ? '地址加载失败' : '暂无收货地址'"
+      ><el-button @click="failed ? reload() : open()">{{
+        failed ? '重试' : '添加首个地址'
+      }}</el-button></el-empty
+    >
+    <el-dialog
+      v-model="visible"
+      title="新增收货地址"
+      width="510px"
+      align-center
+      destroy-on-close
+    >
+      <el-form
+        :model="form"
+        label-width="100px"
+        @submit.prevent="save"
+        :rules="rules"
+        ref="formRef"
+      >
+        <el-form-item label="收货人" prop="receiverName">
+          <el-input v-model.trim="form.receiverName" />
+        </el-form-item>
+        <el-form-item label="电话" prop="receiverPhone">
+          <el-input
+            v-model="form.receiverPhone"
+            maxlength="11"
+            placeholder="11 位手机号"
+          />
+        </el-form-item>
+        <el-form-item label="详细地址" prop="detail">
+          <el-input
+            v-model.trim="form.detail"
+            placeholder="省、市、区、街道及门牌号"
+            type="textarea"
+          />
+        </el-form-item>
+        <el-form-item>
+          <el-checkbox v-model="form.asDefault">设为默认</el-checkbox>
+        </el-form-item>
+        <el-button type="primary" :loading="saving" native-type="submit"
+          >保存地址</el-button
+        >
+      </el-form>
+    </el-dialog>
+  </section>
 </template>
-
 <script setup>
 import { onMounted, reactive, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import http from '../api'
 
+import { MapPin, Plus, Trash2 } from '@lucide/vue'
+const visible = ref(false),
+  loading = ref(true),
+  failed = ref(false)
+function open() {
+  Object.assign(form, {
+    receiverName: '',
+    receiverPhone: '',
+    detail: '',
+    asDefault: !list.value.length,
+  })
+  visible.value = true
+}
 const phoneRe = /^1[3-9]\d{9}$/
 
 const router = useRouter()
@@ -55,16 +117,18 @@ const form = reactive({
   receiverName: '',
   receiverPhone: '',
   detail: '',
-  asDefault: true
+  asDefault: true,
 })
 
 const rules = {
-  receiverName: [{ required: true, message: '收货人不能为空', trigger: 'blur' }],
+  receiverName: [
+    { required: true, message: '收货人不能为空', trigger: 'blur' },
+  ],
   receiverPhone: [
     { required: true, message: '电话不能为空', trigger: 'blur' },
-    { pattern: phoneRe, message: '请输入正确的 11 位手机号', trigger: 'blur' }
+    { pattern: phoneRe, message: '请输入正确的 11 位手机号', trigger: 'blur' },
   ],
-  detail: [{ required: true, message: '详细地址不能为空', trigger: 'blur' }]
+  detail: [{ required: true, message: '详细地址不能为空', trigger: 'blur' }],
 }
 
 onMounted(async () => {
@@ -76,20 +140,30 @@ onMounted(async () => {
 })
 
 async function reload() {
-  list.value = await http.get('/users/addresses')
+  loading.value = true
+  failed.value = false
+  try {
+    list.value = await http.get('/users/addresses')
+  } catch (e) {
+    failed.value = true
+    ElMessage.error(e.message)
+  } finally {
+    loading.value = false
+  }
 }
 
 async function save() {
   const valid = await formRef.value?.validate().catch(() => false)
-  if (!valid) return
+  if (!valid || saving.value) return
   saving.value = true
   try {
     await http.post('/users/addresses', {
       ...form,
       province: '',
       city: '',
-      district: ''
+      district: '',
     })
+    visible.value = false
     ElMessage.success('已保存')
     form.receiverName = ''
     form.receiverPhone = ''
@@ -119,7 +193,8 @@ async function remove(id) {
     ElMessage.success('已删除')
     await reload()
   } catch (e) {
-    if (e !== 'cancel') ElMessage.error(e.message || '删除失败')
+    if (e !== 'cancel' && e !== 'close')
+      ElMessage.error(e.message || '删除失败')
   }
 }
 </script>

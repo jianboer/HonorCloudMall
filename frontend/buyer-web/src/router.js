@@ -39,6 +39,23 @@ import BirthdayCalendar from './views/BirthdayCalendar.vue'
 const router = createRouter({
   history: createWebHistory(),
   routes: [
+    {
+      path: '/account',
+      component: () => import('./components/AccountLayout.vue'),
+      redirect: '/profile',
+      beforeEnter: () => localStorage.getItem('token') ? true : '/login',
+      children: [
+        { path: '/profile', component: Profile },
+        { path: '/addresses', component: Addresses },
+        { path: '/product-alerts', component: ProductAlerts },
+        { path: '/notifications', component: Notifications },
+        { path: '/favorites', component: Favorites },
+        { path: '/footprints', component: Footprints },
+        { path: '/invoices', component: Invoices },
+        { path: '/brand-follows', component: BrandFollows },
+        { path: '/shop-follows', component: ShopFollows }
+      ]
+    },
     { path: '/', component: Home },
     { path: '/categories', component: Categories },
     { path: '/shops', component: Shops },
@@ -51,31 +68,22 @@ const router = createRouter({
     { path: '/cart', component: Cart },
     { path: '/checkout', component: () => import('./views/Checkout.vue') },
     { path: '/orders', component: Orders },
-    { path: '/profile', component: Profile },
-    { path: '/addresses', component: Addresses },
     { path: '/seckill', component: Seckill },
     { path: '/flash', component: FlashSale },
     { path: '/group-buy', component: GroupBuy },
-    { path: '/product-alerts', component: ProductAlerts },
     { path: '/birthday-calendar', component: BirthdayCalendar },
     { path: '/innovation', component: InnovationHub },
-    { path: '/notifications', component: Notifications },
     { path: '/coupons', component: Coupons },
     { path: '/wallet', component: Wallet },
-    { path: '/favorites', component: Favorites },
-    { path: '/footprints', component: Footprints },
     { path: '/aftersales', component: AfterSales },
     { path: '/consults', component: OrderConsults },
     { path: '/consults/:id', component: OrderConsultChat },
     { path: '/orders/:id', component: OrderDetail },
     { path: '/orders/:orderId/logistics', component: Logistics },
-    { path: '/invoices', component: Invoices },
     { path: '/member', component: Member },
     { path: '/points-mall', component: PointsMall },
     { path: '/brands/:id', component: BrandDetail },
     { path: '/subjects/:id', component: SubjectDetail },
-    { path: '/brand-follows', component: BrandFollows },
-    { path: '/shop-follows', component: ShopFollows }
   ]
 })
 

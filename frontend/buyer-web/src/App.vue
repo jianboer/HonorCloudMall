@@ -98,12 +98,18 @@ async function refreshBadges() {
   }
 }
 
+function syncUnread(event) {
+  unreadCount.value = event.detail
+}
+
 onMounted(() => {
+  window.addEventListener('mall-unread', syncUnread)
   refreshBadges()
   window.addEventListener('mall-cart-updated', refreshBadges)
   badgeTimer = setInterval(refreshBadges, 30000)
 })
 onUnmounted(() => {
+  window.removeEventListener('mall-unread', syncUnread)
   window.removeEventListener('mall-cart-updated', refreshBadges)
   if (badgeTimer) clearInterval(badgeTimer)
 })
