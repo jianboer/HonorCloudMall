@@ -83,9 +83,19 @@
   </el-drawer>
 </template>
 <script setup>
+import {
+  ElAlert,
+  ElButton,
+  ElDrawer,
+  ElForm,
+  ElFormItem,
+  ElInput,
+  ElMessage,
+  ElMessageBox,
+  ElTableColumn,
+} from 'element-plus'
 import { ref, reactive } from 'vue'
 import { Truck, Download } from '@lucide/vue'
-import { ElMessage, ElMessageBox } from 'element-plus'
 import http, { newIdempotentKey } from '../api'
 import TradeList from './TradeList.vue'
 const states = {

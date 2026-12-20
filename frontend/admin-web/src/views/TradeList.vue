@@ -75,6 +75,19 @@
   </section>
 </template>
 <script setup>
+import {
+  ElButton,
+  ElCard,
+  ElEmpty,
+  ElInput,
+  ElPagination,
+  ElResult,
+  ElTable,
+  ElTableColumn,
+  ElTabPane,
+  ElTabs,
+  ElTag,
+} from 'element-plus'
 import { ref, computed, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import { RefreshCw, Search } from '@lucide/vue'

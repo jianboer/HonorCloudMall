@@ -154,9 +154,25 @@
   </section>
 </template>
 <script setup>
+import {
+  ElAlert,
+  ElButton,
+  ElCard,
+  ElEmpty,
+  ElImage,
+  ElInput,
+  ElMessage,
+  ElMessageBox,
+  ElOption,
+  ElPagination,
+  ElResult,
+  ElSelect,
+  ElTable,
+  ElTableColumn,
+  ElTag,
+} from 'element-plus'
 import { onMounted, reactive, ref } from 'vue'
 import { ClipboardCheck, Package, RefreshCw, Search } from '@lucide/vue'
-import { ElMessage, ElMessageBox } from 'element-plus'
 import http from '../api'
 const props = defineProps({ review: Boolean })
 const fields = [

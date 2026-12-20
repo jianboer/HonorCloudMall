@@ -83,8 +83,23 @@
 </template>
 
 <script setup>
+import {
+  ElButton,
+  ElCard,
+  ElCollapse,
+  ElCollapseItem,
+  ElDialog,
+  ElForm,
+  ElFormItem,
+  ElInput,
+  ElMessage,
+  ElMessageBox,
+  ElOption,
+  ElSelect,
+  ElSwitch,
+  ElTag,
+} from 'element-plus'
 import { computed, nextTick, onMounted, reactive, ref } from 'vue'
-import { ElMessage, ElMessageBox } from 'element-plus'
 import http from '../api'
 
 const props = defineProps({
@@ -329,7 +344,8 @@ async function run() {
 </script>
 
 <style scoped>
-.agent-card { margin-top: 16px; }
+.agent-card { margin-top: 16px; overflow-wrap: anywhere; }
+.agent-actions-top :deep(.el-button + .el-button) { margin-left: 0; }
 .agent-head { display: flex; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
 .agent-head h3 { margin: 0 0 4px; }
 .hint { font-size: 13px; color: var(--hc-muted, #666); }
@@ -338,12 +354,12 @@ async function run() {
 .chat-toolbar { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-top: 10px; }
 .chat-log {
   margin-top: 8px; max-height: 360px; overflow-y: auto; padding: 10px;
-  border: 1px solid var(--el-border-color-lighter); border-radius: 10px; background: #fafafa;
+  border: 1px solid var(--el-border-color-lighter); border-radius: 10px; background: var(--hc-bg);
 }
 .chat-turn { margin-bottom: 12px; }
 .chat-bubble { padding: 8px 10px; border-radius: 10px; margin-bottom: 6px; }
-.chat-bubble.user { background: #eff6ff; margin-left: 10%; }
-.chat-bubble.agent { background: #fff; border: 1px solid var(--el-border-color-extra-light); margin-right: 6%; }
+.chat-bubble.user { background: var(--hc-soft); margin-left: 10%; }
+.chat-bubble.agent { background: var(--hc-surface); border: 1px solid var(--hc-line); margin-right: 6%; }
 .chat-meta { font-size: 12px; color: var(--hc-muted, #666); margin-bottom: 4px; }
 .chat-text { font-size: 14px; white-space: pre-wrap; word-break: break-word; }
 .chat-steps { margin-top: 6px; }

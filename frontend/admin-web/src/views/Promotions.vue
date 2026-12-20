@@ -208,9 +208,28 @@
   </section>
 </template>
 <script setup>
+import {
+  ElAlert,
+  ElButton,
+  ElCard,
+  ElDatePicker,
+  ElDivider,
+  ElDrawer,
+  ElEmpty,
+  ElForm,
+  ElFormItem,
+  ElInput,
+  ElInputNumber,
+  ElMessage,
+  ElMessageBox,
+  ElTable,
+  ElTableColumn,
+  ElTabPane,
+  ElTabs,
+  ElTag,
+} from 'element-plus'
 import { computed, ref, watch } from 'vue'
 import { Ticket, Tags, Zap, Clock, Search, RefreshCw, Plus } from '@lucide/vue'
-import { ElMessage, ElMessageBox } from 'element-plus'
 import http from '../api'
 const types = {
   coupon: {

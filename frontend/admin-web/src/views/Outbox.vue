@@ -224,6 +224,25 @@
   </section>
 </template>
 <script setup>
+import {
+  ElAlert,
+  ElButton,
+  ElCard,
+  ElDrawer,
+  ElEmpty,
+  ElInput,
+  ElMessage,
+  ElMessageBox,
+  ElOption,
+  ElPagination,
+  ElResult,
+  ElSelect,
+  ElTable,
+  ElTableColumn,
+  ElTabPane,
+  ElTabs,
+  ElTag,
+} from 'element-plus'
 import { computed, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import {
@@ -236,7 +255,6 @@ import {
   Clock,
   TriangleAlert,
 } from '@lucide/vue'
-import { ElMessage, ElMessageBox } from 'element-plus'
 import http from '../api'
 const metrics = [
   { key: 'outboxPending', name: '消息待发送', icon: Mail },

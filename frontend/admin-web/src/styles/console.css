@@ -6,7 +6,8 @@
 .console.compact {
   --hc-sidebar-w: 76px;
 }
-.console > aside {
+.console > aside,
+.console > dialog[open] {
   display: flex;
   flex-direction: column;
   position: sticky;
@@ -102,7 +103,7 @@
 .compact nav span {
   display: none;
 }
-.compact nav a {
+.console.compact nav a {
   padding: 0;
   justify-content: center;
 }
@@ -185,5 +186,92 @@
   .topline {
     padding: 0 6px;
     gap: 4px;
+  }
+}
+.console .body {
+  min-width: 0;
+}
+.console main :is(.el-card, .el-table, .el-tabs) {
+  min-width: 0;
+}
+.console main .el-table__empty-text {
+  line-height: 1.6;
+  padding-block: 16px;
+}
+.console main .el-table__empty-text:has(.el-empty) {
+  padding-block: 0;
+}
+.console main .el-pagination {
+  max-width: 100%;
+  overflow-x: auto;
+}
+@media (max-width: 850px) {
+  .console {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .console > dialog[open] {
+    position: fixed;
+    inset: 0 auto 0 0;
+    width: min(285px, 88vw);
+    max-width: none;
+    height: 100dvh;
+    max-height: none;
+    margin: 0;
+    padding: 0;
+    color: var(--hc-text);
+    border: 0;
+  }
+  .console > dialog::backdrop {
+    background: rgb(25 29 35 / 42%);
+  }
+  body:has(.console > dialog[open]) {
+    overflow: hidden;
+  }
+  .console .brand {
+    justify-content: flex-start;
+    padding: 16px;
+  }
+  .console .brand button {
+    margin-left: auto;
+  }
+  .console .topline {
+    height: 54px;
+  }
+  .console .crumb {
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .console main {
+    padding: 12px;
+  }
+  .console .page-title {
+    font-size: 20px;
+  }
+  .console main .el-card {
+    --el-card-padding: 14px;
+  }
+  .console main .el-pagination {
+    justify-content: safe flex-end;
+  }
+}
+@media (max-width: 560px) {
+  .console main .el-table .cell {
+    padding-inline: 8px;
+  }
+  .console .topline .control {
+    padding: 7px;
+  }
+  .console main .el-pagination {
+    --el-pagination-button-width: 26px;
+  }
+  .el-message-box {
+    max-width: calc(100vw - 24px);
+  }
+  .el-drawer {
+    max-width: 100vw;
+  }
+  .el-dialog {
+    max-width: calc(100vw - 20px);
   }
 }

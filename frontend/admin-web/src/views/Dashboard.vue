@@ -104,6 +104,7 @@
   <RoleAgentPanel api-prefix="/search/agent/platform" title="平台运营 Agent" />
 </template>
 <script setup>
+import { ElButton } from 'element-plus'
 import { ref, computed, inject, onMounted, onBeforeUnmount } from 'vue'
 import {
   ShoppingCart,
@@ -522,5 +523,13 @@ strong {
   .health {
     grid-template-columns: repeat(2, 1fr);
   }
+}
+@media (max-width: 560px) {
+  h1 { font-size: 20px; }
+  h2 { font-size: 16px; }
+  .kpis, .boards, .health { gap: 10px; }
+  .kpi { padding: 10px; }
+  .distribution { flex-wrap: wrap; justify-content: center; }
+  .legend { min-width: 110px; }
 }
 </style>

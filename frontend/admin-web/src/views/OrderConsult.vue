@@ -186,9 +186,23 @@
   </section>
 </template>
 <script setup>
+import {
+  ElAlert,
+  ElButton,
+  ElCard,
+  ElEmpty,
+  ElInput,
+  ElMessage,
+  ElMessageBox,
+  ElOption,
+  ElPagination,
+  ElResult,
+  ElSelect,
+  ElSkeleton,
+  ElTag,
+} from 'element-plus'
 import { computed, nextTick, onMounted, reactive, ref } from 'vue'
 import { MessagesSquare, RefreshCw, Truck, MapPin, Send } from '@lucide/vue'
-import { ElMessage, ElMessageBox } from 'element-plus'
 import http from '../api'
 const base = '/aftersale/admin/consults'
 const states = {

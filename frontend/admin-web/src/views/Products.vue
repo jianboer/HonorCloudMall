@@ -80,9 +80,19 @@
   </el-drawer>
 </template>
 <script setup>
+import {
+  ElButton,
+  ElDrawer,
+  ElForm,
+  ElFormItem,
+  ElInput,
+  ElInputNumber,
+  ElMessage,
+  ElOption,
+  ElSelect,
+} from 'element-plus'
 import { ref, reactive } from 'vue'
 import { Plus } from '@lucide/vue'
-import { ElMessage } from 'element-plus'
 import ProductList from './ProductList.vue'
 import http from '../api'
 const list = ref(),

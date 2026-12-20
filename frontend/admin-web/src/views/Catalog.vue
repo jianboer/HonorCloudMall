@@ -402,9 +402,29 @@
 </template>
 
 <script setup>
+import {
+  ElAlert,
+  ElButton,
+  ElCard,
+  ElDialog,
+  ElDrawer,
+  ElForm,
+  ElFormItem,
+  ElInput,
+  ElMessage,
+  ElMessageBox,
+  ElOption,
+  ElSelect,
+  ElTable,
+  ElTableColumn,
+  ElTabPane,
+  ElTabs,
+  ElTag,
+  ElTree,
+  ElTreeSelect,
+} from 'element-plus'
 import { RefreshCw, Plus, Folder, Search } from '@lucide/vue'
 import { onMounted, reactive, ref } from 'vue'
-import { ElMessage, ElMessageBox } from 'element-plus'
 import http from '../api'
 
 const drawer = ref(''),

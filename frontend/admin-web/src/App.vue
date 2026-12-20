@@ -6,10 +6,24 @@
   </template>
   <div v-else class="console" :class="{ compact }">
     <a class="skip" href="#content">跳到主要内容</a>
-    <aside>
+    <component
+      :is="narrow ? 'dialog' : 'aside'"
+      ref="sidebar"
+      aria-label="管理端导航"
+      @close="navOpen = false"
+      @click="onSidebarClick"
+    >
       <div class="brand">
         <img src="/cloud.svg" alt="" width="40" />
         <div>荣耀云商城<small>管理控制台</small></div>
+        <button
+          class="control"
+          v-if="narrow"
+          aria-label="关闭导航"
+          @click="closeNav"
+        >
+          <X />
+        </button>
       </div>
       <nav id="navigation" aria-label="管理端主菜单">
         <RouterLink
@@ -42,14 +56,14 @@
           </div></template
         >
       </nav>
-    </aside>
+    </component>
     <div class="body">
       <header class="topline">
         <button
           class="control"
-          :aria-label="compact ? '展开导航' : '折叠导航'"
+          :aria-label="expanded ? '折叠导航' : '展开导航'"
           aria-controls="navigation"
-          :aria-expanded="!compact"
+          :aria-expanded="expanded"
           @click="toggle"
         >
           <Menu />
@@ -89,11 +103,20 @@
   </div>
 </template>
 <script setup>
-import { computed, provide, ref, watch } from 'vue'
+import { computed, onUnmounted, provide, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { ElMessage } from 'element-plus'
+import {
+  ElMessage,
+  ElButton,
+  ElDropdown,
+  ElDropdownItem,
+  ElDropdownMenu,
+  ElEmpty,
+  ElSkeleton,
+} from 'element-plus'
 import {
   Menu,
+  X,
   LayoutDashboard,
   ShoppingBag,
   Package,
@@ -201,11 +224,42 @@ const title = computed(() =>
     : active.value?.items.find((m) => m.path === route.path)?.title ||
       '平台概览',
 )
-const compact = ref(localStorage.getItem('admin_compact') === '1'),
-  opened = ref(new Set(['商品中心']))
+const media = window.matchMedia('(max-width: 850px)')
+const narrow = ref(media.matches)
+const sidebar = ref(null)
+const navOpen = ref(false)
+const collapsed = ref(localStorage.getItem('admin_compact') === '1')
+const compact = computed(() => !narrow.value && collapsed.value)
+const expanded = computed(() => (narrow.value ? navOpen.value : !compact.value))
+const opened = ref(new Set(['商品中心']))
+function closeNav() {
+  if (sidebar.value?.open) sidebar.value.close()
+  navOpen.value = false
+}
+function syncLayout() {
+  closeNav()
+  narrow.value = media.matches
+}
+media.addEventListener('change', syncLayout)
+onUnmounted(() => media.removeEventListener('change', syncLayout))
+function onSidebarClick(event) {
+  if (!narrow.value) return
+  if (
+    event.target.closest('a') ||
+    (event.target === sidebar.value &&
+      event.clientX >= sidebar.value.getBoundingClientRect().right)
+  )
+    closeNav()
+}
 function toggle() {
-  compact.value = !compact.value
-  localStorage.setItem('admin_compact', compact.value ? '1' : '0')
+  if (narrow.value) {
+    if (navOpen.value) return closeNav()
+    sidebar.value.showModal()
+    navOpen.value = true
+  } else {
+    collapsed.value = !collapsed.value
+    localStorage.setItem('admin_compact', collapsed.value ? '1' : '0')
+  }
   if (!compact.value && currentGroup.value) opened.value.add(currentGroup.value)
 }
 function toggleGroup(name) {
@@ -222,6 +276,7 @@ let version = 0
 watch(
   () => route.path,
   (path, prev) => {
+    closeNav()
     if (path === '/login') {
       version++
       allowed.value = []

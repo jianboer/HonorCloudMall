@@ -133,9 +133,25 @@
   </section>
 </template>
 <script setup>
+import {
+  ElButton,
+  ElCard,
+  ElDescriptions,
+  ElDescriptionsItem,
+  ElDialog,
+  ElEmpty,
+  ElInput,
+  ElMessage,
+  ElPagination,
+  ElResult,
+  ElTable,
+  ElTableColumn,
+  ElTabPane,
+  ElTabs,
+  ElTag,
+} from 'element-plus'
 import { computed, ref, watch } from 'vue'
 import { ReceiptText, RefreshCw, Search } from '@lucide/vue'
-import { ElMessage } from 'element-plus'
 import http from '../api'
 const states = { PENDING: '待开具', ISSUED: '已开具', all: '全部发票' }
 const status = ref('PENDING'),

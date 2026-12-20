@@ -155,6 +155,20 @@
   </section>
 </template>
 <script setup>
+import {
+  ElButton,
+  ElCard,
+  ElDrawer,
+  ElEmpty,
+  ElInput,
+  ElOption,
+  ElPagination,
+  ElResult,
+  ElSelect,
+  ElTable,
+  ElTableColumn,
+  ElTag,
+} from 'element-plus'
 import { computed, ref, watch } from 'vue'
 import { ScrollText, RefreshCw, Search } from '@lucide/vue'
 import http from '../api'

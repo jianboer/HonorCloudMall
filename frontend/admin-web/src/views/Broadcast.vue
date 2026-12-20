@@ -53,9 +53,18 @@
   </section>
 </template>
 <script setup>
+import {
+  ElAlert,
+  ElButton,
+  ElCard,
+  ElForm,
+  ElFormItem,
+  ElInput,
+  ElMessage,
+  ElMessageBox,
+} from 'element-plus'
 import { ref } from 'vue'
 import { PenLine, Send, Bell, Megaphone, Users } from '@lucide/vue'
-import { ElMessage, ElMessageBox } from 'element-plus'
 import http from '../api'
 const title = ref(''),
   content = ref(''),

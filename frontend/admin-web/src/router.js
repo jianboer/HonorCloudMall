@@ -1,20 +1,20 @@
 import { createRouter, createWebHistory } from 'vue-router'
 import Login from './views/Login.vue'
-import Dashboard from './views/Dashboard.vue'
-import Products from './views/Products.vue'
-import Inventory from './views/Inventory.vue'
-import Orders from './views/Orders.vue'
-import Users from './views/Users.vue'
-import Promotions from './views/Promotions.vue'
-import AfterSale from './views/AfterSale.vue'
-import Catalog from './views/Catalog.vue'
-import ProductAudit from './views/ProductAudit.vue'
-import Rbac from './views/Rbac.vue'
-import Outbox from './views/Outbox.vue'
-import Broadcast from './views/Broadcast.vue'
-import Invoices from './views/Invoices.vue'
-import Audit from './views/Audit.vue'
-import OrderConsult from './views/OrderConsult.vue'
+const Dashboard = () => import('./views/Dashboard.vue')
+const Products = () => import('./views/Products.vue')
+const Inventory = () => import('./views/Inventory.vue')
+const Orders = () => import('./views/Orders.vue')
+const Users = () => import('./views/Users.vue')
+const Promotions = () => import('./views/Promotions.vue')
+const AfterSale = () => import('./views/AfterSale.vue')
+const Catalog = () => import('./views/Catalog.vue')
+const ProductAudit = () => import('./views/ProductAudit.vue')
+const Rbac = () => import('./views/Rbac.vue')
+const Outbox = () => import('./views/Outbox.vue')
+const Broadcast = () => import('./views/Broadcast.vue')
+const Invoices = () => import('./views/Invoices.vue')
+const Audit = () => import('./views/Audit.vue')
+const OrderConsult = () => import('./views/OrderConsult.vue')
 
 const router = createRouter({
   history: createWebHistory(import.meta.env.BASE_URL),
@@ -35,8 +35,8 @@ const router = createRouter({
     { path: '/outbox', component: Outbox },
     { path: '/broadcast', component: Broadcast },
     { path: '/invoices', component: Invoices },
-    { path: '/audit-logs', component: Audit }
-  ]
+    { path: '/audit-logs', component: Audit },
+  ],
 })
 
 router.beforeEach((to, from, next) => {
@@ -50,7 +50,12 @@ router.beforeEach((to, from, next) => {
   }
   try {
     const allowed = JSON.parse(localStorage.getItem('admin_menu_paths') || '[]')
-    if (Array.isArray(allowed) && allowed.length && !allowed.includes(to.path) && router.getRoutes().some(r => r.path === allowed[0] && !r.redirect)) {
+    if (
+      Array.isArray(allowed) &&
+      allowed.length &&
+      !allowed.includes(to.path) &&
+      router.getRoutes().some((r) => r.path === allowed[0] && !r.redirect)
+    ) {
       next(allowed[0] || '/')
       return
     }
