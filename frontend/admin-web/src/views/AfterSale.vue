@@ -1,72 +1,124 @@
 <template>
-  <el-card v-loading="loading">
-    <el-checkbox v-model="pending" @change="() => { page = 1; load() }">只看待审核</el-checkbox><el-table :data="list">
-      <el-table-column prop="id" label="ID" width="80" />
-      <el-table-column prop="orderNo" label="订单号" />
-      <el-table-column prop="reason" label="原因" show-overflow-tooltip />
-      <el-table-column prop="status" label="状态" />
-      <el-table-column label="操作" width="220">
-        <template #default="{ row }">
-          <el-button size="small" @click="approve(row.id, true)">通过</el-button>
-          <el-button size="small" @click="approve(row.id, false)">拒绝</el-button>
-          <el-button v-if="row.status === 'APPROVED'" size="small" type="warning" @click="refund(row)">执行退款</el-button>
+  <TradeList
+    ref="list"
+    title="售后管理"
+    unit="件"
+    :icon="PackageCheck"
+    endpoint="/aftersale/admin/requests"
+    initial="all"
+    :states="states"
+  >
+    <el-table-column label="售后申请" min-width="175"
+      ><template #default="{ row }"
+        >{{ row.reason || '未填写原因'
+        }}<small>申请编号 #{{ row.id }}</small></template
+      ></el-table-column
+    >
+    <el-table-column label="退款金额" min-width="120" align="right"
+      ><template #default="{ row }">{{
+        row.refundAmount == null
+          ? '—'
+          : '¥' + Number(row.refundAmount).toFixed(2)
+      }}</template></el-table-column
+    >
+    <el-table-column label="操作" width="175" align="right"
+      ><template #default="{ row }">
+        <template v-if="row.status === 'PENDING'">
+          <el-button
+            type="primary"
+            plain
+            size="small"
+            :disabled="busy"
+            @click="processRow(row, true)"
+            >通过</el-button
+          >
+          <el-button
+            type="danger"
+            plain
+            size="small"
+            :disabled="busy"
+            @click="processRow(row, false)"
+            >拒绝</el-button
+          >
         </template>
-      </el-table-column>
-    </el-table>
-    <el-pagination
-      v-model:current-page="page"
-      :page-size="size"
-      :total="total"
-      layout="total, prev, pager, next"
-      style="margin-top:12px"
-      @current-change="load"
-    />
-  </el-card>
+        <el-button
+          v-else-if="row.status === 'APPROVED'"
+          type="warning"
+          plain
+          size="small"
+          :disabled="busy"
+          @click="processRow(row)"
+          >执行退款</el-button
+        >
+        <span v-else>—</span>
+      </template></el-table-column
+    >
+  </TradeList>
 </template>
-
 <script setup>
-import { useRoute } from 'vue-router'
-import { onMounted, ref } from 'vue'
+import { ref } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
+import { PackageCheck } from '@lucide/vue'
+import TradeList from './TradeList.vue'
 import http from '../api'
-
-const pending = ref(useRoute().query.status === 'PENDING')
-const loading = ref(false)
-const list = ref([])
-const page = ref(1)
-const size = ref(10)
-const total = ref(0)
-
-onMounted(load)
-
-async function load() {
-  loading.value = true
+const states = {
+  all: '全部申请',
+  PENDING: '待审核',
+  APPROVED: '待退款',
+  REJECTED: '已拒绝',
+  REFUNDED: '已退款',
+}
+const list = ref(),
+  busy = ref(false)
+async function processRow(row, pass) {
+  if (busy.value) return
+  busy.value = true
+  const path = '/aftersale/admin/' + row.id
+  const info = '订单 ' + row.orderNo + ' · 售后 #' + row.id
+  const confirm = {
+    type: 'warning',
+    cancelButtonText: '取消',
+    closeOnClickModal: false,
+  }
   try {
-    const res = await http.get('/aftersale/admin/requests', { params: { status: pending.value ? 'PENDING' : undefined, page: page.value, size: size.value } })
-    list.value = res.records || []
-    total.value = res.total || 0
-  } finally { loading.value = false }
-}
-
-async function approve(id, pass) {
-  await http.post(`/aftersale/admin/${id}/approve?pass=${pass}`)
-  ElMessage.success('已处理')
-  load()
-}
-
-async function refund(row) {
-  const suggested = row.refundAmount != null ? String(row.refundAmount) : '10'
-  const { value } = await ElMessageBox.prompt(
-    '退款金额（部分退款可超过商品原价/实付，用于补偿）',
-    '售后退款',
-    {
-      inputValue: suggested,
-      inputPattern: /^\d+(\.\d{1,2})?$/,
-      inputErrorMessage: '请输入有效金额'
+    if (row.status === 'PENDING' && typeof pass === 'boolean') {
+      const action = pass ? '通过' : '拒绝'
+      await ElMessageBox.confirm(
+        info + '，确认' + action + '该申请？',
+        '售后审核',
+        { ...confirm, confirmButtonText: '确认' + action },
+      )
+      await http.post(path + '/approve?pass=' + pass)
+      ElMessage.success('已' + action)
+    } else if (row.status === 'APPROVED') {
+      const { value } = await ElMessageBox.prompt(
+        info + '。请输入退款金额（元），如含额外补偿请核对金额。',
+        '售后退款',
+        {
+          inputValue: row.refundAmount == null ? '' : String(row.refundAmount),
+          confirmButtonText: '下一步',
+          cancelButtonText: '取消',
+          inputValidator: (v) =>
+            (/^\d+(\.\d{1,2})?$/.test(v) &&
+              Number.isFinite(Number(v)) &&
+              Number(v) > 0) ||
+            '请输入大于零且最多两位小数的金额',
+        },
+      )
+      await ElMessageBox.confirm(
+        info + '，确认退款 ¥' + value + '？',
+        '核对退款金额',
+        { ...confirm, confirmButtonText: '确认退款' },
+      )
+      await http.post(path + '/refund?amount=' + value)
+      ElMessage.success('已标记退款')
     }
-  )
-  await http.post(`/aftersale/admin/${row.id}/refund?amount=${value}`)
-  ElMessage.success('已标记退款')
-  load()
+    await list.value?.load()
+  } catch (e) {
+    if (e !== 'cancel' && e !== 'close')
+      ElMessage.error(e.message || '操作失败')
+  } finally {
+    busy.value = false
+  }
 }
 </script>
