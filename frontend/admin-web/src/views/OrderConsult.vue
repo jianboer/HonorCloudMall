@@ -1,209 +1,471 @@
 <template>
-  <div v-loading="loading" class="consult-admin">
-    <el-row :gutter="16">
-      <el-col :span="8">
-        <el-card>
-          <template #header>
-            <div class="list-head">
-              <span>咨询队列</span>
-              <el-select v-model="filterStatus" clearable placeholder="状态" size="small" style="width:120px" @change="loadList">
-                <el-option label="待回复" value="WAITING" />
-                <el-option label="处理中" value="IN_PROGRESS" />
-                <el-option label="已解决" value="RESOLVED" />
-                <el-option label="已关闭" value="CLOSED" />
-              </el-select>
-            </div>
-          </template>
-          <el-table :data="threads" highlight-current-row size="small" @row-click="pick">
-            <el-table-column prop="orderNo" label="订单" width="100" show-overflow-tooltip />
-            <el-table-column label="状态" width="88">
-              <template #default="{ row }">
-                <el-tag size="small">{{ statusLabel(row.status) }}</el-tag>
-              </template>
-            </el-table-column>
-            <el-table-column prop="lastPreview" label="摘要" show-overflow-tooltip />
-          </el-table>
-          <el-pagination
-            v-model:current-page="page"
-            size="small"
-            layout="prev, pager, next"
-            :total="total"
-            :page-size="15"
-            style="margin-top:8px"
-            @current-change="loadList"
+  <section>
+    <div class="head">
+      <h1 class="page-title">订单客服</h1>
+      <el-button
+        :icon="RefreshCw"
+        :loading="loading"
+        :disabled="busy"
+        @click="refresh"
+        >刷新</el-button
+      >
+    </div>
+    <div class="workspace">
+      <el-card>
+        <template #header
+          ><div class="head">
+            <strong><MessagesSquare :size="18" />咨询队列</strong
+            ><el-tag v-if="!error && !loading">{{ total }} 条</el-tag>
+          </div></template
+        >
+        <el-select
+          v-model="filter"
+          aria-label="会话状态"
+          :disabled="busy"
+          @change="changePage(1)"
+        >
+          <el-option label="全部会话" value="all" /><el-option
+            v-for="(label, key) in states"
+            :key="key"
+            :value="key"
+            :label="label"
           />
-        </el-card>
-      </el-col>
-      <el-col :span="16">
-        <el-card v-if="detail">
-          <template #header>
-            <span>{{ detail.thread.subject }} · {{ detail.thread.orderNo }}</span>
-          </template>
-          <el-alert type="info" :closable="false" show-icon style="margin-bottom:12px">
-            <template #title>
-              订单 {{ detail.orderContext.orderStatus }} · {{ detail.orderContext.logisticsLatest }}
-            </template>
-            <p style="margin:4px 0 0">运单：{{ detail.orderContext.shippingCompany }} {{ detail.orderContext.trackingNo || '无' }}</p>
-            <p style="margin:4px 0 0">收货：{{ detail.orderContext.receiverSummary }}</p>
-          </el-alert>
-          <div ref="boxRef" class="chat-box">
+        </el-select>
+        <div class="queue" v-loading="loading">
+          <el-alert
+            v-if="error"
+            :title="error"
+            type="error"
+            :closable="false"
+          />
+          <el-empty
+            v-else-if="!threads.length && !loading"
+            :image-size="70"
+            description="暂无咨询"
+          />
+          <button
+            v-for="row in threads"
+            :key="row.id"
+            :disabled="busy || loading"
+            class="thread"
+            :aria-pressed="active === row.id"
+            @click="pick(row.id)"
+          >
+            <span class="head"
+              ><b>{{ row.subject || '订单咨询' }}</b
+              ><el-tag size="small" :type="colors[row.status] || 'info'">{{
+                states[row.status] || row.status
+              }}</el-tag></span
+            >
+            <span class="preview"
+              ><em v-if="drafts[row.id]?.trim()">[草稿] </em
+              >{{
+                drafts[row.id]?.trim() || row.lastPreview || '暂无消息'
+              }}</span
+            >
+            <small>{{ row.orderNo }}</small><small>{{
+              date(row.lastMessageAt)
+            }}</small>
+          </button>
+        </div>
+        <el-pagination
+          v-if="total > size"
+          size="small"
+          layout="prev,pager,next"
+          :pager-count="5"
+          :current-page="page"
+          :disabled="busy || loading"
+          :page-size="size"
+          :total="total"
+          @current-change="changePage"
+        />
+      </el-card>
+      <el-card>
+        <el-skeleton v-if="reading" :rows="8" animated />
+        <el-result
+          v-else-if="problem"
+          icon="warning"
+          title="会话读取失败"
+          :sub-title="problem"
+          ><template #extra
+            ><el-button @click="pick(active)">重试</el-button></template
+          ></el-result
+        >
+        <el-empty
+          v-else-if="!detail"
+          :image-size="105"
+          description="选择一条咨询，查看订单和消息"
+        />
+        <template v-else>
+          <div class="head">
+            <strong>{{ detail.thread.subject || '订单咨询' }}</strong
+            ><el-tag :type="colors[state] || 'info'">{{
+              states[state] || state
+            }}</el-tag>
+          </div>
+          <div class="context">
+            <b>订单 {{ detail.thread.orderNo }}</b> ·
+            {{
+              orders[context.orderStatus] ||
+              context.orderStatus ||
+              '暂无订单状态'
+            }}
+            <div>
+              <Truck :size="15" />{{
+                [
+                  context.shippingCompany,
+                  context.trackingNo,
+                  context.logisticsLatest,
+                ]
+                  .filter(Boolean)
+                  .join(' · ') || '暂无物流信息'
+              }}
+            </div>
+            <div>
+              <MapPin :size="15" />{{
+                context.receiverSummary || '暂无收货信息'
+              }}
+            </div>
+          </div>
+          <div class="chat" ref="box" role="log" aria-label="咨询记录">
             <div
               v-for="m in detail.messages"
               :key="m.id"
-              class="bubble-row"
-              :class="m.senderRole === 'ADMIN' ? 'mine' : 'buyer'"
+              :class="{ mine: m.senderRole === 'ADMIN' }"
             >
-              <span class="role">{{ m.senderRole === 'ADMIN' ? '客服' : '买家' }}</span>
-              <div class="bubble">{{ m.content }}</div>
-              <span class="time">{{ m.createdAt }}</span>
+              <small
+                >{{ senders[m.senderRole] || m.senderRole }} ·
+                {{ date(m.createdAt) }}</small
+              >
+              <p>{{ m.content }}</p>
             </div>
           </div>
-          <el-input v-model="reply" type="textarea" :rows="2" maxlength="2000" placeholder="回复买家" />
-          <div class="ops">
-            <el-button type="primary" :loading="sending" @click="sendReply">回复</el-button>
-            <el-button @click="setStatus('RESOLVED')">标记已解决</el-button>
-            <el-button @click="setStatus('CLOSED')">关闭会话</el-button>
-          </div>
-        </el-card>
-        <el-empty v-else description="从左侧选择一条咨询" />
-      </el-col>
-    </el-row>
-  </div>
+          <el-alert
+            v-if="state === 'CLOSED'"
+            title="会话已关闭，仅可查看历史消息"
+            type="info"
+            :closable="false"
+          />
+          <template v-else>
+            <el-input
+              v-model="drafts[active]"
+              type="textarea"
+              :rows="3"
+              :disabled="busy"
+              :maxlength="2000"
+              show-word-limit
+              placeholder="回复买家"
+              aria-label="回复买家"
+            />
+            <div class="actions">
+              <el-button
+                v-if="state !== 'RESOLVED'"
+                :disabled="busy"
+                @click="setStatus('RESOLVED')"
+                >标记已解决</el-button
+              >
+              <el-button
+                type="danger"
+                plain
+                :disabled="busy"
+                @click="setStatus('CLOSED')"
+                >关闭会话</el-button
+              >
+              <el-button
+                type="primary"
+                :icon="Send"
+                :disabled="busy || !drafts[active]?.trim()"
+                @click="send"
+                >发送回复</el-button
+              >
+            </div>
+          </template>
+        </template>
+      </el-card>
+    </div>
+  </section>
 </template>
-
 <script setup>
-import { nextTick, onMounted, ref } from 'vue'
-import { ElMessage } from 'element-plus'
+import { computed, nextTick, onMounted, reactive, ref } from 'vue'
+import { MessagesSquare, RefreshCw, Truck, MapPin, Send } from '@lucide/vue'
+import { ElMessage, ElMessageBox } from 'element-plus'
 import http from '../api'
-
-const loading = ref(false)
-const threads = ref([])
-const detail = ref(null)
-const filterStatus = ref('WAITING')
-const page = ref(1)
-const total = ref(0)
-const activeId = ref(null)
-const reply = ref('')
-const sending = ref(false)
-const boxRef = ref(null)
-
-onMounted(loadList)
-
-function statusLabel(s) {
-  const map = {
-    WAITING: '待回复',
-    IN_PROGRESS: '处理中',
-    RESOLVED: '已解决',
-    CLOSED: '已关闭'
-  }
-  return map[s] || s
+const base = '/aftersale/admin/consults'
+const states = {
+  WAITING: '待回复',
+  IN_PROGRESS: '处理中',
+  RESOLVED: '已解决',
+  CLOSED: '已关闭',
 }
-
-async function loadList() {
+const colors = {
+  WAITING: 'warning',
+  IN_PROGRESS: 'primary',
+  RESOLVED: 'success',
+}
+const orders = {
+  CREATED: '待支付',
+  PAID: '待发货',
+  SHIPPED: '已发货',
+  COMPLETED: '已完成',
+  REFUNDING: '退款中',
+  REFUNDED: '已退款',
+  CANCELLED: '已取消',
+}
+const senders = { ADMIN: '客服', BUYER: '买家', SYSTEM: '系统' }
+const filter = ref('WAITING'),
+  threads = ref([]),
+  page = ref(1),
+  size = 15,
+  total = ref(0),
+  loading = ref(false),
+  error = ref('')
+const active = ref(null),
+  detail = ref(null),
+  reading = ref(false),
+  problem = ref(''),
+  busy = ref(false),
+  drafts = reactive({}),
+  box = ref(null)
+const state = computed(() => detail.value?.thread.status)
+const context = computed(() => detail.value?.orderContext || {})
+const date = (v) => (v ? String(v).replace('T', ' ').slice(0, 19) : '—')
+let listSeq = 0,
+  readSeq = 0
+onMounted(() => load())
+function changePage(n) {
+  active.value = null
+  detail.value = null
+  problem.value = ''
+  reading.value = false
+  readSeq++
+  threads.value = []
+  load(n)
+}
+function refresh() {
+  load()
+  if (active.value != null) pick(active.value)
+}
+async function load(next = page.value) {
+  const id = ++listSeq
   loading.value = true
+  error.value = ''
   try {
-    const res = await http.get('/aftersale/admin/consults', {
-      params: { status: filterStatus.value || undefined, page: page.value, size: 15 }
+    const res = await http.get(base, {
+      params: {
+        status: filter.value === 'all' ? undefined : filter.value,
+        page: next,
+        size,
+      },
     })
-    threads.value = res.records || []
-    total.value = res.total || 0
-  } finally {
-    loading.value = false
-  }
-}
-
-async function pick(row) {
-  activeId.value = row.id
-  loading.value = true
-  try {
-    detail.value = await http.get(`/aftersale/admin/consults/${row.id}`)
-    await nextTick()
-    const el = boxRef.value
-    if (el) el.scrollTop = el.scrollHeight
-  } finally {
-    loading.value = false
-  }
-}
-
-async function sendReply() {
-  const text = (reply.value || '').trim()
-  if (!text || !activeId.value) return
-  sending.value = true
-  try {
-    detail.value = await http.post(`/aftersale/admin/consults/${activeId.value}/messages`, { content: text })
-    reply.value = ''
-    loadList()
-    await nextTick()
-    const el = boxRef.value
-    if (el) el.scrollTop = el.scrollHeight
-    ElMessage.success('已回复')
+    if (id !== listSeq) return
+    if (next > 1 && !res.records.length)
+      return load(Math.max(1, Math.min(next - 1, Math.ceil(res.total / size))))
+    threads.value = res.records
+    total.value = res.total
+    page.value = next
   } catch (e) {
-    ElMessage.error(e.message)
+    if (id === listSeq) {
+      threads.value = []
+      total.value = 0
+      error.value = e.message || '队列加载失败，请刷新'
+    }
   } finally {
-    sending.value = false
+    if (id === listSeq) loading.value = false
   }
 }
-
+async function scroll() {
+  await nextTick()
+  if (box.value) box.value.scrollTop = box.value.scrollHeight
+}
+async function pick(id) {
+  const request = ++readSeq
+  active.value = id
+  reading.value = true
+  detail.value = null
+  problem.value = ''
+  try {
+    const data = await http.get(base + '/' + id)
+    if (request !== readSeq) return
+    detail.value = data
+  } catch (e) {
+    if (request === readSeq) problem.value = e.message || '请稍后重试'
+  } finally {
+    if (request === readSeq) {
+      reading.value = false
+      scroll()
+    }
+  }
+}
+async function send() {
+  const id = active.value,
+    content = drafts[id]?.trim()
+  if (!content || busy.value || !detail.value || state.value === 'CLOSED')
+    return
+  busy.value = true
+  try {
+    detail.value = await http.post(base + '/' + id + '/messages', { content })
+    delete drafts[id]
+    ElMessage.success('已回复')
+    await Promise.all([scroll(), load()])
+  } catch (e) {
+    ElMessage.error(e.message || '回复失败，草稿已保留')
+  } finally {
+    busy.value = false
+  }
+}
 async function setStatus(status) {
-  if (!activeId.value) return
-  await http.post(`/aftersale/admin/consults/${activeId.value}/status`, { status })
-  ElMessage.success('状态已更新')
-  detail.value = await http.get(`/aftersale/admin/consults/${activeId.value}`)
-  loadList()
+  if (busy.value || !detail.value || state.value === 'CLOSED') return
+  const id = active.value,
+    close = status === 'CLOSED'
+  busy.value = true
+  try {
+    const title = close ? '关闭会话' : '标记已解决'
+    const note = close
+      ? '关闭后将无法继续回复。' +
+        (drafts[id]?.trim() ? '未发送的草稿将被清除。' : '')
+      : ''
+    await ElMessageBox.confirm(
+      '订单 ' + detail.value.thread.orderNo + '，确认' + title + '？' + note,
+      title,
+      {
+        type: 'warning',
+        confirmButtonText: '确认操作',
+        cancelButtonText: '取消',
+      },
+    )
+    await http.post(base + '/' + id + '/status', { status })
+    if (close) delete drafts[id]
+    ElMessage.success('会话' + states[status])
+    await Promise.all([pick(id), load()])
+  } catch (e) {
+    if (e !== 'cancel' && e !== 'close') ElMessage.error(e.message)
+  } finally {
+    busy.value = false
+  }
 }
 </script>
-
 <style scoped>
-.list-head {
+.head,
+strong,
+.actions,
+.context div {
   display: flex;
   align-items: center;
+  gap: 9px;
+}
+.head {
   justify-content: space-between;
 }
-.chat-box {
-  height: 280px;
-  overflow-y: auto;
-  margin-bottom: 12px;
-  padding: 8px;
-  background: #f8fafc;
-  border-radius: 8px;
+section > .head {
+  margin-bottom: 18px;
 }
-.bubble-row {
-  margin-bottom: 10px;
-  max-width: 90%;
+.workspace {
+  display: grid;
+  grid-template-columns: clamp(285px, 31%, 380px) minmax(0, 1fr);
+  gap: 18px;
+  align-items: start;
+  overflow-wrap: anywhere;
 }
-.bubble-row.mine {
-  margin-left: auto;
-  text-align: right;
+strong svg,
+em {
+  color: var(--hc-primary);
+  font-style: normal;
 }
-.bubble-row.buyer {
+.queue {
+  margin: 14px 0;
+  max-height: 60vh;
+  min-height: 90px;
+  overflow: auto;
+}
+.thread {
+  border: 1px solid var(--hc-line);
+  border-radius: 10px;
+  background: var(--hc-surface);
+  font: inherit;
+  color: inherit;
+  font-size: 14px;
   text-align: left;
+  cursor: pointer;
+  padding: 12px;
+  width: 100%;
+  margin-bottom: 9px;
 }
-.role {
-  font-size: 11px;
-  color: #64748b;
+.thread:hover,
+.thread[aria-pressed='true'] {
+  background: var(--hc-soft);
+  border-color: var(--el-color-primary-light-5);
 }
-.bubble {
+.preview,
+.thread b {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.preview {
+  display: block;
+  margin: 9px 0;
+}
+small {
+  display: block;
+  font-size: 12px;
+  color: var(--hc-muted);
+  line-height: 1.6;
+}
+.context {
+  padding: 14px;
+  background: var(--hc-bg);
+  margin: 16px 0 0;
+  border-radius: 10px;
+  font-size: 13px;
+}
+.context div {
+  margin-top: 8px;
+  color: var(--hc-muted);
+}
+.context svg {
+  flex: none;
+}
+.chat {
+  height: clamp(230px, 33vh, 435px);
+  overflow: auto;
+  padding: 16px 4px;
+}
+.chat p {
   display: inline-block;
-  padding: 8px 10px;
-  border-radius: 8px;
-  background: #fff;
-  border: 1px solid #e2e8f0;
   text-align: left;
   white-space: pre-wrap;
+  max-width: 87%;
+  font-size: 14px;
+  line-height: 1.6;
+  padding: 10px 14px;
+  background: var(--hc-bg);
+  border-radius: 3px 14px 14px;
+  margin: 5px 0 16px;
 }
-.bubble-row.mine .bubble {
-  background: #ecfdf5;
-  border-color: #a7f3d0;
+.mine {
+  text-align: right;
 }
-.time {
-  display: block;
-  font-size: 11px;
-  color: #94a3b8;
+.mine p {
+  background: var(--hc-soft);
+  border-radius: 14px 3px 14px 14px;
+  color: var(--hc-strong);
 }
-.ops {
-  margin-top: 8px;
-  display: flex;
-  gap: 8px;
+.actions {
   flex-wrap: wrap;
+  margin-top: 12px;
+}
+.actions :deep(.el-button + .el-button) {
+  margin-left: 0;
+}
+.actions :deep(.el-button:last-child) {
+  margin-left: auto;
+}
+@media (max-width: 960px) {
+  .workspace {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .queue {
+    max-height: 230px;
+  }
 }
 </style>
