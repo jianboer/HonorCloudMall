@@ -1,182 +1,462 @@
 <template>
-  <el-card>
-    <h3>新建优惠券</h3>
-    <el-form :model="coupon" label-width="100px" style="max-width:720px">
-      <el-form-item label="券码"><el-input v-model="coupon.code" /></el-form-item>
-      <el-form-item label="标题"><el-input v-model="coupon.title" /></el-form-item>
-      <el-form-item label="面额"><el-input-number v-model="coupon.discountAmount" :min="1" /></el-form-item>
-      <el-form-item label="门槛"><el-input-number v-model="coupon.minAmount" :min="0" /></el-form-item>
-      <el-form-item label="分类"><el-input v-model="coupon.category" placeholder="通用" /></el-form-item>
-      <el-form-item label="开始时间">
-        <el-date-picker v-model="coupon.startTime" type="datetime" value-format="YYYY-MM-DDTHH:mm:ss" />
-      </el-form-item>
-      <el-form-item label="结束时间">
-        <el-date-picker v-model="coupon.endTime" type="datetime" value-format="YYYY-MM-DDTHH:mm:ss" />
-      </el-form-item>
-      <el-form-item>
-        <el-button type="primary" @click="saveCoupon">保存优惠券</el-button>
-      </el-form-item>
-    </el-form>
-    <el-divider />
-    <h3>满减规则</h3>
-    <el-table :data="fullRules" size="small" style="margin-bottom:12px">
-      <el-table-column prop="title" label="活动" />
-      <el-table-column prop="minAmount" label="门槛" width="100" />
-      <el-table-column prop="reductionAmount" label="减免" width="100" />
-    </el-table>
-    <el-form :model="fullRule" inline>
-      <el-input v-model="fullRule.title" placeholder="标题" style="width:140px" />
-      <el-input-number v-model="fullRule.minAmount" :min="1" style="margin-left:8px" />
-      <el-input-number v-model="fullRule.reductionAmount" :min="1" style="margin-left:8px" />
-      <el-button type="primary" style="margin-left:8px" @click="saveFullRule">新增满减</el-button>
-    </el-form>
-    <el-divider />
-    <h3>进行中秒杀</h3>
-    <el-table :data="ongoingSeckill" size="small" style="margin-bottom:16px">
-      <el-table-column prop="title" label="活动" />
-      <el-table-column prop="skuId" label="sku_id" width="88" />
-      <el-table-column prop="seckillPrice" label="秒杀价" width="90" />
-      <el-table-column prop="soldCount" label="已售" width="80" />
-    </el-table>
-    <el-divider />
-    <h3>进行中限时购</h3>
-    <el-table :data="ongoingFlash" size="small" style="margin-bottom:16px">
-      <el-table-column prop="promotionTitle" label="活动" />
-      <el-table-column prop="skuId" label="sku_id" width="88" />
-      <el-table-column prop="flashPrice" label="限时价" width="90" />
-      <el-table-column prop="stockLeft" label="剩余" width="80" />
-    </el-table>
-    <h3>发布限时购</h3>
-    <el-form :model="flash" label-width="100px" style="max-width:640px">
-      <el-form-item label="活动标题"><el-input v-model="flash.title" /></el-form-item>
-      <el-form-item label="开始"><el-date-picker v-model="flash.startTime" type="datetime" value-format="YYYY-MM-DDTHH:mm:ss" /></el-form-item>
-      <el-form-item label="结束"><el-date-picker v-model="flash.endTime" type="datetime" value-format="YYYY-MM-DDTHH:mm:ss" /></el-form-item>
-      <el-form-item label="sku_id"><el-input-number v-model="flash.skuId" :min="1" /></el-form-item>
-      <el-form-item label="product_id"><el-input-number v-model="flash.productId" :min="1" /></el-form-item>
-      <el-form-item label="限时价"><el-input-number v-model="flash.flashPrice" :min="0" /></el-form-item>
-      <el-form-item label="库存"><el-input-number v-model="flash.stockLimit" :min="1" /></el-form-item>
-      <el-button type="primary" @click="saveFlash">发布限时购</el-button>
-    </el-form>
-    <el-divider />
-    <h3>平台退货地址</h3>
-    <el-input v-model="returnAddress" type="textarea" :rows="2" placeholder="买家售后页展示" style="max-width:640px" />
-    <el-button type="primary" style="margin-top:8px" @click="saveReturnAddress">保存退货地址</el-button>
-    <h3 style="margin-top:20px">发货后自动确认收货（天）</h3>
-    <el-input-number v-model="autoConfirmDays" :min="1" :max="30" />
-    <el-button type="primary" style="margin-left:8px" @click="saveAutoConfirmDays">保存</el-button>
-    <p style="color:var(--hc-muted);font-size:13px">已发货超过该天数未手动确认时，trade 定时任务自动完成订单。</p>
-    <el-divider />
-    <h3>发布秒杀</h3>
-    <el-form :model="seckill" label-width="100px" style="max-width:640px">
-      <el-form-item label="sku_id"><el-input-number v-model="seckill.skuId" :min="1" /></el-form-item>
-      <el-form-item label="标题"><el-input v-model="seckill.title" /></el-form-item>
-      <el-form-item label="秒杀价"><el-input-number v-model="seckill.seckillPrice" :min="0" /></el-form-item>
-      <el-form-item label="库存"><el-input-number v-model="seckill.stockLimit" :min="1" /></el-form-item>
-      <el-button type="primary" @click="saveSeckill">发布秒杀</el-button>
-    </el-form>
-  </el-card>
+  <section>
+    <div class="bar">
+      <h1 class="page-title">营销活动</h1>
+      <el-button
+        :icon="RefreshCw"
+        :loading="loading"
+        :disabled="saving"
+        @click="load"
+        >刷新</el-button
+      >
+      <el-button v-if="config" :icon="Plus" type="primary" @click="open">{{
+        config.action
+      }}</el-button>
+    </div>
+    <el-card>
+      <el-tabs v-model="tab" :before-leave="() => !saving">
+        <el-tab-pane
+          v-for="(item, key) in types"
+          :name="key"
+          :key="key"
+          :label="item.name"
+        />
+        <el-tab-pane name="settings" label="交易设置" />
+      </el-tabs>
+      <el-alert v-if="error" type="warning" :title="error" :closable="false" />
+      <template v-else-if="config">
+        <div class="summary">
+          <component :is="config.icon" :size="19" />{{ config.heading
+          }}<el-tag v-if="!loading">{{ rows.length }} 条</el-tag>
+          <el-input
+            v-model="keyword"
+            clearable
+            :prefix-icon="Search"
+            :placeholder="config.search"
+            :aria-label="config.search"
+          />
+        </div>
+        <el-table :key="tab" v-loading="loading" :data="filtered">
+          <template #empty
+            ><el-empty
+              :image-size="80"
+              :description="
+                keyword ? '没有匹配的活动' : '暂无' + config.heading
+              "
+          /></template>
+          <el-table-column
+            :label="tab === 'coupon' ? '优惠券名称 / 券码' : '活动名称'"
+            min-width="175"
+            ><template #default="{ row }"
+              ><strong>{{ row.promotionTitle || row.title }}</strong
+              ><small v-if="tab === 'coupon'">{{ row.code }}</small></template
+            ></el-table-column
+          >
+          <el-table-column v-if="tab === 'coupon'" label="分类" min-width="90"
+            ><template #default="{ row }">{{
+              row.category || '通用'
+            }}</template></el-table-column
+          >
+          <el-table-column
+            v-if="sale"
+            label="SKU ID"
+            prop="skuId"
+            min-width="100"
+          />
+          <el-table-column v-else label="使用门槛" min-width="105"
+            ><template #default="{ row }">{{
+              Number(row.minAmount) === 0
+                ? '无门槛'
+                : '满 ' + money(row.minAmount)
+            }}</template></el-table-column
+          >
+          <el-table-column :label="config.priceLabel" min-width="110"
+            ><template #default="{ row }"
+              ><strong class="price">{{
+                money(row[config.price])
+              }}</strong></template
+            ></el-table-column
+          >
+          <el-table-column
+            v-if="sale"
+            :label="tab === 'flash' ? '剩余库存' : '已售数量'"
+            :prop="tab === 'flash' ? 'stockLeft' : 'soldCount'"
+            min-width="100"
+          />
+          <el-table-column
+            v-if="tab === 'coupon'"
+            label="有效期"
+            min-width="175"
+            ><template #default="{ row }"
+              >{{ date(row.startTime) || '不限开始时间'
+              }}<small>{{
+                row.endTime ? '至 ' + date(row.endTime) : '不限结束时间'
+              }}</small></template
+            ></el-table-column
+          >
+        </el-table>
+      </template>
+      <div v-else class="settings" v-loading="loading">
+        <h3>平台退货地址</h3>
+        <p>买家申请售后时可见，请核对收件人、联系方式和地址。</p>
+        <el-input
+          v-model="address"
+          aria-label="平台退货地址"
+          type="textarea"
+          :rows="3"
+          :disabled="saving"
+        />
+        <el-button
+          type="primary"
+          :disabled="loading || saving"
+          @click="updateSetting(true)"
+          >保存退货地址</el-button
+        >
+        <el-divider />
+        <h3>自动确认收货</h3>
+        <p>发货后超过设定天数，若买家仍未确认收货，系统将自动完成订单。</p>
+        <el-input-number
+          aria-label="自动确认天数"
+          v-model="days"
+          :min="1"
+          :max="30"
+          :precision="0"
+          :disabled="saving"
+        />
+        天
+        <el-button
+          type="primary"
+          :disabled="loading || saving"
+          @click="updateSetting(false)"
+          >保存天数</el-button
+        >
+      </div>
+    </el-card>
+    <el-drawer
+      v-if="config"
+      v-model="visible"
+      :title="config.action"
+      size="min(460px,100vw)"
+      :close-on-click-modal="false"
+      :show-close="!saving"
+      :close-on-press-escape="!saving"
+    >
+      <el-form label-position="top" :disabled="saving" @submit.prevent="submit">
+        <el-form-item label="活动标题" required
+          ><el-input v-model.trim="form.title" placeholder="输入活动标题"
+        /></el-form-item>
+        <template v-if="tab === 'coupon'">
+          <el-form-item label="券码" required
+            ><el-input v-model.trim="form.code" placeholder="输入优惠券码"
+          /></el-form-item>
+          <el-form-item label="分类"
+            ><el-input
+              v-model.trim="form.category"
+              placeholder="通用" /></el-form-item
+        ></template>
+        <template v-if="sale">
+          <el-form-item label="SKU ID" required
+            ><el-input-number
+              v-model="form.skuId"
+              :min="1"
+              :precision="0"
+              :controls="false"
+          /></el-form-item>
+          <el-form-item v-if="tab === 'flash'" label="商品 ID" required
+            ><el-input-number
+              v-model="form.productId"
+              :min="1"
+              :precision="0"
+              :controls="false"
+          /></el-form-item>
+          <el-form-item label="活动库存" required
+            ><el-input-number v-model="form.stockLimit" :min="1" :precision="0"
+          /></el-form-item>
+        </template>
+        <el-form-item v-else label="使用门槛（元）" required
+          ><el-input-number
+            v-model="form.minAmount"
+            :min="tab === 'coupon' ? 0 : 1"
+            :precision="2"
+        /></el-form-item>
+        <el-form-item :label="config.priceLabel + '（元）'" required
+          ><el-input-number
+            v-model="form[config.price]"
+            :min="sale ? 0 : 1"
+            :precision="2"
+        /></el-form-item>
+        <template v-if="tab !== 'full'">
+          <el-form-item
+            v-for="(label, key) in dates"
+            :key="key"
+            :label="label"
+            required
+            ><el-date-picker
+              v-model="form[key]"
+              type="datetime"
+              value-format="YYYY-MM-DDTHH:mm:ss"
+          /></el-form-item>
+        </template>
+      </el-form>
+      <template #footer
+        ><el-button :disabled="saving" @click="visible = false">取消</el-button
+        ><el-button type="primary" :loading="saving" @click="submit"
+          >确认提交</el-button
+        ></template
+      >
+    </el-drawer>
+  </section>
 </template>
-
 <script setup>
-import { onMounted, reactive, ref } from 'vue'
-import { ElMessage } from 'element-plus'
+import { computed, ref, watch } from 'vue'
+import { Ticket, Tags, Zap, Clock, Search, RefreshCw, Plus } from '@lucide/vue'
+import { ElMessage, ElMessageBox } from 'element-plus'
 import http from '../api'
-
-function defaultCouponTimes() {
-  const start = new Date()
-  const end = new Date(Date.now() + 30 * 86400000)
-  const fmt = (d) => {
-    const p = (n) => String(n).padStart(2, '0')
-    return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}T${p(d.getHours())}:${p(d.getMinutes())}:${p(d.getSeconds())}`
-  }
-  return { start: fmt(start), end: fmt(end) }
+const types = {
+  coupon: {
+    name: '优惠券',
+    heading: '优惠券列表',
+    icon: Ticket,
+    search: '搜索标题或券码',
+    action: '新建优惠券',
+    path: 'coupons',
+    suffix: '',
+    price: 'discountAmount',
+    priceLabel: '面额',
+  },
+  full: {
+    name: '满减规则',
+    heading: '满减规则',
+    icon: Tags,
+    search: '搜索活动标题',
+    action: '新增满减',
+    path: 'full-reduction',
+    suffix: '/rules',
+    price: 'reductionAmount',
+    priceLabel: '减免金额',
+  },
+  seckill: {
+    name: '秒杀',
+    heading: '进行中的秒杀',
+    icon: Zap,
+    search: '搜索标题或 SKU ID',
+    action: '发布秒杀',
+    path: 'seckill',
+    suffix: '/ongoing',
+    price: 'seckillPrice',
+    priceLabel: '秒杀价',
+  },
+  flash: {
+    name: '限时购',
+    heading: '进行中的限时购',
+    icon: Clock,
+    search: '搜索标题或 SKU ID',
+    action: '发布限时购',
+    path: 'flash',
+    suffix: '/ongoing',
+    price: 'flashPrice',
+    priceLabel: '限时价',
+  },
 }
-
-const times = defaultCouponTimes()
-const ongoingSeckill = ref([])
-const ongoingFlash = ref([])
-const returnAddress = ref('')
-const autoConfirmDays = ref(7)
-const fullRules = ref([])
-const fullRule = reactive({ title: '满300减50', minAmount: 300, reductionAmount: 50 })
-
-onMounted(async () => {
+const dates = { startTime: '开始时间', endTime: '结束时间' }
+const tab = ref('coupon'),
+  config = computed(() => types[tab.value]),
+  sale = computed(() => ['flash', 'seckill'].includes(tab.value))
+const rows = ref([]),
+  keyword = ref(''),
+  loading = ref(false),
+  error = ref(''),
+  saving = ref(false),
+  visible = ref(false),
+  form = ref({}),
+  address = ref(''),
+  days = ref(null)
+const filtered = computed(() =>
+  rows.value.filter((r) =>
+    [r.title, r.promotionTitle, r.code, r.skuId]
+      .join(' ')
+      .toLowerCase()
+      .includes(keyword.value.trim().toLowerCase()),
+  ),
+)
+const money = (n) => (n == null ? '—' : '¥' + Number(n).toFixed(2))
+const date = (s) => s?.replace('T', ' ').slice(0, 19)
+let seq = 0
+watch(
+  tab,
+  () => {
+    keyword.value = ''
+    rows.value = []
+    load()
+  },
+  { immediate: true },
+)
+async function load() {
+  const id = ++seq,
+    c = config.value
+  loading.value = true
+  error.value = ''
   try {
-    ongoingSeckill.value = await http.get('/promotions/seckill/ongoing')
-    ongoingFlash.value = await http.get('/promotions/flash/ongoing')
-    fullRules.value = await http.get('/promotions/full-reduction/rules')
-    returnAddress.value = await http.get('/trade/settings/return-address')
-    autoConfirmDays.value = await http.get('/trade/settings/order-auto-confirm-days')
-  } catch { /* ignore */ }
-})
-
-const coupon = reactive({
-  code: '',
-  title: '',
-  discountAmount: 10,
-  minAmount: 100,
-  category: '通用',
-  startTime: times.start,
-  endTime: times.end
-})
-const flash = reactive({
-  title: '周末限时购',
-  startTime: times.start,
-  endTime: times.end,
-  skuId: 101,
-  productId: 1,
-  flashPrice: 49.9,
-  stockLimit: 100
-})
-const seckill = reactive({
-  skuId: 101,
-  title: '限时秒杀',
-  seckillPrice: 9.9,
-  stockLimit: 50,
-  startTime: new Date().toISOString().slice(0, 19),
-  endTime: new Date(Date.now() + 86400000).toISOString().slice(0, 19)
-})
-
-async function saveFullRule() {
-  await http.post('/promotions/full-reduction/admin/save', fullRule)
-  ElMessage.success('满减已创建')
-  fullRules.value = await http.get('/promotions/full-reduction/rules')
+    if (c) {
+      const data = await http.get('/promotions/' + c.path + c.suffix)
+      if (id === seq) rows.value = data || []
+    } else {
+      const data = await Promise.all(
+        ['return-address', 'order-auto-confirm-days'].map((k) =>
+          http.get('/trade/settings/' + k),
+        ),
+      )
+      if (id === seq) {
+        address.value = data[0] || ''
+        days.value = Number(data[1])
+      }
+    }
+  } catch (e) {
+    if (id === seq) error.value = e.message || '加载失败，请刷新重试'
+  } finally {
+    if (id === seq) loading.value = false
+  }
 }
-
-async function saveCoupon() {
-  await http.post('/promotions/coupons/admin/save', coupon)
-  ElMessage.success('优惠券已创建')
+function localTime(d) {
+  return new Date(d.getTime() - d.getTimezoneOffset() * 60000)
+    .toISOString()
+    .slice(0, 19)
 }
-
-async function saveFlash() {
-  await http.post('/promotions/flash/admin/save', {
-    title: flash.title,
-    startTime: flash.startTime,
-    endTime: flash.endTime,
-    items: [{
-      skuId: flash.skuId,
-      productId: flash.productId,
-      flashPrice: flash.flashPrice,
-      stockLimit: flash.stockLimit
-    }]
-  })
-  ElMessage.success('限时购已发布')
-  ongoingFlash.value = await http.get('/promotions/flash/ongoing')
+function open() {
+  form.value = { title: '' }
+  if (tab.value === 'coupon')
+    Object.assign(form.value, { category: '通用', code: '', minAmount: 0 })
+  if (tab.value !== 'full')
+    Object.assign(form.value, {
+      startTime: localTime(new Date()),
+      endTime: localTime(
+        new Date(Date.now() + (sale.value ? 1 : 30) * 86400000),
+      ),
+    })
+  visible.value = true
 }
-
-async function saveReturnAddress() {
-  await http.post('/trade/settings/admin/return-address', { value: returnAddress.value })
-  ElMessage.success('退货地址已更新')
+async function submit() {
+  if (saving.value) return
+  const f = form.value,
+    c = config.value
+  if (!f.title || (tab.value === 'coupon' && !f.code))
+    return ElMessage.warning('请填写活动标题和必填信息')
+  if (
+    sale.value &&
+    ![
+      f.skuId,
+      f.stockLimit,
+      ...(tab.value === 'flash' ? [f.productId] : []),
+    ].every((n) => Number.isSafeInteger(n) && n > 0)
+  )
+    return ElMessage.warning('请填写有效的商品编号和库存')
+  if (
+    !Number.isFinite(f[c.price]) ||
+    (!sale.value && !Number.isFinite(f.minAmount))
+  )
+    return ElMessage.warning('请填写完整金额')
+  if (
+    tab.value !== 'full' &&
+    (!f.startTime || !f.endTime || f.endTime <= f.startTime)
+  )
+    return ElMessage.warning('结束时间必须晚于开始时间')
+  saving.value = true
+  try {
+    const { title, startTime, endTime, ...item } = f
+    await http.post(
+      '/promotions/' + c.path + '/admin/save',
+      tab.value === 'flash' ? { title, startTime, endTime, items: [item] } : f,
+    )
+    visible.value = false
+    keyword.value = ''
+    ElMessage.success('已提交' + c.name)
+    await load()
+  } catch (e) {
+    ElMessage.error(e.message)
+  } finally {
+    saving.value = false
+  }
 }
-
-async function saveAutoConfirmDays() {
-  await http.post('/trade/settings/admin/order-auto-confirm-days', { value: String(autoConfirmDays.value) })
-  ElMessage.success('自动确认收货天数已更新')
-}
-
-async function saveSeckill() {
-  await http.post('/promotions/seckill/admin/save', seckill)
-  ElMessage.success('秒杀已发布')
-  ongoingSeckill.value = await http.get('/promotions/seckill/ongoing')
+async function updateSetting(isAddress) {
+  if (saving.value) return
+  const value = isAddress ? address.value.trim() : String(days.value)
+  if (
+    isAddress
+      ? !value
+      : !Number.isInteger(days.value) || days.value < 1 || days.value > 30
+  )
+    return ElMessage.warning('请填写有效设置')
+  saving.value = true
+  try {
+    await ElMessageBox.confirm(
+      isAddress
+        ? '确认更新平台退货地址？'
+        : '确认发货 ' + value + ' 天后自动确认收货？',
+      '更新交易设置',
+      { confirmButtonText: '确认保存', cancelButtonText: '取消' },
+    )
+    await http.post(
+      '/trade/settings/admin/' +
+        (isAddress ? 'return-address' : 'order-auto-confirm-days'),
+      { value },
+    )
+    ElMessage.success('设置已更新')
+  } catch (e) {
+    if (e !== 'cancel' && e !== 'close') ElMessage.error(e.message)
+  } finally {
+    saving.value = false
+  }
 }
 </script>
+<style scoped>
+.bar,
+.summary {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin-bottom: 18px;
+}
+.bar h1 {
+  margin-right: auto;
+}
+.bar :deep(.el-button + .el-button) {
+  margin-left: 0;
+}
+.summary {
+  font-size: 15px;
+  font-weight: 600;
+}
+.summary svg,
+.price {
+  color: var(--hc-primary);
+}
+.summary .el-input {
+  max-width: 230px;
+  margin-left: auto;
+}
+:deep(.cell) {
+  padding-block: 6px;
+  overflow-wrap: anywhere;
+}
+small,
+p {
+  display: block;
+  color: var(--hc-muted);
+  font-size: 13px;
+}
+.settings {
+  max-width: 660px;
+  padding-bottom: 15px;
+}
+.settings .el-button {
+  margin: 12px;
+}
+.settings .el-textarea + .el-button {
+  margin-left: 0;
+}
+:deep(.el-drawer .el-input-number),
+:deep(.el-drawer .el-date-editor) {
+  width: 100%;
+}
+</style>
